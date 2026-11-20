@@ -1,0 +1,405 @@
+/* Card Wizard — Grimoire Mode (Arcane Twist) styles. Scoped strictly to .grimoire-* classes. */
+
+/* Familiar Covenant Bar */
+.grimoire-covenant-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
+  margin-top: 7px;
+}
+
+.grimoire-covenant {
+  --covenant-color: #c2a1e8;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--covenant-color) 42%, #47394e);
+  background: linear-gradient(135deg, #2d2239, #211a2c);
+  color: #f4eada;
+  font: 600 10px/1.3 var(--sans, "Trebuchet MS", "Segoe UI", Arial, sans-serif);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: help;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+}
+
+.grimoire-covenant:focus-visible {
+  outline: 2px solid #f3c875;
+  outline-offset: 2px;
+}
+
+.grimoire-covenant-icon {
+  font-style: normal;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--covenant-color);
+}
+
+.grimoire-covenant-name {
+  color: inherit;
+}
+
+.grimoire-covenant-count {
+  padding: 0 4px;
+  border-radius: 4px;
+  font: 700 9px/1.35 var(--mono, "Cascadia Mono", Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+  background: #171220;
+  color: var(--covenant-color);
+}
+
+.grimoire-covenant.is-active {
+  border-color: color-mix(in srgb, var(--covenant-color) 82%, #f4eada);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--covenant-color) 20%, #2c203a),
+    #231a2f
+  );
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.12),
+    0 0 10px color-mix(in srgb, var(--covenant-color) 28%, transparent),
+    0 2px 0 #100c17;
+}
+
+.grimoire-covenant.is-active .grimoire-covenant-count {
+  background: color-mix(in srgb, var(--covenant-color) 26%, #181222);
+  color: #fff6e4;
+}
+
+.grimoire-covenant.is-active:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.18),
+    0 0 14px color-mix(in srgb, var(--covenant-color) 42%, transparent),
+    0 2px 0 #100c17;
+}
+
+.grimoire-covenant.is-near {
+  opacity: 0.68;
+  border-style: dashed;
+  border-color: #63536e;
+  background: #1d1826;
+  color: #b6aabd;
+}
+
+.grimoire-covenant.is-near .grimoire-covenant-icon {
+  opacity: 0.78;
+}
+
+.grimoire-covenant.is-near:hover,
+.grimoire-covenant.is-near:focus-visible {
+  opacity: 0.96;
+  border-color: color-mix(in srgb, var(--covenant-color) 65%, #63536e);
+}
+
+/* Cursed Blind Wager Toggle Card (Blind Select) */
+.grimoire-curse-card {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.grimoire-curse-toggle {
+  width: 100%;
+  display: grid;
+  gap: 5px;
+  padding: 8px 10px;
+  text-align: left;
+  border-radius: 7px;
+  border: 1px dashed #7f5870;
+  background: linear-gradient(145deg, #2d1f32, #221928);
+  color: #f4ead7;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.05), 0 2px 0 #120d18;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.grimoire-curse-toggle:hover:enabled {
+  transform: translateY(-1px);
+  border-color: #c8869a;
+  background: linear-gradient(145deg, #39243c, #291c30);
+}
+
+.grimoire-curse-toggle:focus-visible {
+  outline: 2px solid #f3c875;
+  outline-offset: 2px;
+}
+
+.grimoire-curse-card.is-armed .grimoire-curse-toggle,
+.grimoire-curse-toggle[aria-pressed="true"] {
+  border-style: solid;
+  border-color: #e6a979;
+  background: linear-gradient(145deg, #4b2538, #321b33 65%, #3d2232);
+  box-shadow:
+    inset 0 0 0 1px rgba(243, 200, 117, 0.22),
+    0 0 14px rgba(232, 134, 150, 0.28),
+    0 2px 0 #130b17;
+  animation: grimoire-curse-glow 2.4s ease-in-out infinite;
+}
+
+.grimoire-curse-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.grimoire-curse-icon {
+  flex: none;
+  font-style: normal;
+  font-size: 13px;
+  line-height: 1;
+  color: #f3c875;
+}
+
+.grimoire-curse-title {
+  font: 700 12px/1.2 var(--sans, "Trebuchet MS", "Segoe UI", Arial, sans-serif);
+  color: #fae7cc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grimoire-curse-state {
+  margin-left: auto;
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid #6b4e63;
+  background: #1d1524;
+  color: #cbb8cd;
+  font: 700 9px/1.3 var(--mono, "Cascadia Mono", Consolas, monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.grimoire-curse-card.is-armed .grimoire-curse-state,
+.grimoire-curse-toggle[aria-pressed="true"] .grimoire-curse-state {
+  border-color: #f3c875;
+  background: #612d3d;
+  color: #fff0c6;
+}
+
+.grimoire-curse-terms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font: 600 11px/1.3 var(--sans, "Trebuchet MS", "Segoe UI", Arial, sans-serif);
+}
+
+.grimoire-curse-risk {
+  color: #f4aab3;
+}
+
+.grimoire-curse-arrow {
+  color: #9e8aa8;
+  font-family: var(--mono, "Cascadia Mono", Consolas, monospace);
+}
+
+.grimoire-curse-reward {
+  color: #f3cf87;
+}
+
+/* Active Curse Indicator (Play Sidebar) */
+.grimoire-active-curse {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid #b56c7e;
+  background: linear-gradient(135deg, #3c1f31, #271828);
+  color: #f5d8dc;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.grimoire-active-curse-body {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.grimoire-active-curse-body b {
+  color: #ffe2a8;
+  font-size: 11px;
+}
+
+.grimoire-active-curse-body small {
+  color: #e4bcc6;
+  font-size: 10px;
+}
+
+/* Alchemical Spell Brewing Button */
+.grimoire-brew-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid #6e5782;
+  background: linear-gradient(135deg, #322441, #251b31);
+  color: #e9d9f8;
+  font: 700 11px/1.2 var(--sans, "Trebuchet MS", "Segoe UI", Arial, sans-serif);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.08), 0 2px 0 #120d1a;
+  overflow: hidden;
+  transition: transform 0.14s ease, border-color 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+.grimoire-brew-btn:focus-visible {
+  outline: 2px solid #f3c875;
+  outline-offset: 2px;
+}
+
+.grimoire-brew-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: #dcb8ff;
+}
+
+.grimoire-brew-tag {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #1a1324;
+  color: #c5b0d6;
+  font: 700 9px/1.25 var(--mono, "Cascadia Mono", Consolas, monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.grimoire-brew-btn.is-ready {
+  border-color: #d6b2f2;
+  background: linear-gradient(135deg, #563574, #3a2352 60%, #4d2e62);
+  color: #fff4df;
+  box-shadow:
+    inset 0 1px rgba(255, 240, 210, 0.2),
+    0 0 12px rgba(194, 161, 232, 0.34),
+    0 2px 0 #170e23;
+  cursor: pointer;
+}
+
+.grimoire-brew-btn.is-ready .grimoire-brew-icon {
+  color: #f3cf87;
+}
+
+.grimoire-brew-btn.is-ready .grimoire-brew-tag {
+  background: #2c193f;
+  color: #f5d896;
+}
+
+.grimoire-brew-btn.is-ready::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 244, 214, 0.2) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: grimoire-brew-sheen 3.2s ease-in-out infinite;
+}
+
+.grimoire-brew-btn.is-ready:hover:enabled {
+  transform: translateY(-1px);
+  border-color: #f3cf87;
+  filter: brightness(1.1);
+}
+
+.grimoire-brew-btn.is-ready:active:enabled {
+  transform: translateY(1px);
+}
+
+.grimoire-brew-btn:disabled,
+.grimoire-brew-btn.is-locked,
+.grimoire-brew-btn.is-spent {
+  opacity: 0.56;
+  cursor: default;
+  box-shadow: none;
+}
+
+@keyframes grimoire-curse-glow {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 0 1px rgba(243, 200, 117, 0.22),
+      0 0 10px rgba(232, 134, 150, 0.24),
+      0 2px 0 #130b17;
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1px rgba(243, 200, 117, 0.36),
+      0 0 16px rgba(243, 200, 117, 0.34),
+      0 2px 0 #130b17;
+  }
+}
+
+@keyframes grimoire-brew-sheen {
+  0%, 55% { transform: translateX(-120%); }
+  100% { transform: translateX(130%); }
+}
+
+/* Reduced motion compliance */
+body.still .grimoire-curse-card.is-armed .grimoire-curse-toggle,
+body.still .grimoire-curse-toggle[aria-pressed="true"],
+body.still .grimoire-brew-btn.is-ready::after {
+  animation: none;
+}
+
+body.still .grimoire-brew-btn.is-ready::after {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grimoire-covenant,
+  .grimoire-curse-toggle,
+  .grimoire-brew-btn {
+    transition: none;
+  }
+  .grimoire-curse-card.is-armed .grimoire-curse-toggle,
+  .grimoire-curse-toggle[aria-pressed="true"],
+  .grimoire-brew-btn.is-ready::after {
+    animation: none;
+  }
+  .grimoire-brew-btn.is-ready::after {
+    display: none;
+  }
+}
+
+/* Responsive compactness */
+@media (max-width: 760px) {
+  .grimoire-covenant-bar {
+    gap: 4px;
+    margin-top: 5px;
+  }
+  .grimoire-covenant {
+    padding: 2px 6px 2px 5px;
+    font-size: 9px;
+    gap: 4px;
+  }
+  .grimoire-curse-toggle {
+    padding: 7px 8px;
+  }
+  .grimoire-brew-btn {
+    min-height: 26px;
+    padding: 3px 7px;
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .grimoire-covenant-name {
+    max-width: 92px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .grimoire-brew-tag {
+    display: none;
+  }
+}
