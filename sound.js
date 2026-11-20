@@ -49,6 +49,8 @@
   let musicVolume = 1;
   let effectVolume = 1;
   let scene = 'play';
+  let lastBossKey = null;
+  let bossTick = 0;
   let timer = null;
   let tick = 0;
   let nextTime = 0;
@@ -57,6 +59,7 @@
   let unlocked = false;
   let player = null;
   const players = new Map();
+  const pendingRestart = new Set();
   let playbackBlocked = false;
   let playRequest = null;
   let curtain = false, curtainLevel = 1, fadeFrame = 0;
@@ -230,6 +233,23 @@
     return media;
   }
 
+  function resetTrack(theme) {
+    const media = players.get(theme);
+    if (media) {
+      try {
+        media.currentTime = 0;
+        pendingRestart.delete(theme);
+      } catch {
+        pendingRestart.add(theme);
+      }
+    }
+    if (theme === 'boss') bossTick = 0;
+    if (theme === scene) {
+      tick = 0;
+      nextTime = 0;
+    }
+  }
+
   function syncMusic() {
     if (!unlocked || document.hidden || muted || !musicEnabled || !musicVolume || curtainLevel === 0 || needsSynth()) {
       pauseTrack();
@@ -237,6 +257,10 @@
       return;
     }
     player = playerFor(scene);
+    if (pendingRestart.has(scene)) {
+      pendingRestart.delete(scene);
+      try { player.currentTime = 0; } catch {}
+    }
     player.volume = .23 * musicVolume * curtainLevel;
     if (player.paused && !playRequest && !playbackBlocked) {
       const request = {};
@@ -295,6 +319,7 @@
   }
 
   function setCurtain(ending) {
+    if (ending) lastBossKey = null;
     if (ending === curtain) return;
     curtain = ending;
     cancelAnimationFrame(fadeFrame);
@@ -313,14 +338,58 @@
     if (!ending) syncMusic();
     fadeFrame = requestAnimationFrame(fade);
   }
-  function setScene(name) {
-    if (!Object.hasOwn(scenes, name) || name === scene) return;
+
+  function parseSceneOption(option) {
+    if (option == null) return { key: null, restart: false };
+    if (typeof option === 'object') {
+      const rawKey = option.key;
+      return {
+        key: rawKey != null && rawKey !== '' ? String(rawKey) : null,
+        restart: Boolean(option.restart)
+      };
+    }
+    const str = String(option);
+    return { key: str !== '' ? str : null, restart: false };
+  }
+
+  function applyScene(name, { key, restart }) {
+    if (!Object.hasOwn(scenes, name)) return;
+    const sameScene = name === scene;
+    const differentBoss = name === 'boss' && key !== null && key !== lastBossKey;
+    const shouldRestart = Boolean(restart || differentBoss);
+    if (sameScene && !shouldRestart) return;
+
+    if (scene === 'boss' && !shouldRestart) bossTick = tick;
     pauseTrack();
+    stopClock();
     player = null;
     playbackBlocked = false;
     scene = name;
-    tick = 0;
+
+    if (name === 'boss' && key !== null) lastBossKey = key;
+
+    if (shouldRestart) {
+      resetTrack(name);
+      tick = 0;
+      nextTime = 0;
+    } else if (name === 'boss') {
+      tick = bossTick;
+      nextTime = 0;
+    } else {
+      tick = 0;
+      nextTime = 0;
+    }
     syncMusic();
+  }
+
+  function setScene(name, option) {
+    applyScene(name, parseSceneOption(option));
+  }
+
+  function restartScene(name = scene, option) {
+    const target = name == null ? scene : name;
+    const parsed = parseSceneOption(option);
+    applyScene(target, { key: parsed.key, restart: true });
   }
 
   function setMuted(value) {
@@ -374,9 +443,68 @@
         [50, 57, 64].forEach((note, i) => bell(fx, note, now + i * .042, .31, .10));
         break;
       case 'score': {
-        const scale = [67, 69, 72, 74, 76, 79, 81, 84, 86];
-        const note = scale[Math.max(0, Math.min(scale.length - 1, Math.floor(step) || 0))];
-        bell(fx, note, now, .24, .13);
+        // C-major pentatonic blooming into C-Lydian (G-major key), 25 smooth steps (0..24+)
+        // with gentle upper-register overtone rolloff and warm lower-octave harmonic support.
+        const scale = [
+          60, 62, 64, 67, 69, 71, 72, 74, 76,
+          78, 79, 81, 83, 84, 86, 88, 90, 91,
+          93, 95, 96, 98, 100, 102, 103
+        ];
+        const rawStep = Math.max(0, Math.floor(Number(step) || 0));
+        const idx = Math.min(scale.length - 1, rawStep);
+        const overflow = Math.max(0, rawStep - (scale.length - 1));
+        const note = scale[idx];
+        const highFactor = Math.max(0, (note - 84) / 19);
+        const level = .13 * (1 - highFactor * .44);
+        tone(fx, note, now, .24, level);
+        const overtone = (1 - Math.min(1, highFactor * 1.15)) * .18;
+        if (overtone > .01) tone(fx, note + 19, now, .24 * .26, level * overtone);
+        if (rawStep > 8) {
+          const warmth = Math.min(1, (rawStep - 8) / 10);
+          tone(fx, note - 12, now, .26, .048 * warmth, 'sine', 0, .016);
+        }
+        if (rawStep >= 16) {
+          const bloom = Math.min(1, (rawStep - 15) / 9);
+          tone(fx, note - 19, now + .014, .28, .036 * bloom, 'triangle', 0, .018);
+          if (overflow > 0) {
+            const shimmer = [84, 86, 88, 91, 93, 96][overflow % 6];
+            tone(fx, shimmer, now + .024, .22, .04, 'sine', 0, .012);
+          }
+        }
+        break;
+      }
+      case 'xmult': {
+        const raw = Number(step);
+        const intensity = Number.isFinite(raw) && raw > 0 ? raw : 1.5;
+        const power = Math.max(0, Math.min(1, (intensity - 1) / 3));
+        tone(fx, 43, now, .30 + power * .08, .17 + power * .05, 'sine', -14, .005);
+        tone(fx, 50, now, .18 + power * .05, .09 + power * .03, 'triangle', -7, .006);
+        brush(fx, now, .065, .055 + power * .025, 1100 + power * 500, 1.1);
+        const chord = power >= .3 ? [67, 74, 79, 83, 86, 91] : [67, 74, 79, 83];
+        chord.forEach((note, i) => {
+          const chimeLevel = (.064 + power * .018) * (1 - i * .08);
+          tone(fx, note, now + .018 + i * .022, .38 + power * .14, chimeLevel, 'sine', 0, .01);
+        });
+        break;
+      }
+      case 'purr': {
+        for (let i = 0; i < 4; i++) {
+          tone(fx, 45 + (i % 2), now + i * .062, .082, .052 - i * .005, 'triangle', 1, .022);
+          tone(fx, 38, now + i * .062, .078, .042, 'sine', 0, .02);
+        }
+        brush(fx, now + .04, .09, .016, 1350, 1.6);
+        tone(fx, 69, now + .035, .135, .062, 'sine', 6, .022);
+        tone(fx, 76, now + .095, .15, .042, 'sine', 4, .028);
+        break;
+      }
+      case 'brew': {
+        [55, 60, 64, 69].forEach((note, i) => {
+          tone(fx, note, now + i * .058, .085, .065 + i * .006, 'sine', 9, .008);
+        });
+        brush(fx, now + .03, .22, .038, 2200, 1.4);
+        [72, 76, 79, 86].forEach((note, i) => {
+          bell(fx, note, now + .20 + i * .036, .42, .072 - i * .007);
+        });
         break;
       }
       case 'proc-daybreak_minnow':
@@ -552,5 +680,5 @@
     }
   });
 
-  window.CWSound = { unlock, setMuted, setMusic, setVolumes, setScene, setCurtain, event };
+  window.CWSound = { unlock, setMuted, setMusic, setVolumes, setScene, restartScene, setCurtain, event };
 })();
