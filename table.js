@@ -194,7 +194,7 @@
     shakeTimer=setTimeout(()=>felt.classList.remove('cw-table-shake'),Math.max(120,fxTime(280)));
   }
   const selected=new Set();
-  let busy=false, currentHand=[], toastTimer, lastViewKey='';
+  let busy=false, currentHand=[], toastTimer, lastViewKey='', lastRecordedRunId='';
   let orderCardId=null;
   let unlockTimer;
   const unlockQueue=[];
@@ -443,10 +443,27 @@
     const stake=CW.STAKES?.[run.stakeId]?.name;
     const deck=CW.DECKS?.[run.deckId]?.name || 'Arcane Deck';
     $('deck-name').textContent=[deck,stake].filter(Boolean).join(' · ');
-    $('run-status').textContent=showLobby?'Main menu':run.playtest?'Familiar playtest':['lost','won'].includes(run.phase)?'Run complete':run.phase==='shop'?'At market':'Run active';
+    const modePrefix=run.dailyKey?'Daily · ':run.grimoireMode?'Grimoire · ':'';
+    $('run-status').textContent=showLobby?'Main menu':run.playtest?'Familiar playtest':modePrefix+(['lost','won'].includes(run.phase)?'Run complete':run.phase==='shop'?'At market':'Run active');
     trackFamiliarUpgrades();
     $('familiars').innerHTML=itemSlots('familiars',capacity.familiars);$('spells').innerHTML=itemSlots('consumables',capacity.consumables);
     $('familiar-count').textContent=run.familiars.length+' / '+capacity.familiars;$('spell-count').textContent=run.consumables.length+' / '+capacity.consumables;describeFamiliar(run.familiars[0]);
+    const grimCov=$('grimoire-covenants'), grimCurse=$('grimoire-curse'), grimBrew=$('grimoire-brew');
+    if(grimCov){
+      const html=window.CWGrimoire?.renderCovenantBar?.(run) || '';
+      grimCov.innerHTML=html;
+      grimCov.hidden=!html;
+    }
+    if(grimCurse){
+      const html=run.phase==='play' ? (window.CWGrimoire?.renderActiveCurseBadge?.(run) || '') : '';
+      grimCurse.innerHTML=html;
+      grimCurse.hidden=!html;
+    }
+    if(grimBrew){
+      const html=window.CWGrimoire?.canBrew?.(run) ? (window.CWGrimoire.renderBrewButton(run) || '') : '';
+      grimBrew.innerHTML=html;
+      grimBrew.hidden=!html;
+    }
     const counts={S:0,H:0,C:0,D:0};
     for(const card of run.draw) if(card.enhancement!=='stone') counts[card.suit]++;
     $('deck-suits').innerHTML=Object.entries(counts).map(([suit,n])=>
@@ -471,7 +488,16 @@
       }
       lastViewKey=viewKey;
     }
-    if(!busy) CWP.sync();
+    if(!busy){
+      if(!run.playtest && ['won','lost'].includes(run.phase) && run.runId && run.runId!==lastRecordedRunId){
+        lastRecordedRunId=run.runId;
+        const pid=profileStore.getProgress().profile?.id || 'default';
+        window.CWRunHistory?.recordRun?.(pid,run,{won:run.phase==='won',itemName:id=>CW.item(id)?.name || id});
+        if(run.dailyKey)window.CWDaily?.recordDailyRun?.(run,run.dailyKey);
+      }
+      CWP.sync();
+      window.CWWalkthrough?.sync?.({page:CWP.getPage?.() || (showLobby?'lobby':run.phase),run});
+    }
   }
   function toggle(c){
     if(busy || run.phase!=='play' || !c)return;
@@ -763,6 +789,7 @@
     try{
       const result=discarding?CW.discard(run,ids):CW.play(run,ids);
       if(!result){toast('That action is unavailable.');return;}
+      if(!discarding)window.CWWalkthrough?.onAction?.('hand-played');
       selected.clear();
       const clearBtn=document.querySelector('[data-action="clear-selection"]');
       if(clearBtn)clearBtn.hidden=true;
@@ -1008,11 +1035,16 @@
     render();
     $('hand').querySelector('button')?.focus({preventScroll:true});
   }
-  function restart(deckId,seed,stakeId,challengeId){
+  function restart(deckId,seed,stakeId,challengeId,extra={}){
     suspendedRun=null;
     selected.clear();
     orderCardId=null;
-    run=CW.newRun(seed,deckId || 'arcane',{stakeId,challengeId,unlocked:profileStore.getProgress().unlocked});
+    lastRecordedRunId='';
+    run=CW.newRun(seed,deckId || 'arcane',{
+      stakeId,challengeId,unlocked:profileStore.getProgress().unlocked,
+      grimoireMode:Boolean(extra?.grimoireMode),
+      dailyKey:extra?.dailyKey || null
+    });
     hasRun=true;
     showLobby=false;
     busy=false;
@@ -1151,6 +1183,7 @@
       }
       return;
     }
+    if(card.closest('.moon-roost') && window.CWShopRoost)return;
     const isHandCard=card.dataset.card!==undefined;
     if((CWCardTip.mobile || e.pointerType==='touch') && isHandCard){
       const id=e.pointerId, x=e.clientX, y=e.clientY;
@@ -1255,7 +1288,7 @@
     suppressClick=true;
     if(e.type!=='pointerup' || from===to || busy)return;
     if(card.dataset.card)moveCard(card.dataset.card,to,true);
-    else if(CW.reorder(run,from,to))render();
+    else if(CW.reorder(run,from,to)){window.CWWalkthrough?.onAction?.('reordered');render();}
   }
   for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,endDrag);
   window.addEventListener('blur',clearFastForward);
@@ -1293,6 +1326,14 @@
         audio.event('deselect');
         renderSelection();
       }
+      return;
+    }
+    if(a==='brew-spells' && !busy && window.CWGrimoire){
+      const res=window.CWGrimoire.brewSpells(run);
+      if(!res?.ok){audio.event('error');toast('Need 2 stored spells to brew (once per Ante).');return;}
+      audio.event('brew');
+      toast(res.label);
+      render();
       return;
     }
     if(a==='mute')setSetting('muted',!prefs.muted);
@@ -1422,5 +1463,6 @@
     upgradeAge,saveRun:save,toast,onChange:render,playFamiliarEvents,
     playSound:(name,step)=>audio.event(name,step)
   });
+  window.CWWalkthrough?.init?.();
   updatePrefs();render();
 })();

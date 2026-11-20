@@ -440,20 +440,3 @@ body.still .familiar-burst {display:none}
   .owned-action-tab.is-open {animation:sell-tab-in .14s ease-out}
   @keyframes sell-tab-in {from {translate:-6px 0;opacity:0}}
 }
-#familiars .item-card.will-proc {
-  border-color:#ffe19c;
-  box-shadow:0 0 0 1px #ffdf9a,0 0 12px #f2c36b88,1px 3px 0 #100d18;
-}
-.score-box.arcane-surge {
-  border-color:#e8c47a;
-  box-shadow:inset 0 1px #ffe7ad33,0 0 18px #c88cf544,0 3px 0 #0e0b13;
-}
-.cw-table-shake {animation:cw-felt-shake 240ms cubic-bezier(.36,.07,.19,.97) both}
-@keyframes cw-felt-shake {
-  0%,100% {transform:translate3d(0,0,0)}
-  20% {transform:translate3d(-3px,1px,0)}
-  45% {transform:translate3d(3px,-1px,0)}
-  70% {transform:translate3d(-2px,1px,0)}
-}
-body.still .cw-table-shake {animation:none}
-@media(prefers-reduced-motion:reduce) {.cw-table-shake {animation:none}}
