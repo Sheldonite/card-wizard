@@ -21,12 +21,17 @@
   <link rel="stylesheet" href="familiar-magic-fx.css">
   <link rel="stylesheet" href="card-styles.css">
   <link rel="stylesheet" href="editions.css">
+  <link rel="stylesheet" href="juice.css">
+  <link rel="stylesheet" href="deck-matrix.css">
+  <link rel="stylesheet" href="grimoire.css">
+  <link rel="stylesheet" href="walkthrough.css">
   <script defer src="familiar-unlocks.js"></script>
   <script defer src="familiars.js"></script>
   <script defer src="market.js"></script>
   <script defer src="catalog.js"></script>
   <script defer src="content.js"></script>
   <script defer src="joker-rules.js"></script>
+  <script defer src="grimoire.js"></script>
   <script defer src="engine.js"></script>
   <script defer src="playtest.js"></script>
   <script defer src="progression.js"></script>
@@ -42,6 +47,10 @@
   <script defer src="familiar-market-fx.js"></script>
   <script defer src="familiar-workshop-fx.js"></script>
   <script defer src="shop-cat.js"></script>
+  <script defer src="shop-roost.js"></script>
+  <script defer src="deck-matrix.js"></script>
+  <script defer src="daily-run.js"></script>
+  <script defer src="walkthrough.js"></script>
   <script defer src="parlor-cat.js"></script>
   <script defer src="panels.js"></script>
   <script defer src="table.js"></script>
@@ -72,6 +81,7 @@
             <button type="button" data-action="menu">Exit playtest</button>
           </div>
           <div class="boss-rule" id="boss-rule" hidden></div>
+          <div id="grimoire-curse" hidden></div>
         </section>
         <section class="score-box slab">
           <div class="section-caption"><i data-icon="spark"></i>Score</div>
@@ -89,20 +99,20 @@
       </aside>
       <div class="table-column">
         <section class="inventory-strip" aria-label="Equipped items">
-          <div class="familiar-zone"><div class="slot-title"><i data-icon="stars"></i><h2 class="term-familiar">Familiars</h2><span id="familiar-count">1 / 5</span></div><div class="familiar-row"><div class="item-slots" id="familiars"></div><div class="relic-readout" id="relic-readout"></div></div></div>
-          <div class="spell-zone"><div class="slot-title"><i data-icon="potion"></i><h2>Spells</h2><span id="spell-count">0 / 2</span></div><div class="item-slots" id="spells"></div></div>
+          <div class="familiar-zone"><div class="slot-title"><i data-icon="stars"></i><h2 class="term-familiar">Familiars</h2><span id="familiar-count">1 / 5</span></div><div class="familiar-row"><div class="item-slots" id="familiars"></div><div class="relic-readout" id="relic-readout"></div></div><div id="grimoire-covenants" hidden></div></div>
+          <div class="spell-zone"><div class="slot-title"><i data-icon="potion"></i><h2>Spells</h2><span id="spell-count">0 / 2</span></div><div class="item-slots" id="spells"></div><div id="grimoire-brew" hidden></div></div>
         </section>
         <section class="felt" id="felt" aria-label="Playing table">
           <div class="felt-thread" aria-hidden="true"></div><div class="sky" aria-hidden="true"></div>
           <i class="corner nw"></i><i class="corner ne"></i><i class="corner sw"></i><i class="corner se"></i>
-          
+          <div class="cw-fast-forward-badge" id="fast-forward-badge" aria-hidden="true" hidden>» 3×</div>
           <div class="cast-zone" id="cast-zone">
             <div class="arcane-seal"></div>
             <div class="cast-prompt" id="cast-prompt"></div>
           </div>
           <button type="button" class="deck-stack" data-action="deck" aria-label="Inspect deck" aria-describedby="deck-suits"><span id="deck-suits" role="tooltip"></span><span class="deck-art"></span><span class="deck-count" id="deck-count">44 / 52</span></button>
           <div class="hand-area"><div class="hand" id="hand" aria-label="Your hand" aria-describedby="hand-help"></div></div>
-          <span class="visually-hidden" id="hand-help">Cards score from left to right. Drag to reorder, or focus a card and press Alt with an arrow key. You can also select a card and use the move buttons.</span>
+          <span class="visually-hidden" id="hand-help">Cards score from left to right. Swipe horizontally across cards to multi-select. Lift and drag to reorder, or focus a card and press Alt with an arrow key. You can also select a card and use the move buttons.</span>
           <div class="felt-foot">
             <span class="hand-label"><i data-icon="cards"></i>Your hand <b id="hand-count">8 / 8</b></span>
             <div class="hand-tools">
@@ -111,7 +121,7 @@
             </div>
           </div>
         </section>
-        <div class="action-bar"><span class="selected-count" id="selected-count">0 / 5 selected</span><button class="action-btn play" data-action="play"><i data-icon="play"></i>Play Hand</button><button class="action-btn discard" data-action="discard"><i data-icon="discard"></i>Discard</button><span class="action-spacer"></span></div>
+        <div class="action-bar"><div class="selection-meta"><span class="selected-count" id="selected-count">0 / 5 selected</span><button type="button" class="clear-sel-btn" data-action="clear-selection" aria-label="Clear selected cards" hidden>Clear</button></div><button class="action-btn play" data-action="play"><i data-icon="play"></i>Play Hand</button><button class="action-btn discard" data-action="discard"><i data-icon="discard"></i>Discard</button><span class="action-spacer"></span></div>
       </div>
     </main>
     <footer class="foot"><span class="deck-name"><i data-icon="diamond"></i><span id="deck-name">Arcane Deck</span></span><span class="shortcut"><kbd>1–9</kbd> Select cards</span><span class="shortcut"><kbd>Enter</kbd> Play</span><span class="shortcut"><kbd>D</kbd> Discard</span><span class="save-note" id="save-note"><i data-icon="check"></i>Run saved</span></footer>
