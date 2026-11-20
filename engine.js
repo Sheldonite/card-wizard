@@ -6,6 +6,7 @@
   const market = root.CWMarket || (typeof require === "function" && require("./market.js"));
   const jokerRules = root.CWJokerRules || (typeof require === "function" && require("./joker-rules.js"));
   const familiarUnlocks = root.CWFamiliarUnlocks || (typeof require === "function" && require("./familiar-unlocks.js"));
+  const grimoire = root.CWGrimoire || (typeof require === "function" && require("./grimoire.js"));
   const initialFamiliars = Object.values(content.familiars).filter(f => !f.unlock).map(f => f.id);
   const HANDS = {};
   const hand = (name, chips, mult, chipStep, multStep, secret = false) => {
@@ -173,6 +174,8 @@
       version:1, seed:token, deckId, stakeId, challengeId, rng:hash(token), rules, unlocks:{...unlocked,familiars:[...(unlocked?.familiars || initialFamiliars)]},
       phase:"select", ante:1, blind:0, round:1, bossId:null, tags:[], regularBosses:[], finalBosses:[],
       runId:unique, seeded:Boolean(explicitSeed), victory:false,
+      ...(options.grimoireMode && {grimoireMode:true}),
+      ...(options.dailyKey && {dailyKey:options.dailyKey}),
       money:rules.money, earnedBonus:0, freeReroll:false, rerolls:0, shopsVisited:0, shopOfferCount:2,
       deck:[], hand:[], draw:[], discardPile:[], nextId:1, familiars:[...rules.starter],
       consumables:[...(rules.startingConsumables || [])], vouchers:[...(rules.startingVouchers || [])],
@@ -270,6 +273,11 @@
     s.hands = Math.max(1,s.rules.hands - jokerCount(s,"Troubadour") + power(s,"hands") + s.blindMods.hands - bossValue(s,"reduceHands"));
     s.discards = boss(s) && s.bossId === "famine" ? 0 :
       Math.max(0,s.rules.discards + jokerCount(s,"Drunkard") + 3*jokerCount(s,"Merry Andy") + (stake(s).discards || 0) + power(s,"discards") + s.blindMods.discards);
+    if (grimoire?.isActive(s)) {
+      if (s.blind < 2 && s.armedCurse) grimoire.applyBlindStart(s, s.armedCurse);
+      else grimoire.clearActiveCurse(s);
+      s.armedCurse = null;
+    }
     s.handCounts = {};
     s.lastType = "";
     s.playedCount = 0;
@@ -1036,6 +1044,13 @@
           if (tally) apply({chips:tally},label,{...fact,event:"tally"});
           if (luckyMult || luckyMoney) dispatch(s,"lucky");
           if (market.editions[card.edition]) apply(market.editions[card.edition],label,fact);
+          if (isFace(s,card) && grimoire?.isActive(s) && s.activeCurse === "gilded_edge") {
+            const gilded = grimoire.onFaceScore(s, 1);
+            if (gilded?.earned) {
+              money += gilded.earned;
+              steps.push({label:"Gilded Edge",...fact,text:"+$"+gilded.earned,chips,mult});
+            }
+          }
         }
         for (const ref of s.familiars) {
           const effective = !isHeld && enhancement !== card.enhancement ? {...card,enhancement} : card;
@@ -1061,6 +1076,12 @@
           apply({xmult:1.5},item(other).name,{event:"hand",familiarId:other,pass:0});
       }
       if (finish && edition === "polychrome") apply(finish,finish.name,editionFact);
+    }
+    if (grimoire?.isActive(s)) {
+      const cov = grimoire.scoreBonus(s);
+      if (cov && (cov.chips || cov.mult)) {
+        apply({chips:cov.chips || 0,mult:cov.mult || 0},cov.labels?.join(" · ") || "Covenant");
+      }
     }
     if (s.rules.chipToMult) apply({mult:Math.min(8,Math.floor(chips/s.rules.chipToMult))},DECKS[s.deckId].name);
     if (guard) {
@@ -1111,6 +1132,11 @@
         memory.age = (memory.age || 0) + 1;
       }
     }
+    if (grimoire?.isActive(s)) {
+      const covPayout = grimoire.payoutBonus(s);
+      if (covPayout > 0) s.earnedBonus += covPayout;
+      grimoire.onBlindClear(s);
+    }
     const bonus = s.earnedBonus;
     s.bossSilenced = null;
     s.payout = {blind,hands:s.hands,interest,bonus,total:blind + s.hands + interest + bonus};
@@ -1152,7 +1178,7 @@
       if (s.hands === 0 || !s.hand.length) {
         const bones = s.familiars.find((ref,i)=>jokerOf(ref) === "Mr. Bones" && activeFamiliar(s,i));
         if (bones && s.score >= s.target / 4) { removeFamiliar(s,bones); clearBlind(s,result,held); }
-        else s.phase = "lost";
+        else { s.phase = "lost"; grimoire?.clearActiveCurse?.(s); }
       }
     }
     if (s.phase === "lost" || (s.phase === "payout" && s.blind === 2 && s.ante === s.rules.anteLimit)) {
@@ -1166,6 +1192,7 @@
     if (!cards) return false;
     s.discards -= Math.min(s.discards,!s.discardCount && bossValue(s,"firstDiscard") || 1);
     s.money -= Math.min(Math.max(0,s.money),bossValue(s,"taxDiscard"));
+    if (grimoire?.isActive(s)) grimoire.onDiscard(s);
     s.discardCount++;
     s.stats.discardsUsed++;
     const hand = classify(s,cards);
@@ -1271,7 +1298,7 @@
     const cost = free ? 0 : Math.floor((def?.cost || 0)*(1-power(s,"discount")));
     return Math.max(1,Math.floor(cost/2)) + (s.jokerMemory[memoryKey(ref)]?.sellBonus || 0);
   }
-  const rerollPrice = s => (s.freeReroll || chaosReroll(s)) ? 0 : catSalePrice(s,Math.max(1,5 - power(s,"rerollDiscount")) + s.rerolls);
+  const rerollPrice = s => (s.freeReroll || chaosReroll(s)) ? 0 : catSalePrice(s,Math.max(1,5 - power(s,"rerollDiscount") - (grimoire?.isActive(s) ? grimoire.rerollDiscount(s) : 0)) + s.rerolls);
   const chaosReroll = s => s.familiars.find((r,i)=>jokerOf(r) === "Chaos the Clown" && activeFamiliar(s,i) &&
     s.jokerMemory[memoryKey(r)]?.rerollShop !== s.shopsVisited);
   const familiarAvailable = (s,def) => !def.unlock || (s.unlocks?.familiars || initialFamiliars).includes(def.id) ||
