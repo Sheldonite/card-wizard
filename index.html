@@ -95,14 +95,14 @@
         <section class="felt" id="felt" aria-label="Playing table">
           <div class="felt-thread" aria-hidden="true"></div><div class="sky" aria-hidden="true"></div>
           <i class="corner nw"></i><i class="corner ne"></i><i class="corner sw"></i><i class="corner se"></i>
-          
+          <div class="cw-fast-forward-badge" id="fast-forward-badge" aria-hidden="true" hidden>» 3×</div>
           <div class="cast-zone" id="cast-zone">
             <div class="arcane-seal"></div>
             <div class="cast-prompt" id="cast-prompt"></div>
           </div>
           <button type="button" class="deck-stack" data-action="deck" aria-label="Inspect deck" aria-describedby="deck-suits"><span id="deck-suits" role="tooltip"></span><span class="deck-art"></span><span class="deck-count" id="deck-count">44 / 52</span></button>
           <div class="hand-area"><div class="hand" id="hand" aria-label="Your hand" aria-describedby="hand-help"></div></div>
-          <span class="visually-hidden" id="hand-help">Cards score from left to right. Drag to reorder, or focus a card and press Alt with an arrow key. You can also select a card and use the move buttons.</span>
+          <span class="visually-hidden" id="hand-help">Cards score from left to right. Swipe horizontally across cards to multi-select. Lift and drag to reorder, or focus a card and press Alt with an arrow key. You can also select a card and use the move buttons.</span>
           <div class="felt-foot">
             <span class="hand-label"><i data-icon="cards"></i>Your hand <b id="hand-count">8 / 8</b></span>
             <div class="hand-tools">
@@ -111,7 +111,7 @@
             </div>
           </div>
         </section>
-        <div class="action-bar"><span class="selected-count" id="selected-count">0 / 5 selected</span><button class="action-btn play" data-action="play"><i data-icon="play"></i>Play Hand</button><button class="action-btn discard" data-action="discard"><i data-icon="discard"></i>Discard</button><span class="action-spacer"></span></div>
+        <div class="action-bar"><div class="selection-meta"><span class="selected-count" id="selected-count">0 / 5 selected</span><button type="button" class="clear-sel-btn" data-action="clear-selection" aria-label="Clear selected cards" hidden>Clear</button></div><button class="action-btn play" data-action="play"><i data-icon="play"></i>Play Hand</button><button class="action-btn discard" data-action="discard"><i data-icon="discard"></i>Discard</button><span class="action-spacer"></span></div>
       </div>
     </main>
     <footer class="foot"><span class="deck-name"><i data-icon="diamond"></i><span id="deck-name">Arcane Deck</span></span><span class="shortcut"><kbd>1–9</kbd> Select cards</span><span class="shortcut"><kbd>Enter</kbd> Play</span><span class="shortcut"><kbd>D</kbd> Discard</span><span class="save-note" id="save-note"><i data-icon="check"></i>Run saved</span></footer>

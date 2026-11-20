@@ -717,8 +717,17 @@
     return '<i class="parlor-card '+extra+'"><b>'+rank+'</b><span>'+suit+'</span><small>'+suit+'</small></i>';
   }
   function parlorScene() {
+    const motes = [
+      [18, 22, 3, 6.2, -0.8], [34, 62, 2, 7.4, -2.1], [52, 35, 3.5, 5.8, -3.4], [68, 72, 2.5, 6.9, -1.5],
+      [80, 26, 2, 7.8, -4.2], [44, 82, 3, 6.5, -2.7], [62, 16, 2.5, 5.5, -0.3], [26, 44, 2, 7.1, -5.0]
+    ].map(([x, y, size, dur, delay]) =>
+      '<i class="parlor-mote" style="--mx:'+x+'%;--my:'+y+'%;--ms:'+size+'px;--md:'+dur+'s;--mdelay:'+delay+'s"></i>'
+    ).join('');
     return '<div class="parlor-scene"><div class="parlor-painting">'+
       '<span class="parlor-lantern" aria-hidden="true"></span>'+
+      '<span class="parlor-candle-glow parlor-candle-left" style="left:67%;top:49%" aria-hidden="true"></span>'+
+      '<span class="parlor-candle-glow parlor-candle-right" style="left:93%;top:44%" aria-hidden="true"></span>'+
+      '<span class="parlor-motes" aria-hidden="true">'+motes+'</span>'+
       '<button type="button" class="dealer-window" data-cw="deal-trick" aria-label="Ask the market cat to deal a poker hand"><canvas class="dealer-cat-canvas" width="420" height="320" aria-hidden="true"></canvas></button>'+
       '<div class="dealer-hand" aria-hidden="true"></div>'+
       '<output class="dealer-call" aria-live="polite"></output></div></div>';

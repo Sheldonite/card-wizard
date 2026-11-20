@@ -600,6 +600,343 @@
     // The preview runs the very same turn on an isolated state.
     return scoreHand(structuredClone({...s,lastScore:null}),ids);
   }
+  function selectionWarning(s, selectedIds) {
+    if (!s || s.phase !== "play" || !selectedIds?.length) return null;
+    const guard = boss(s);
+    if (!guard) return null;
+    const cards = matching(selectedIds, 1, 5, s.hand);
+    if (!cards) return null;
+    const hand = classify(s, cards);
+    const scored = hasJoker(s, "Splash") ? cards : hand.scoring;
+    if (s.bossId === "lock" && cards.length !== 5) {
+      return guard.name + ": Must play exactly 5 cards (scores 0)";
+    }
+    if (guard.rule === "capCards" && cards.length > guard.value) {
+      return guard.name + ": Play at most " + guard.value + " cards (scores 0)";
+    }
+    if (guard.rule === "minCards" && cards.length < guard.value) {
+      return guard.name + ": Must play at least " + guard.value + " cards (scores 0)";
+    }
+    if (s.bossId === "mirror" && s.lastType === hand.name) {
+      return guard.name + ": Cannot repeat " + hand.name + " twice in a row (scores 0)";
+    }
+    if (guard.rule === "uniqueHands" && (s.handCounts?.[hand.name] || 0) >= guard.value) {
+      return guard.name + ": " + hand.name + (guard.value === 1
+        ? " already played this blind (scores 0)"
+        : " already scored " + guard.value + "× this blind (scores 0)");
+    }
+    if (scored.length > 0 && scored.every(c => debuffed(s, c))) {
+      return guard.name + ": " + (scored.length === 1 ? "Scoring card is debuffed" : "All " + scored.length + " scoring cards are debuffed");
+    }
+    if (guard.rule === "noEnhancements" && scored.length > 0 && scored.every((c, i) => c.enhancement && i < guard.value)) {
+      return guard.name + ": All scoring card enhancements disabled";
+    }
+    if (guard.rule === "firstHand" && !s.playedCount) {
+      return guard.name + ": Opening hand earns half Chips";
+    }
+    return null;
+  }
+  function matchingFamiliars(s, selectedIds) {
+    if (!s || s.phase !== "play" || !selectedIds?.length || !Array.isArray(s.familiars)) return [];
+    const cards = matching(selectedIds, 1, 5, s.hand);
+    if (!cards) return [];
+    const hand = classify(s, cards);
+    const {name, contains, skippedRank} = hand;
+    const scored = hasJoker(s, "Splash") ? cards : hand.scoring;
+    const guard = boss(s);
+    const previous = s.handCounts?.[name] || 0;
+    const blocked = Boolean(guard && ((s.bossId === "lock" && cards.length !== 5) ||
+      (s.bossId === "mirror" && s.lastType === name) ||
+      (guard.rule === "capCards" && cards.length > guard.value) ||
+      (guard.rule === "minCards" && cards.length < guard.value) ||
+      (guard.rule === "uniqueHands" && previous >= guard.value)));
+    if (blocked) {
+      return s.familiars.filter((ref, i) => activeFamiliar(s, i) && jokerOf(resolvedOwner(s, ref)) === "Matador");
+    }
+    const smeared = hasJoker(s, "Smeared Joker");
+    const suited = (c, suit) => suitMatch(c, suit, smeared, !debuffed(s, c));
+    const face = c => isFace(s, c);
+    const naturalFace = c => c.enhancement !== "stone" && c.rank >= 11 && c.rank <= 13;
+    const rankOf = c => jokerRules.rankOf(c);
+    const active = scored.filter(c => !debuffed(s, c));
+    const noEnhCount = bossValue(s, "noEnhancements");
+    const effEnh = new Map(scored.map((c, idx) => [c.id, idx < noEnhCount ? null : (c.enhancement || null)]));
+    const beforeEnh = new Map(active.map(c => [c.id, c.enhancement || null]));
+    let vampireGains = false;
+    for (let i = 0; i < s.familiars.length; i++) {
+      if (!activeFamiliar(s, i)) continue;
+      const owner = resolvedOwner(s, s.familiars[i]);
+      if (!owner) continue;
+      const jName = jokerOf(owner);
+      if (jName === "Midas Mask") {
+        for (const c of active) if (face(c)) beforeEnh.set(c.id, "gold");
+      } else if (jName === "Vampire" && owner === s.familiars[i]) {
+        for (const c of active) {
+          if (beforeEnh.get(c.id)) {
+            beforeEnh.set(c.id, null);
+            vampireGains = true;
+          }
+        }
+      }
+    }
+    for (let idx = 0; idx < scored.length; idx++) {
+      const c = scored[idx];
+      if (idx >= noEnhCount && beforeEnh.has(c.id)) effEnh.set(c.id, beforeEnh.get(c.id));
+    }
+    const held = s.hand.filter(c => !selectedIds.includes(c.id));
+    const dnaActive = !s.playedCount && cards.length === 1 && hasJoker(s, "DNA");
+    const effectiveHeld = dnaActive ? [...held, {...cards[0], id: "__dna_preview__"}] : held;
+    const activeHeld = effectiveHeld.filter(c => !debuffed(s, c));
+    const lowestHeld = effectiveHeld.filter(c => rankOf(c)).reduce((low, c) =>
+      !low || c.rank <= low.rank ? c : low, null);
+    function suitsCovered(wanted, pool) {
+      function match(i, remaining) {
+        return i === wanted.length || remaining.some((card, index) => suited(card, wanted[i]) &&
+          match(i + 1, remaining.filter((_, j) => index !== j)));
+      }
+      return match(0, pool);
+    }
+    const bossTriggered = Boolean(scored.some(c => debuffed(s, c)) ||
+      (guard && (["halveChips","halveMult","noCardChips"].includes(guard.rule) ||
+      (guard.rule === "firstHand" && !s.playedCount) || (guard.rule === "slowStart" && s.playedCount < 2) ||
+      (guard.rule === "noEnhancements" && scored.slice(0, guard.value).some(c => c.enhancement)))));
+    const lastHand = s.hands === 1;
+    const probability = 2 ** jokerCount(s, "Oops! All 6s");
+    const cap = capacity(s);
+    const hasSpellSpace = !s.rules?.noSpells && s.consumables.length < cap.consumables;
+    const seenValues = Object.values(s.seenHands || {});
+    const maxSeen = seenValues.length ? Math.max(0, ...seenValues) : 0;
+    const uncommonsActive = s.familiars.some((r, idx) => activeFamiliar(s, idx) && item(r)?.rarity === "Uncommon");
+    let fourFingersHelps = null;
+    let smearedHelps = null;
+    let pareidoliaHelps = null;
+    const willTrigger = (jName, mem, owner) => {
+      switch (jName) {
+        case "Joker":
+        case "Gros Michel":
+        case "Supernova":
+        case "Cavendish":
+        case "Stuntman":
+        case "Abstract Joker":
+        case "Green Joker":
+          return true;
+        case "Greedy Joker":
+        case "Rough Gem":
+          return active.some(c => suited(c, "D"));
+        case "Lusty Joker":
+          return active.some(c => suited(c, "H"));
+        case "Wrathful Joker":
+        case "Arrowhead":
+          return active.some(c => suited(c, "S"));
+        case "Gluttonous Joker":
+        case "Onyx Agate":
+          return active.some(c => suited(c, "C"));
+        case "Jolly Joker":
+        case "Sly Joker":
+        case "The Duo":
+          return Boolean(contains.Pair);
+        case "Zany Joker":
+        case "Wily Joker":
+        case "The Trio":
+          return Boolean(contains["Three of a Kind"]);
+        case "Mad Joker":
+        case "Clever Joker":
+          return Boolean(contains["Two Pair"]);
+        case "Crazy Joker":
+        case "Devious Joker":
+        case "The Order":
+          return Boolean(contains.Straight);
+        case "Droll Joker":
+        case "Crafty Joker":
+        case "The Tribe":
+          return Boolean(contains.Flush);
+        case "The Family":
+          return Boolean(contains["Four of a Kind"]);
+        case "Half Joker":
+          return cards.length <= 3;
+        case "Joker Stencil":
+          return Math.max(1, cap.familiars - s.familiars.length +
+            s.familiars.filter(r => jokerOf(r) === "Joker Stencil").length) > 1;
+        case "Mime":
+          return activeHeld.length > 0;
+        case "Banner":
+          return s.discards > 0;
+        case "Mystic Summit":
+          return !s.discards;
+        case "Loyalty Card":
+          return ((mem.turn || 0) + 1) % 6 === 0;
+        case "Dusk":
+          return lastHand && active.length > 0;
+        case "Raised Fist":
+          return Boolean(lowestHeld && !debuffed(s, lowestHeld));
+        case "Fibonacci":
+          return active.some(c => [14,2,3,5,8].includes(rankOf(c)));
+        case "Steel Joker":
+          return s.deck.some(c => c.enhancement === "steel");
+        case "Scary Face":
+        case "Smiley Face":
+        case "Photograph":
+        case "Sock and Buskin":
+        case "Midas Mask":
+          return active.some(face);
+        case "Hack":
+          return active.some(c => [2,3,4,5].includes(rankOf(c)));
+        case "Even Steven":
+          return active.some(c => [2,4,6,8,10].includes(rankOf(c)));
+        case "Odd Todd":
+          return active.some(c => [14,3,5,7,9].includes(rankOf(c)));
+        case "Scholar":
+          return active.some(c => rankOf(c) === 14);
+        case "Ride the Bus":
+          return !active.some(face);
+        case "Blackboard":
+          return effectiveHeld.every(c => suited(c, "S") || suited(c, "C"));
+        case "Runner":
+          return (mem.bonus || 0) > 0 || Boolean(contains.Straight);
+        case "Ice Cream":
+          return 100 - 5 * (mem.spent || 0) > 0;
+        case "DNA":
+          return !s.playedCount && cards.length === 1;
+        case "Blue Joker":
+          return s.draw.length > 0;
+        case "Sixth Sense":
+          return !s.playedCount && cards.length === 1 && rankOf(cards[0]) === 6;
+        case "Hiker":
+          return active.length > 0;
+        case "Superposition":
+          return Boolean(contains.Straight) && scored.some(c => rankOf(c) === 14) &&
+            hasSpellSpace && spellPool(s, "spell").length > 0;
+        case "To Do List":
+          return name === s.jokerTargets?.hand;
+        case "Card Sharp":
+          return (s.handCounts?.[name] || 0) > 0;
+        case "Square Joker":
+          return (mem.bonus || 0) > 0 || cards.length === 4;
+        case "Séance":
+          return name === "Straight Flush" && hasSpellSpace && spellPool(s, "spectral").length > 0;
+        case "Vampire":
+          return (mem.bonus || 0) > 0 || vampireGains;
+        case "Hologram":
+          return (mem.bonus || 0) > 0 || dnaActive;
+        case "Vagabond":
+          return s.money <= 4 && hasSpellSpace && spellPool(s, "spell").length > 0;
+        case "Baron":
+          return activeHeld.some(c => rankOf(c) === 13);
+        case "Obelisk":
+          return (s.seenHands?.[name] || 0) < maxSeen;
+        case "Erosion":
+          return s.startingDeckSize > s.deck.length;
+        case "Fortune Teller":
+          return (s.tarotsUsed || 0) > 0;
+        case "Stone Joker":
+          return s.deck.some(c => c.enhancement === "stone");
+        case "Bull":
+          return s.money > 0;
+        case "Popcorn":
+          return 20 - 4 * (mem.spent || 0) > 0;
+        case "Spare Trousers":
+          return (mem.bonus || 0) > 0 || Boolean(contains["Two Pair"]);
+        case "Ancient Joker":
+          return Boolean(s.jokerTargets?.ancient && active.some(c => suited(c, s.jokerTargets.ancient)));
+        case "Ramen":
+          return 2 - (mem.discarded || 0) / 100 > 1;
+        case "Walkie Talkie":
+          return active.some(c => [4,10].includes(rankOf(c)));
+        case "Seltzer":
+          return active.length > 0 && (mem.spent || 0) < 10;
+        case "Golden Ticket":
+          return active.some(c => effEnh.get(c.id) === "gold");
+        case "Acrobat":
+          return lastHand;
+        case "Swashbuckler":
+          return s.familiars.filter(r => r !== owner).reduce((sum, r) => sum + sellPrice(s, r), 0) > 0;
+        case "Throwback":
+          return (s.stats?.skipped || 0) > 0;
+        case "Hanging Chad":
+          return Boolean(scored[0] && !debuffed(s, scored[0]));
+        case "Flower Pot":
+          return suitsCovered(["H","D","S","C"], scored.filter(c => c.enhancement !== "wild" || !debuffed(s, c)));
+        case "Wee Joker":
+          return (mem.bonus || 0) > 0 || active.some(c => rankOf(c) === 2);
+        case "The Idol":
+          return Boolean(s.jokerTargets?.idol && active.some(c =>
+            rankOf(c) === s.jokerTargets.idol.rank && suited(c, s.jokerTargets.idol.suit)));
+        case "Seeing Double":
+          return ["S","H","D"].some(suit => suitsCovered(["C", suit], active));
+        case "Matador":
+          return bossTriggered;
+        case "Shoot the Moon":
+          return activeHeld.some(c => rankOf(c) === 12);
+        case "Driver's License":
+          return s.deck.filter(c => c.enhancement).length >= 16;
+        case "Bootstraps":
+          return Math.floor(s.money / 5) > 0;
+        case "Triboulet":
+          return active.some(c => [12,13].includes(rankOf(c)));
+        case "Yorick":
+          return Math.floor((mem.discarded || 0) / 23) > 0;
+        case "Baseball Card":
+          return uncommonsActive;
+        case "Ceremonial Dagger":
+        case "Madness":
+        case "Constellation":
+        case "Red Card":
+        case "Lucky Cat":
+        case "Flash Card":
+        case "Castle":
+        case "Campfire":
+        case "Glass Joker":
+        case "Hit the Road":
+        case "Canio":
+          return (mem.bonus || 0) > 0;
+        case "Shortcut":
+          return Boolean(skippedRank);
+        case "Four Fingers":
+          if (fourFingersHelps === null) {
+            const plain = evaluate(cards, hasJoker(s, "Shortcut"), false, smeared, c => !debuffed(s, c));
+            fourFingersHelps = plain.name !== name || plain.scoring.length !== hand.scoring.length;
+          }
+          return fourFingersHelps;
+        case "Splash":
+          return cards.length > hand.scoring.length;
+        case "Smeared Joker":
+          if (smearedHelps === null) {
+            const plain = evaluate(cards, hasJoker(s, "Shortcut"), hasJoker(s, "Four Fingers"), false, c => !debuffed(s, c));
+            smearedHelps = plain.name !== name;
+          }
+          return smearedHelps;
+        case "Pareidolia":
+          if (pareidoliaHelps === null) {
+            pareidoliaHelps = active.some(c => !naturalFace(c)) &&
+              s.familiars.some((r, idx) => activeFamiliar(s, idx) &&
+                ["Scary Face","Smiley Face","Photograph","Sock and Buskin","Midas Mask"].includes(jokerOf(resolvedOwner(s, r))));
+          }
+          return pareidoliaHelps;
+        case "8 Ball":
+          return probability >= 4 && active.some(c => rankOf(c) === 8) && hasSpellSpace && spellPool(s, "spell").length > 0;
+        case "Business Card":
+          return probability >= 2 && active.some(face);
+        case "Space Joker":
+          return probability >= 4;
+        case "Reserved Parking":
+          return probability >= 2 && activeHeld.some(face);
+        case "Bloodstone":
+          return probability >= 2 && active.some(c => suited(c, "H"));
+        default:
+          return false;
+      }
+    };
+    const matched = [];
+    for (let i = 0; i < s.familiars.length; i++) {
+      const ref = s.familiars[i];
+      if (!activeFamiliar(s, i)) continue;
+      const owner = resolvedOwner(s, ref);
+      if (!owner) continue;
+      const mem = s.jokerMemory?.[memoryKey(owner)] || {};
+      if (willTrigger(jokerOf(owner), mem, owner)) matched.push(ref);
+    }
+    return matched;
+  }
   function scoreHand(s,ids) {
     if (s.phase !== "play") return null;
     const cards = matching(ids,1,5,s.hand);
@@ -1362,7 +1699,7 @@
   }
 
   const api = {HANDS,DECKS,STAKES,CHALLENGES,SUITS,BOSSES,TAGS,startingFamiliars,newRun,restore,blindInfo,handSize,startBlind,skipBlind,debuffed,
-    evaluate,preview,play,discard,cashOut,endless,leaveShop,item,ownedItem,price,sellPrice,rerollPrice,reroll,drainFamiliarEvents,
+    evaluate,preview,matchingFamiliars,selectionWarning,play,discard,cashOut,endless,leaveShop,item,ownedItem,price,sellPrice,rerollPrice,reroll,drainFamiliarEvents,
     capacity,funds,affordable,canBuy,buy,canBuyAndUse,buyAndUse,canPick,pick,closePack,claimRewardPack,canSell,sell,sellConsumable,reorder,
     canTarget,canUse,use,canRerollBoss,rerollBoss,bossRerollPrice,canDisableBoss,disableBoss};
   root.CW = api;
