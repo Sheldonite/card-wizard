@@ -1,0 +1,297 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const soundSource = fs.readFileSync(path.join(__dirname, '..', 'sound.js'), 'utf8');
+
+function createSoundHarness({ disableAudioElement = false } = {}) {
+  const audioInstances = [];
+  const oscillators = [];
+  const noiseSources = [];
+  const docListeners = new Map();
+
+  class FakeAudio {
+    constructor() {
+      this.src = '';
+      this.preload = '';
+      this.loop = false;
+      this.volume = 1;
+      this.currentTime = 0;
+      this.paused = true;
+      this.error = null;
+      this.playCalls = 0;
+      this.pauseCalls = 0;
+      audioInstances.push(this);
+    }
+    play() {
+      this.paused = false;
+      this.playCalls++;
+      return Promise.resolve();
+    }
+    pause() {
+      this.paused = true;
+      this.pauseCalls++;
+    }
+  }
+
+  function makeParam(initial = 0) {
+    const events = [];
+    return {
+      value: initial,
+      events,
+      setValueAtTime(v, t) { this.value = v; events.push({ kind: 'set', v, t }); },
+      exponentialRampToValueAtTime(v, t) { this.value = v; events.push({ kind: 'exp', v, t }); },
+      setTargetAtTime(v, t, k) { this.value = v; events.push({ kind: 'target', v, t, k }); },
+      cancelScheduledValues(t) { events.push({ kind: 'cancel', t }); }
+    };
+  }
+
+  class FakeAudioContext {
+    constructor() {
+      this.state = 'running';
+      this.currentTime = 1;
+      this.sampleRate = 44100;
+      this.destination = { connect() {} };
+      this.onstatechange = null;
+    }
+    createGain() {
+      return { gain: makeParam(1), connect() {}, disconnect() {} };
+    }
+    createDelay() {
+      return { delayTime: makeParam(0), connect() {}, disconnect() {} };
+    }
+    createBiquadFilter() {
+      return { type: 'bandpass', frequency: makeParam(1000), Q: makeParam(1), connect() {}, disconnect() {} };
+    }
+    createBuffer(channels, length) {
+      const data = new Float32Array(length);
+      return { getChannelData: () => data };
+    }
+    createOscillator() {
+      const osc = {
+        type: 'sine',
+        frequency: makeParam(440),
+        onended: null,
+        startedAt: null,
+        stoppedAt: null,
+        connect() {},
+        disconnect() {},
+        start(t) { this.startedAt = t; },
+        stop(t) { this.stoppedAt = t; }
+      };
+      oscillators.push(osc);
+      return osc;
+    }
+    createBufferSource() {
+      const src = {
+        buffer: null,
+        onended: null,
+        connect() {},
+        disconnect() {},
+        start() {},
+        stop() {}
+      };
+      noiseSources.push(src);
+      return src;
+    }
+    resume() {
+      this.state = 'running';
+      return Promise.resolve();
+    }
+    suspend() {
+      this.state = 'suspended';
+      return Promise.resolve();
+    }
+  }
+
+  const document = {
+    hidden: false,
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    }
+  };
+
+  const timers = new Set();
+  const sandbox = {
+    window: null,
+    document,
+    performance: { now: () => 0 },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    setInterval(fn, ms) {
+      const id = { fn, ms };
+      timers.add(id);
+      return id;
+    },
+    clearInterval(id) {
+      timers.delete(id);
+    },
+    Math,
+    Number,
+    String,
+    Boolean,
+    Object,
+    Map,
+    Set,
+    Promise
+  };
+
+  sandbox.window = {
+    Audio: disableAudioElement ? undefined : FakeAudio,
+    AudioContext: FakeAudioContext
+  };
+
+  vm.createContext(sandbox);
+  vm.runInContext(soundSource, sandbox, { filename: 'sound.js' });
+
+  return {
+    sound: sandbox.window.CWSound,
+    document,
+    audioInstances,
+    oscillators,
+    noiseSources,
+    findPlayer(fragment) {
+      return audioInstances.find(a => a.src.includes(fragment));
+    },
+    triggerVisibility(hidden) {
+      document.hidden = hidden;
+      for (const fn of docListeners.get('visibilitychange') || []) fn();
+    }
+  };
+}
+
+test('sound.js never references shop.mp3 and ignores unknown shop scene', () => {
+  assert.equal(soundSource.includes('shop.mp3'), false, 'sound.js must not reference shop.mp3');
+
+  const h = createSoundHarness();
+  h.sound.unlock();
+  h.sound.setScene('shop');
+  assert.equal(h.audioInstances.some(a => a.src.includes('shop')), false);
+});
+
+test('boss track restarts at 0:00 for a different boss but resumes for the same boss', async () => {
+  const h = createSoundHarness();
+  h.sound.unlock();
+
+  h.sound.setScene('boss', 'ante1:wall');
+  const boss = h.findPlayer('boss.mp3');
+  assert.ok(boss, 'boss.mp3 player should be created');
+  assert.equal(boss.currentTime, 0);
+  assert.equal(boss.paused, false);
+
+  // Simulate playing midway through the boss track.
+  boss.currentTime = 42.5;
+
+  // Pause via menu, then fight a DIFFERENT boss -> must reset to 0.
+  h.sound.setScene('menu');
+  assert.equal(boss.paused, true);
+  assert.equal(boss.currentTime, 42.5);
+
+  h.sound.setScene('boss', 'ante2:hook');
+  assert.equal(boss.currentTime, 0, 'new boss must reset boss track currentTime to 0');
+  assert.equal(boss.paused, false);
+
+  // Advance into ante2:hook, pause via menu, resume SAME boss -> must NOT reset.
+  boss.currentTime = 27.25;
+  h.sound.setScene('menu');
+  h.sound.setScene('boss', 'ante2:hook');
+  assert.equal(boss.currentTime, 27.25, 'resuming same boss after menu must keep currentTime');
+  assert.equal(boss.paused, false);
+
+  // Tab hide/show during same boss must NOT reset.
+  h.triggerVisibility(true);
+  assert.equal(boss.paused, true);
+  h.triggerVisibility(false);
+  assert.equal(boss.currentTime, 27.25, 'tab visibility resume must keep currentTime');
+  assert.equal(boss.paused, false);
+
+  // Object form { key } with a different boss resets to 0.
+  boss.currentTime = 51;
+  h.sound.setScene('boss', { key: 'ante3:pillar' });
+  assert.equal(boss.currentTime, 0, 'object option with different boss key must reset currentTime');
+  assert.equal(boss.paused, false);
+
+  // Explicit restartScene('boss') always resets to 0.
+  boss.currentTime = 19;
+  h.sound.restartScene('boss');
+  assert.equal(boss.currentTime, 0, 'restartScene("boss") must reset currentTime to 0');
+  assert.equal(boss.paused, false);
+
+  // Backward compatibility: setScene('boss') without 2nd arg resumes without resetting.
+  boss.currentTime = 33;
+  h.sound.setScene('menu');
+  h.sound.setScene('boss');
+  assert.equal(boss.currentTime, 33, 'keyless setScene("boss") remains backward-compatible');
+});
+
+test('boss track synth fallback resets tick on different boss and restartScene', () => {
+  const h = createSoundHarness({ disableAudioElement: true });
+  h.sound.unlock();
+  h.oscillators.length = 0;
+
+  h.sound.setScene('boss', 'ante1:wall');
+  const firstBatchFreqs = h.oscillators.map(o => o.frequency.events[0]?.v);
+  assert.ok(firstBatchFreqs.length > 0, 'synth fallback should schedule oscillators');
+
+  h.oscillators.length = 0;
+  h.sound.setScene('menu');
+  h.oscillators.length = 0;
+  h.sound.setScene('boss', 'ante2:hook');
+  const restartedFreqs = h.oscillators.map(o => o.frequency.events[0]?.v);
+  assert.deepEqual(restartedFreqs, firstBatchFreqs, 'different boss should restart synth from tick 0');
+
+  h.oscillators.length = 0;
+  h.sound.restartScene('boss');
+  const explicitRestartFreqs = h.oscillators.map(o => o.frequency.events[0]?.v);
+  assert.deepEqual(explicitRestartFreqs, firstBatchFreqs, 'restartScene("boss") should restart synth from tick 0');
+});
+
+test('escalating score pitch climbs smoothly past step 8 up to 24+ without piercing frequencies', () => {
+  const h = createSoundHarness();
+  h.sound.unlock();
+
+  function mainScoreFreq(step) {
+    const start = h.oscillators.length;
+    h.sound.event('score', step);
+    const created = h.oscillators.slice(start);
+    assert.ok(created.length > 0, `score step ${step} should create oscillators`);
+    return {
+      fundamental: created[0].frequency.events[0].v,
+      maxFreq: Math.max(...created.map(o => o.frequency.events[0].v))
+    };
+  }
+
+  const f0 = mainScoreFreq(0);
+  const f8 = mainScoreFreq(8);
+  const f12 = mainScoreFreq(12);
+  const f18 = mainScoreFreq(18);
+  const f24 = mainScoreFreq(24);
+  const f30 = mainScoreFreq(30);
+
+  assert.ok(f8.fundamental > f0.fundamental, 'step 8 should be higher than step 0');
+  assert.ok(f12.fundamental > f8.fundamental, 'step 12 should climb past step 8');
+  assert.ok(f18.fundamental > f12.fundamental, 'step 18 should climb past step 12');
+  assert.ok(f24.fundamental > f18.fundamental, 'step 24 should climb past step 18');
+  assert.ok(f24.maxFreq <= 3500, `step 24 max frequency (${f24.maxFreq}) should stay below piercing range`);
+  assert.ok(f30.maxFreq <= 3500, `step 30 max frequency (${f30.maxFreq}) should stay below piercing range`);
+});
+
+test('xmult, purr, and brew events schedule audio cleanly without throwing', () => {
+  const h = createSoundHarness();
+  h.sound.unlock();
+
+  for (const [name, arg] of [
+    ['xmult', undefined],
+    ['xmult', 1.5],
+    ['xmult', 4],
+    ['purr', undefined],
+    ['brew', undefined]
+  ]) {
+    const oscBefore = h.oscillators.length;
+    assert.doesNotThrow(() => h.sound.event(name, arg));
+    assert.ok(h.oscillators.length > oscBefore, `event('${name}') should synthesize voices`);
+  }
+});
