@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const {createHash} = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const game = require('../engine');
@@ -17,22 +18,29 @@ function completedRun() {
   run.victory = true;
   return run;
 }
-test('all ten illustrated styles correspond to distinct artwork and career achievements', () => {
+test('all ten illustrated styles have unique backs, courts, and career achievements', () => {
   const store = createStore(storage());
   const fresh = store.getProgress();
   assert.equal(fresh.equippedCardStyle,'classic');
   assert.equal(fresh.cardStyles.length,10);
   assert.equal(new Set(fresh.cardStyles.map(s=>s.achievement)).size,10);
   const images = new Set();
+  const courtImages = new Set();
   for (const style of fresh.cardStyles) {
     assert.ok(fresh.achievements.some(a=>a.id===style.achievement && a.description===style.goal));
     assert.equal(style.earned,false);
     assert.equal(store.equipCardStyle(style.id),false);
     const image = fs.readFileSync(path.join(__dirname,'..','art',style.art+'.jpg'));
     assert.equal(image.readUInt16BE(0),0xffd8);
-    images.add(require('node:crypto').createHash('sha256').update(image).digest('hex'));
+    images.add(createHash('sha256').update(image).digest('hex'));
+    for (const face of ['king','queen','jack']) {
+      const court = fs.readFileSync(path.join(__dirname,'..','art','card-style-courts',`${style.id}-${face}.png`));
+      assert.equal(court.readUInt32BE(0),0x89504e47);
+      courtImages.add(createHash('sha256').update(court).digest('hex'));
+    }
   }
   assert.equal(images.size,10);
+  assert.equal(courtImages.size,30);
   const run = completedRun();
   store.saveRun(run);
   const rewards = store.takeCardStyleUnlocks();

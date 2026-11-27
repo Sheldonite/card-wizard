@@ -25,6 +25,9 @@ for (const file of readdirSync(join(project, 'art', 'familiars'))) {
 for (const file of readdirSync(join(project, 'art', 'card-styles'))) {
   if (file.endsWith('.jpg')) portraits['card-styles/' + file.slice(0, -4)] = embed('art/card-styles/' + file);
 }
+for (const file of readdirSync(join(project, 'art', 'card-style-courts'))) {
+  if (file.endsWith('.png')) portraits['card-style-courts/' + file.slice(0, -4)] = embed('art/card-style-courts/' + file);
+}
 if (existsSync(join(project, 'art', 'card-sets'))) {
   for (const file of readdirSync(join(project, 'art', 'card-sets'))) {
     if (file.endsWith('.jpg')) portraits['card-sets/' + file.slice(0, -4)] = embed('art/card-sets/' + file);

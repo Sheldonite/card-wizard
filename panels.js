@@ -814,7 +814,7 @@
     const preview=items.find(s=>s.id===detail) || items.find(s=>s.id===equipped) || items[0];
     const picture=item=>esc(global.CWContent.portrait(item.art));
     const tabs='<div class="cw-tabs style-tabs">'+
-      tab('style-tab','backs','Card backs · '+(data.cardStyles || []).filter(s=>s.earned).length+'/'+(data.cardStyles || []).length,styleTab)+
+      tab('style-tab','backs','Deck skins · '+(data.cardStyles || []).filter(s=>s.earned).length+'/'+(data.cardStyles || []).length,styleTab)+
       tab('style-tab','sets','Card sets · '+(data.cardSets || []).filter(s=>s.earned).length+'/'+(data.cardSets || []).length,styleTab)+
       '</div>';
     const tiles=items.map(item=>{
@@ -830,15 +830,19 @@
     const equipAction=isSets?'equip-set':'equip-style';
     const previewKey=(isSets?'set:':'back:')+preview.id;
     const action='<div class="style-actions">'+
-      button(equipAction,worn?'Equipped':preview.earned?(isSets?'Equip card set':'Equip card back'):'Locked','cw-primary',preview.id,worn || !preview.earned)+
+      button(equipAction,worn?'Equipped':preview.earned?(isSets?'Equip card set':'Equip deck skin'):'Locked','cw-primary',preview.id,worn || !preview.earned)+
       button('preview-deck','Preview full deck','',previewKey)+'</div>';
-    const hero='<figure class="style-print"><img alt="'+esc(preview.name+(isSets?' card set illustration':' card illustration'))+'" src="'+picture(preview)+'"></figure>';
-    const tagline=preview.tagline?'<p class="style-tagline">'+esc(preview.tagline)+'</p>':'';
+    const hero='<figure class="style-print"><img alt="'+esc(preview.name+(isSets?' card set illustration':' card back'))+'" src="'+picture(preview)+'"></figure>';
+    const description=isSets?preview.tagline:'Matching artwork for the backs, kings, queens, and jacks.';
+    const tagline=description?'<p class="style-tagline">'+esc(description)+'</p>':'';
+    const skinEquipped=(data.equippedCardStyle || 'classic')!=='classic';
+    const courtNote=isSets && skinEquipped?'<p>Your deck skin supplies the kings, queens, and jacks.</p>':'';
     const goal='<p class="style-goal"><strong>'+esc(preview.achievementName || 'Achievement')+':</strong> '+esc(preview.goal)+'</p>';
     const controls='<section class="style-options"><div class="style-titles"><h3>'+esc(preview.name)+'</h3>'+
-      tagline+goal+'</div>'+action+'<div class="style-picks"><p>'+items.filter(s=>s.earned).length+
-      ' / '+items.length+' unlocked</p><div class="style-swatches" role="group" aria-label="Preview a '+(isSets?'card set':'card back')+'">'+tiles+'</div></div></section>';
-    const footer=button('close','Back')+button(equipAction,isSets?'Use classic faces':'Use classic backs','','classic',equipped==='classic');
+      tagline+goal+courtNote+'</div>'+action+'<div class="style-picks"><p>'+items.filter(s=>s.earned).length+
+      ' / '+items.length+' unlocked</p><div class="style-swatches" role="group" aria-label="Preview a '+(isSets?'card set':'deck skin')+'">'+tiles+'</div></div></section>';
+    const resetLabel=isSets?'Remove card set':'Remove deck skin';
+    const footer=button('close','Back')+button(equipAction,resetLabel,'','classic',equipped==='classic');
     return result('','Card styles',tabs+'<div class="style-gallery">'+hero+controls+'</div>',footer);
   }
   function stylePreviewView() {
@@ -870,8 +874,8 @@
       '<p class="style-goal"><strong>'+esc(item.achievementName || 'Achievement')+':</strong> '+esc(item.goal)+'</p>'+
       '<p class="style-preview-note">Hover over any suit row to fan out and inspect all 52 cards.</p></div></div>';
     const body='<div class="cw-style-scope" '+scopeAttrs+'>'+banner+'<div class="cw-deck-rows">'+rows+'</div></div>';
-    const footer=button('close','Back to gallery')+button(equipAction,worn?'Equipped':item.earned?(isSet?'Equip card set':'Equip card back'):'Locked','cw-primary',item.id,worn || !item.earned);
-    return result(isSet?'Card set deck preview':'Card back deck preview',item.name,body,footer);
+    const footer=button('close','Back to gallery')+button(equipAction,worn?'Equipped':item.earned?(isSet?'Equip card set':'Equip deck skin'):'Locked','cw-primary',item.id,worn || !item.earned);
+    return result(isSet?'Card set deck preview':'Deck skin preview',item.name,body,footer);
   }
   function menuView() {
     const entries=[['collection','Collection','orb'],['card-styles','Card styles','king'],['career','Career','blind'],['settings','Settings','key'],['profiles','Profile','owl']];
@@ -900,7 +904,7 @@
     const familiarRows=rewards.map(a=>'<div class="cw-achievement'+(a.earned?' unlocked':'')+'"><span aria-hidden="true">'+(a.earned?'&#10003;':'&#9671;')+'</span><div><b>'+esc(a.earned?a.name:'Locked Familiar')+'</b><small>'+esc(a.description)+(!a.earned && a.target?' &middot; '+num(a.current)+' / '+num(a.target):'')+'</small></div></div>').join('');
     const familiarSection='<details id="career-familiars" class="career-familiars"><summary>Familiar unlocks &middot; '+earnedRewards+' / '+rewards.length+'</summary><div class="cw-achievements">'+familiarRows+'</div></details>';
     const styleRewards=new Map([
-      ...(data.cardStyles || []).map(style=>[style.achievement,{...style,action:'view-style',label:'Card back'}]),
+      ...(data.cardStyles || []).map(style=>[style.achievement,{...style,action:'view-style',label:'Deck skin'}]),
       ...(data.cardSets || []).map(set=>[set.achievement,{...set,action:'view-set',label:'Card set'}])
     ]);
     const milestones=(data.achievements || []).map(a=>{
@@ -1446,11 +1450,11 @@
     }
     if(name==='equip-style' && (page==='card-styles' || page==='style-preview')){
       if(!options.equipCardStyle?.(value))return;
-      return announce(value==='classic'?'Classic card backs equipped.':'Card back equipped.');
+      return announce(value==='classic'?'Deck skin removed.':'Deck skin equipped.');
     }
     if(name==='equip-set' && (page==='card-styles' || page==='style-preview')){
       if(!options.equipCardSet?.(value))return;
-      return announce(value==='classic'?'Classic card faces equipped.':'Card set equipped.');
+      return announce(value==='classic'?'Card set removed.':'Card set equipped.');
     }
     if(name==='start-practice' && global.CWPlaytest.deals[value]) {
       backStack.length=0;

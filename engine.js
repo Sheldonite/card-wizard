@@ -216,6 +216,7 @@
     s.regularBosses ??= [];
     s.finalBosses ??= [];
     s.blindMods ??= {hands:0,discards:0,handSize:0};
+    delete s.bossSilenced; // Older saves recorded familiar identities at blind start.
     s.nextBlind ??= {};
     s.jokerMemory ??= {};
     if (s.familiarMemory) {
@@ -264,8 +265,6 @@
     s.phase = "play";
     if (s.blind === 2 && !s.rules.noFamiliarEffects && s.familiars.some(ref=>
       jokerOf(ref) === "Chicot" && (market.splitVariant(ref).sticker !== "perishable" || (s.jokerMemory[memoryKey(ref)]?.age || 0)<5))) s.bossDisabled = true;
-    const silenced = bossValue(s,"noJokers");
-    s.bossSilenced = silenced ? s.familiars.slice(0, silenced).map(memoryKey) : null;
     s.target = blindInfo(s).target;
     s.score = 0;
     s.blindMods = {hands:0,discards:0,handSize:0,...s.nextBlind};
@@ -387,7 +386,6 @@
     if (s.bossDisabled) return;
     const guard = boss(s);
     s.bossDisabled = true;
-    s.bossSilenced = null;
     s.target = blindInfo(s).target;
     if (guard && s.phase === "play") {
       if (guard.rule === "reduceHands") s.hands += guard.value;
@@ -471,13 +469,7 @@
   const memoryKey = ref => market.splitVariant(ref).instance || baseId(ref);
   const memoryOf = (s,ref) => s.jokerMemory[memoryKey(ref)] ??= {};
   function bossSilences(s,index) {
-    if (s.phase !== "play") return false;
-    const count = bossValue(s,"noJokers");
-    if (!count) return false;
-    const ref = s.familiars[index];
-    if (!ref) return false;
-    if (Array.isArray(s.bossSilenced)) return s.bossSilenced.includes(memoryKey(ref));
-    return index < count;
+    return s.phase === "play" && index >= 0 && index < bossValue(s,"noJokers");
   }
   function activeFamiliar(s,index) {
     const ref = s.familiars[index];
@@ -1138,7 +1130,6 @@
       grimoire.onBlindClear(s);
     }
     const bonus = s.earnedBonus;
-    s.bossSilenced = null;
     s.payout = {blind,hands:s.hands,interest,bonus,total:blind + s.hands + interest + bonus};
     s.phase = "payout";
   }
@@ -1274,7 +1265,7 @@
         const amount = stat === "xmult" ? "x"+Number((1+memory.bonus).toFixed(2)) : "+"+memory.bonus;
         def = {...def,stackAmount:amount,stackStat:stat,description:def.description+" ("+amount+" "+(stat==="chips"?"Chips":"Mult")+")"};
       }
-      if (s.phase === "play" && bossSilences(s,index)) {
+      if (bossSilences(s,index)) {
         def = {...def,bossMuted:true,description:"Silenced by " + boss(s).name + ". " + def.description};
       }
     }
