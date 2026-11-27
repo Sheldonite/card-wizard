@@ -176,13 +176,6 @@
     ffPointerId=null;
     syncFastForward();
   }
-  function setArcaneSurge(active){
-    const on=Boolean(active);
-    const box=document.querySelector('.score-box');
-    box?.classList.toggle('arcane-surge',on);
-    box?.querySelectorAll('.score-vessel').forEach(el=>el.classList.toggle('arcane-surge',on));
-    $('cast-prompt')?.querySelectorAll('.score-vessel').forEach(el=>el.classList.toggle('arcane-surge',on));
-  }
   function triggerTableShake(){
     if(prefs.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     const felt=$('felt');
@@ -215,7 +208,7 @@
       unlockQueue.push({...f,title:'Familiar unlocked',hint:f.unlock});
     }
     for(const style of profileStore.takeCardStyleUnlocks()){
-      unlockQueue.push({title:'Card back unlocked',name:style.name,art:style.art,hint:style.goal});
+      unlockQueue.push({title:'Deck skin unlocked',name:style.name,art:style.art,hint:style.goal});
     }
     for(const set of profileStore.takeCardSetUnlocks()){
       unlockQueue.push({title:'Card set unlocked',name:set.name,art:set.art,hint:set.goal});
@@ -262,20 +255,13 @@
       return sort==='suit'?suit || rank:rank || suit;
     });
   }
-  function art(card,themeOverride){
-    const activeStyle=themeOverride && 'cardStyle' in themeOverride ? themeOverride.cardStyle : cardStyle;
-    const activeSet=themeOverride && 'cardSet' in themeOverride ? themeOverride.cardSet : cardSet;
+  function art(card,courtPortrait,activeSet){
     const wildInk=card.enhancement==='wild'?'<span class="wild-ink" aria-hidden="true"></span>':'';
-    if(card.rank>=11 && card.rank<=13){
-      const face=faceNames[card.rank].toLowerCase();
-      const portrait=window.CWContent.portrait(activeSet ? 'card-set-courts/'+activeSet.id+'-'+face : face);
+    if(courtPortrait){
       const suitsBand=wildInk?'<span class="court-suits" aria-hidden="true">'+
         Object.keys(suits).map(suit=>pip(suit,'style="color:'+suitSpec(suit,activeSet).color+'"',activeSet)).join('')+'</span>':'';
       return '<span class="court-window" aria-hidden="true"></span>'+wildInk+
-        '<img alt="" class="court" src="'+portrait+'">'+suitsBand;
-    }
-    if(activeStyle && card.rank===14){
-      return wildInk+'<span class="illustrated-ace" aria-hidden="true"></span>';
+        '<img alt="" class="court" src="'+window.CWContent.portrait(courtPortrait)+'">'+suitsBand;
     }
     if(wildInk) return wildInk;
     if(card.rank===14) return '<div class="pips ace-orbit">'+stampedPip(card.suit,50,50,'ace',activeSet)+'<svg class="ace-spark" viewBox="0 0 10 10" aria-hidden="true"><path fill="currentColor" d="m5 0 1.2 3.7L10 5 6.2 6.3 5 10 3.8 6.3 0 5l3.8-1.3z"/></svg></div>';
@@ -284,7 +270,14 @@
   const enhancementIcons={bonus:'chip',mult:'mult',wild:'stars',glass:'diamond',steel:'steel',stone:'diamond',gold:'coin',lucky:'lucky'};
   const sealIcons={red:'repeat',gold:'coin',blue:'stars',purple:'scroll'};
   function cardMarkup(c,i,n,preview=false,packTarget=null,themeOverride=null){
+    const activeStyle=themeOverride && 'cardStyle' in themeOverride ? themeOverride.cardStyle : cardStyle;
     const activeSet=themeOverride && 'cardSet' in themeOverride ? themeOverride.cardSet : cardSet;
+    const courtFace=c.rank>=11 && c.rank<=13 ? faceNames[c.rank].toLowerCase() : '';
+    const skinFrame=activeStyle && (courtFace || !activeSet);
+    const frame=skinFrame ? activeStyle : activeSet;
+    const frameType=skinFrame ? 'card-style' : 'card-set';
+    const themeAttribute=frame ? ' data-'+frameType+'="'+esc(frame.id)+'"' : '';
+    const courtPortrait=courtFace && frame ? frameType+'-courts/'+frame.id+'-'+courtFace : courtFace;
     const offset=i-(n-1)/2, rot=offset*Math.min(1.7,11/(n-1 || 1));
     const rank=rankText(c.rank)+pip(c.suit,'',activeSet), debuffed=!themeOverride && run.phase==='play' && CW.debuffed(run,c);
     const bonus=Object.hasOwn(enhancementIcons,c.enhancement)?c.enhancement:'';
@@ -292,7 +285,7 @@
     const label=[bonus==='stone'?'Stone card':cardName(c),bonus==='stone'?'':bonus,c.edition,c.seal && (c.seal+' seal'),tally && ('+'+num(c.tallyChips)+' permanent Chips'),debuffed && 'debuffed'].filter(Boolean).join(', ');
     const seal=c.seal?'<span class="wax-seal '+esc(c.seal)+'" aria-hidden="true">'+icon(sealIcons[c.seal])+'</span>':'';
     const face=bonus==='stone'?'<span class="stone-face" aria-hidden="true">'+icon('diamond')+'</span>':
-      '<span class="corner-rank">'+rank+'</span>'+art(c,themeOverride)+'<span class="corner-rank flipped">'+rank+'</span>';
+      '<span class="corner-rank">'+rank+'</span>'+art(c,courtPortrait,activeSet)+'<span class="corner-rank flipped">'+rank+'</span>';
     const badge=bonus?'<span class="card-enhance" aria-hidden="true">'+icon(enhancementIcons[bonus])+'<b>'+esc(bonus)+'</b></span>':'';
     const finish=window.CWContent.cardFinish(c);
     const foilStamp=c.edition==='foil'?'<span class="foil-stamp" aria-hidden="true">'+icon('spark')+'</span>':'';
@@ -300,7 +293,7 @@
     const controls=packTarget
       ? 'type="button" data-cw="'+(packTarget.action==='target'?'target':'pack-target')+'" data-value="'+esc(c.id)+'" aria-pressed="'+packTarget.selected+'"'+(packTarget.disabled?' disabled':'')
       : preview?(CWCardTip.mobile?'type="button" aria-haspopup="dialog"':'role="img" tabindex="0"'):'type="button" data-card="'+esc(c.id)+'" draggable="false" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" aria-pressed="'+selected.has(c.id)+'"';
-    return '<'+element+' '+controls+' class="playing-card'+(preview?' card-preview':'')+'" data-suit="'+esc(c.suit)+'" aria-label="'+esc(label)+'" data-edition="'+esc(c.edition || '')+'" data-enhanced="'+Boolean(bonus)+'" data-enhancement="'+esc(bonus)+'" data-debuffed="'+!!debuffed+'" '+CWCardTip.attribute(CWCardTip.details(c,debuffed))+' style="--suit:'+suitSpec(c.suit,activeSet).color+';--rot:'+rot+'deg;--arc:'+Math.min(10,offset*offset*.6)+'px">'+face+finish+foilStamp+seal+badge+tally+(debuffed?CWCardTip.cross:'')+'</'+element+'>';
+    return '<'+element+' '+controls+' class="playing-card'+(preview?' card-preview':'')+'"'+themeAttribute+' data-suit="'+esc(c.suit)+'" aria-label="'+esc(label)+'" data-edition="'+esc(c.edition || '')+'" data-enhanced="'+Boolean(bonus)+'" data-enhancement="'+esc(bonus)+'" data-debuffed="'+!!debuffed+'" '+CWCardTip.attribute(CWCardTip.details(c,debuffed))+' style="--suit:'+suitSpec(c.suit,activeSet).color+';--rot:'+rot+'deg;--arc:'+Math.min(10,offset*offset*.6)+'px">'+face+finish+foilStamp+seal+badge+tally+(debuffed?CWCardTip.cross:'')+'</'+element+'>';
   }
   function describeFamiliar(id){
     const i=run.familiars.indexOf(id);
@@ -398,10 +391,6 @@
     const willProc=new Set(selected.size && run.phase==='play' ? (CW.matchingFamiliars?.(run,selectedIds) || []) : []);
     for(const slot of $('familiars').children){
       slot.classList.toggle('will-proc',Boolean(slot.dataset.item && willProc.has(slot.dataset.item)));
-    }
-    if(!busy){
-      const projected=(view && !view.blocked && baseChips!=null && baseMult!=null) ? Math.floor(baseChips*baseMult) : 0;
-      setArcaneSurge(run.phase==='play' && run.target>0 && selected.size>0 && run.score+projected>=run.target);
     }
     updateOrderTools();
   }
@@ -843,8 +832,6 @@
         $('chips').style.setProperty('--score-digits',chipText.textContent.length);
         $('mult').style.setProperty('--score-digits',multText.textContent.length);
         equation.style.setProperty('--fx-digits',chipText.textContent.length+multText.textContent.length+2);
-        const surging=blindTarget>0 && scoreBefore+Math.floor((chips||0)*(mult||0))>=blindTarget;
-        setArcaneSurge(surging);
       };
       $('hands').textContent=run.hands;
       count(steps[0]?.chips??0,steps[0]?.mult??0);

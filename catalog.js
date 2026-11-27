@@ -167,7 +167,7 @@
     paper_door: omen("The Paper Door", "Play at least 3 cards at a time.", "minCards", 3, 1),
     inkspout: omen("The Inkspout", "Your opening hand earns half its usual Chips.", "firstHand", 0.5, 1),
     echo_chamber: omen("The Echo Chamber", "Each hand type can score twice this blind.", "uniqueHands", 2, 3),
-    hollow_crown: omen("The Hollow Crown", "Your leftmost Familiar falls silent.", "noJokers", 1, 3),
+    hollow_crown: omen("The Hollow Crown", "The Familiar in the leftmost slot is silenced.", "noJokers", 1, 3),
     sandglass: omen("The Sandglass", "The first scoring card earns no Chips from its rank.", "noCardChips", 1, 1),
     copper_fog: omen("The Copper Fog", "The first two scoring cards lose their enhancement bonuses this hand.", "noEnhancements", 2, 3),
     turnstile: omen("The Turnstile", "Hold 2 fewer cards throughout this blind.", "reduceHand", 2, 4),
@@ -179,7 +179,7 @@
     sunk_clock: omen("The Sunk Clock", "Your first two plays lose up to 30 Chips each.", "slowStart", 30, 2),
     starwell: finale("The Starwell", "A larger target, with 1 fewer hand to reach it.", "reduceHands", 1, 2.3),
     braided_seal: finale("The Braided Seal", "Each hand type can score once this blind.", "uniqueHands", 1, 2.2),
-    candle_eater: finale("The Candle Eater", "Your two leftmost Familiars fall silent.", "noJokers", 2, 2.1),
+    candle_eater: finale("The Candle Eater", "Familiars in the two leftmost slots are silenced.", "noJokers", 2, 2.1),
     frost_refinery: finale("The Frost Refinery", "Scoring cards lose their enhancement bonuses this blind.", "noEnhancements", 5, 2.3)
   };
 

@@ -83,15 +83,16 @@
   const styleUrls = new Map();
   function portrait(name) {
     const embedded = root.CWEmbeddedArt?.[name];
-    if (!name.startsWith("card-styles/") && !name.startsWith("card-sets/")) return embedded || "art/" + name + ".png";
-    if (!embedded) return "art/" + name + ".jpg";
+    const jpeg = name.startsWith("card-styles/") || name.startsWith("card-sets/");
+    if (!embedded) return "art/" + name + (jpeg ? ".jpg" : ".png");
+    if (!jpeg && !name.startsWith("card-style-courts/")) return embedded;
     if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return embedded;
-    // Reuse one short URL per illustration whenever gallery panels repaint.
+    // Reuse one short URL per cosmetic illustration whenever cards repaint.
     if (!styleUrls.has(name)) {
       const binary = atob(embedded.slice(embedded.indexOf(",") + 1));
       const bytes = new Uint8Array(binary.length);
       for (let i=0; i<binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      styleUrls.set(name, URL.createObjectURL(new Blob([bytes], {type:"image/jpeg"})));
+      styleUrls.set(name, URL.createObjectURL(new Blob([bytes], {type:jpeg ? "image/jpeg" : "image/png"})));
     }
     return styleUrls.get(name);
   }

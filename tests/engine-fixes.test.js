@@ -114,7 +114,7 @@ test("blocked hands skip handCounts, seenHands, tallyPerPlay, and after dispatch
   assert.ok(events.some(ev => ev.familiarId === ids.Matador && ev.money === 8));
 });
 
-test("Hollow Crown locks silenced status to slot-0 familiar across mid-blind reorder", () => {
+test("Hollow Crown silences the current leftmost familiar when the row is reordered", () => {
   const s = setup("Stuntman", "Joker");
   s.blind = 2;
   s.bossId = "hollow_crown";
@@ -122,12 +122,37 @@ test("Hollow Crown locks silenced status to slot-0 familiar across mid-blind reo
   assert.equal(game.handSize(s), 8, "Stuntman silenced at blind start does not reduce hand size");
   assert.equal(game.ownedItem(s, "familiars", 0).bossMuted, true);
   assert.equal(game.reorder(s, 0, 1), true);
-  assert.equal(game.ownedItem(s, "familiars", 1).bossMuted, true, "Stuntman stays silenced after moving out of slot 0");
-  assert.equal(game.ownedItem(s, "familiars", 0).bossMuted, undefined, "Joker moved into slot 0 is not silenced");
+  assert.equal(game.ownedItem(s, "familiars", 0).bossMuted, true, "Joker moved into slot 0 is silenced");
+  assert.ok(!game.ownedItem(s, "familiars", 1).bossMuted, "Stuntman moved out of slot 0 is active");
+  assert.equal(game.handSize(s), 6);
   const handIds = deal(s, "2S");
   const view = game.preview(s, handIds);
-  assert.equal(view.chips, 7, "Stuntman still grants no +250 chips after reorder");
-  assert.equal(view.mult, 5, "Joker still grants +4 mult");
+  assert.equal(view.chips, 257, "Stuntman grants +250 chips");
+  assert.equal(view.mult, 1, "Joker grants no mult");
+  const result = game.play(s, handIds);
+  assert.equal(result.total, view.total);
+});
+
+test("Candle Eater silences the two leftmost slots after a reorder, reload, or sale", () => {
+  const s = setup("Stuntman", "Joker", "Arrowhead");
+  s.blind = 2;
+  s.bossId = "candle_eater";
+  game.startBlind(s);
+  const handIds = deal(s, "2S");
+  assert.equal(game.preview(s, handIds).chips, 57, "Arrowhead starts active in slot 2");
+  assert.equal(game.reorder(s, 2, 1), true);
+  const saved = JSON.parse(JSON.stringify(s));
+  // Earlier saves pinned the first two familiar IDs from the start of the blind.
+  saved.bossSilenced = [ids.Stuntman, ids.Joker];
+  const loaded = game.restore(saved);
+  const mutedSlots = () => loaded.familiars.map((_, i) => Boolean(game.ownedItem(loaded, "familiars", i).bossMuted));
+  assert.deepEqual(mutedSlots(), [true, true, false]);
+  const view = game.preview(loaded, handIds);
+  assert.equal(view.chips, 7, "Arrowhead is silenced in slot 1");
+  assert.equal(view.mult, 5, "Joker is active in slot 2");
+  assert.equal(game.sell(loaded, 0), true);
+  assert.deepEqual(mutedSlots(), [true, true]);
+  assert.equal(game.preview(loaded, handIds).mult, 1, "Joker moves into the silenced slots after the sale");
 });
 
 test("Brainstorm unlock requires all 5 Royal Flush ranks including Ace", () => {
