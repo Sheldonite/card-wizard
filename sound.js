@@ -639,6 +639,36 @@
           tone(fx, 62, now + .163, .099, .036, 'sine', 7, .008);
         }
         break;
+      case 'proc-mirror_grebe':
+        bell(fx, 74, now, .135, .048);
+        bell(fx, 81, now + .064, .165, .042);
+        tone(fx, 86, now + .115, .13, .026, 'sine', 2, .008);
+        break;
+      case 'proc-retrigger':
+      case 'proc-porcelain_wyrm':
+      case 'proc-vesper':
+      case 'proc-vesper_s_twin':
+      case 'proc-marble_wasp':
+      case 'proc-night_scintilla':
+        bell(fx, 72, now, .11, .046);
+        bell(fx, 79, now + .072, .125, .038);
+        break;
+      case 'proc-royal':
+      case 'proc-paper_king':
+      case 'proc-crown_glass':
+      case 'proc-aurelia_of_the_eclipse':
+        [67, 71, 74, 79].forEach((note, i) => bell(fx, note, now + i * .038, .18, .044 - i * .005));
+        break;
+      case 'proc-growth':
+      case 'proc-rook_of_glass':
+      case 'proc-the_orchard_below':
+      case 'proc-briar_lamprey':
+      case 'proc-glass_kestrel':
+      case 'proc-ravel_the_weaver':
+        tone(fx, 55, now, .13, .052, 'triangle', 7, .012);
+        bell(fx, 67, now + .065, .16, .042);
+        tone(fx, 74, now + .118, .15, .032, 'sine', 4, .01);
+        break;
       case 'coin':
         bell(fx, 82+step*2, now, .16, .11);
         bell(fx, 94+step*2, now+.028, .12, .055);

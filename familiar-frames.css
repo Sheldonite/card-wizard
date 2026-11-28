@@ -118,11 +118,11 @@
 [data-proc-active] .frame-keystone {fill:#e9d3ad;}
 @media (prefers-reduced-motion:no-preference) {
   body:not(.still) [data-proc-active] .frame-lantern-door {transform-box:fill-box;transform-origin:left center;animation:frame-unhinge .46s ease-out;}
-  body:not(.still) [data-proc-active][data-proc-event=sell] .frame-print-roller {animation:frame-impression .36s ease-out;}
+  body:not(.still) [data-proc-active]:is([data-proc-event=before],[data-proc-event=sell]) .frame-print-roller {animation:frame-impression .36s ease-out;}
   body:not(.still) [data-proc-active] .frame-print-stamp {animation:frame-impression .36s ease-out;}
   body:not(.still) [data-proc-active] .frame-broker-clasp {animation:frame-case-click .32s ease-out;}
-  body:not(.still) [data-proc-active][data-proc-event=packOpen] .frame-broker-ribbon {animation:frame-ribbon-slip .42s ease-out;}
-  body:not(.still) [data-proc-active][data-proc-event=packOpen] .frame-mason-gear {transform-box:fill-box;transform-origin:center;animation:frame-mason-turn .4s ease-out;}
+  body:not(.still) [data-proc-active]:is([data-proc-event=buy],[data-proc-event=reroll],[data-proc-event=packOpen]) .frame-broker-ribbon {animation:frame-ribbon-slip .42s ease-out;}
+  body:not(.still) [data-proc-active]:is([data-proc-event=blindStart],[data-proc-event=packOpen]) .frame-mason-gear {transform-box:fill-box;transform-origin:center;animation:frame-mason-turn .4s ease-out;}
   body:not(.still) [data-proc-active] .frame-keystone {animation:frame-impression .34s ease-out;}
   body:not(.still) [data-proc-active] .frame-doorbell {transform-box:fill-box;transform-origin:50% 0;animation:frame-bell-swing .38s ease-out;}
   body:not(.still) [data-proc-active][data-proc-event=reroll] .frame-doorbell {animation-duration:.23s;animation-iteration-count:2;}

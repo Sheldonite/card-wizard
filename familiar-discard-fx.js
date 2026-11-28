@@ -26,25 +26,25 @@
     return fx.card ? [fx.card] : [];
   }
 
+  // Marmalade Bat (Gros Michel): +15 Mult on hand scoring.
   function bat(fx, facts) {
-    if (facts.event !== "discard" || !(facts.money > 0) || !fx.money) return;
-    const drops = Math.min(2, facts.money);
+    if (facts.event !== "hand" || !(facts.mult > 0)) return;
+    const target = fx.mult || fx.source;
     if (fx.still) {
-      fx.sprite(badge(jar, "+$" + drops), "bat-purse-stamp", fx.source, fx.source, {size:38});
+      fx.sprite(badge(jar, "+" + facts.mult), "bat-purse-stamp", target, target, {size:39});
       return;
     }
-    const cards = discardAnchors(fx);
-    if (cards.length) fx.trail(cards[0], fx.source, {color:"#e9a651", arc:14, width:2, duration:135});
-    const lip = fx.point(fx.source, 0, 9);
+    const lip = fx.point(fx.source, 0, 8);
     fx.sprite(jar, "bat-jam-jar", fx.source, lip, {size:42, rotation:12, duration:245});
+    const drops = 3;
     for (let i = 0; i < drops; i++) {
-      const start = fx.point(lip, drops === 1 ? 0 : i ? 5 : -5, 0);
-      const delay = 105 + i * 72;
-      const arc = 24 + i * 12;
-      fx.trail(start, fx.money, {color:"#ffc66a", width:3, arc, delay, duration:325});
-      fx.sprite(goldDrop, "bat-marmalade-drop", start, fx.money, {size:20, arc, delay, duration:335});
+      const start = fx.point(lip, (i - 1) * 5, 0);
+      const delay = 95 + i * 62;
+      const arc = 22 + i * 11;
+      fx.trail(start, target, {color:i === 1 ? "#ff9c6e" : "#ffc66a", width:3, arc, delay, duration:310});
+      fx.sprite(goldDrop, "bat-marmalade-drop", start, target, {size:20, arc, delay, duration:320});
     }
-    fx.burst(fx.money, {color:"#ffdc82", count:4, reach:12, delay:360 + (drops - 1) * 72, duration:140});
+    fx.burst(target, {color:"#ffdc82", count:5, reach:15, delay:390, duration:155});
   }
 
   function feed(fx, count, mark, name, color, arc) {
@@ -57,62 +57,53 @@
     }
   }
 
+  // Kiln Crawler (Burnt Joker): first discard each round levels up the discarded hand type.
   function kiln(fx, facts) {
-    if (facts.event === "discard") {
-      const charge = facts.charge;
-      if (charge?.stat !== "chips" || !(charge.after > charge.before)) return;
-      if (fx.still) {
-        fx.sprite(badge(firebox, "+" + charge.after), "kiln-bank-stamp", fx.source, fx.source, {size:39});
-        return;
-      }
-      feed(fx, (charge.after - charge.before) / 10, clay, "kiln-clay-pellet", "#ef9060", 16);
-      fx.sprite(firebox, "kiln-fired-grate", fx.source, fx.source, {size:43, duration:355});
-      return;
-    }
-    if (facts.event !== "hand" || !(facts.chips > 0) || !fx.chips) return;
+    if (facts.event !== "discard" || !facts.levelUp) return;
+    const lv = "Lv." + facts.levelUp.after;
     if (fx.still) {
-      fx.sprite(badge(firedChip, "+" + facts.chips), "kiln-pay-stamp", fx.chips, fx.chips, {size:39});
+      fx.sprite(badge(firebox, lv), "kiln-bank-stamp", fx.source, fx.source, {size:40});
       return;
     }
-    const hot = facts.chips > 20;
-    fx.sprite(firebox, "kiln-grate-kick", fx.source, fx.point(fx.source, -3, 2), {size:42, rotation:-11, duration:180});
-    fx.trail(fx.source, fx.chips, {color:hot ? "#ffc580" : "#c2dbec", width:hot ? 4 : 2, arc:20, delay:65, duration:310});
-    // A hotter grate ejects a larger spray; the score readout supplies the exact Chips.
-    const tiles = hot ? 3 : 1;
-    for (let i = 0; i < tiles; i++) {
-      fx.sprite(firedChip, "kiln-fired-chip", fx.source, fx.chips,
-        {size:hot ? 21 : 17, arc:10 + 11 * i, rotation:15 * (i - 1), delay:65 + 32 * i, duration:315});
-    }
+    const count = Math.max(1, discardAnchors(fx).length);
+    feed(fx, count, clay, "kiln-clay-pellet", "#ef9060", 16);
+    fx.sprite(firebox, "kiln-fired-grate", fx.source, fx.source, {size:43, duration:360});
+    const rise = fx.point(fx.source, 0, -28);
+    fx.trail(fx.source, rise, {color:"#ffc580", width:3.5, arc:8, delay:130, duration:280});
+    fx.sprite(firedChip, "kiln-fired-chip", fx.source, rise, {size:22, arc:10, rotation:18, delay:130, duration:285});
+    fx.sprite(badge(firebox, lv), "kiln-bank-stamp", fx.source, fx.source, {size:39, delay:220, duration:210});
+    fx.burst(rise, {color:"#ffd991", count:5, reach:16, delay:340, duration:160});
   }
 
+  // Dusk Undertaker (Hit the Road): each discarded Jack banks ×0.5 Mult; pays xmult on hand.
   function undertaker(fx, facts) {
     if (facts.event === "discard") {
-      const charge = facts.charge;
+      const charge = facts.charge || facts.growth;
       if (charge?.stat !== "xmult" || !(charge.after > charge.before)) return;
       const shown = "×" + Number(charge.after.toFixed(2));
       if (fx.still) {
         fx.sprite(badge(burial, shown), "dusk-bank-stamp", fx.source, fx.source, {size:39});
         return;
       }
-      // When nearly full, only bury cards that added a real charge.
-      const buried = Math.round((charge.after - charge.before) / 0.15);
+      const buried = Math.max(1, Math.round((charge.after - charge.before) / 0.5));
       feed(fx, buried, cinder, "dusk-buried-cinder", "#c98da2", -12);
       fx.sprite(burial, "dusk-slate-arch", fx.source, fx.source, {size:42, duration:340});
-      if (charge.after >= 2.5) fx.sprite(badge(burial, shown), "dusk-full-arch", fx.source, fx.source, {size:39, delay:215, duration:195});
+      if (charge.after >= 2) fx.sprite(badge(burial, shown), "dusk-full-arch", fx.source, fx.source, {size:39, delay:215, duration:195});
       return;
     }
-    if (facts.event !== "hand" || !(facts.xmult > 1) || !fx.mult) return;
+    if (facts.event !== "hand" || !(facts.xmult > 1)) return;
+    const target = fx.mult || fx.source;
     if (fx.still) {
-      fx.sprite(badge(spade, "×" + Number(facts.xmult.toFixed(2))), "dusk-pay-stamp", fx.mult, fx.mult, {size:39});
+      fx.sprite(badge(spade, "×" + Number(facts.xmult.toFixed(2))), "dusk-pay-stamp", target, target, {size:39});
       return;
     }
     fx.sprite(spade, "dusk-turn-spade", fx.point(fx.source, 4, 7), fx.point(fx.source, -5, -6),
       {size:40, arc:-5, rotation:-38, duration:225});
-    fx.trail(fx.source, fx.mult, {color:"#c78aa5", arc:31, width:5, delay:100, duration:310});
-    fx.sprite(duskWave, "dusk-mult-wave", fx.source, fx.mult, {size:35, arc:31, delay:100, duration:310});
+    fx.trail(fx.source, target, {color:"#c78aa5", arc:31, width:5, delay:100, duration:310});
+    fx.sprite(duskWave, "dusk-mult-wave", fx.source, target, {size:35, arc:31, delay:100, duration:310});
   }
 
   fxRegistry.register("marmalade_bat", bat);
   fxRegistry.register("kiln_crawler", kiln);
   fxRegistry.register("dusk_undertaker", undertaker);
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);

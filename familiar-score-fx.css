@@ -15,6 +15,10 @@
 .familiar-proc-mark.proc-minnow > svg {filter:drop-shadow(0 0 3px #a4fbdf)}
 .familiar-proc-mark.proc-pebble > svg,.familiar-proc-mark.proc-wave > svg {filter:drop-shadow(0 0 2px #caffe9)}
 .familiar-proc-mark.proc-bell > svg,.familiar-proc-mark.proc-coin > svg {filter:drop-shadow(0 1px 2px #fff2ab)}
+.familiar-proc-mark.proc-mirror > svg {filter:drop-shadow(0 0 3px #9ef2ff)}
+.familiar-proc-mark.proc-retrigger > svg {filter:drop-shadow(0 0 2px #e6d6ff)}
+.familiar-proc-mark.proc-royal > svg {filter:drop-shadow(0 0 3px #ffd97a)}
+.familiar-proc-mark.proc-growth > svg {filter:drop-shadow(0 0 3px #d8a6ff)}
 .familiar-proc-trail {opacity:.9}
 .familiar-proc-mark.proc-speck > svg {filter:none;shape-rendering:crispEdges}
 @media (prefers-reduced-motion:reduce) {

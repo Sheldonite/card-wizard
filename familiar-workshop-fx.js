@@ -13,86 +13,74 @@
     return '<text x="16" y="' + y + '" fill="' + fill + '" font-family="Arial,sans-serif" font-size="7.5" font-weight="bold" text-anchor="middle">' + value + '</text>';
   }
 
-  function printBlock(total) {
-    const lined = Math.min(6, Math.max(0, Math.round((total - 28) / 15)));
-    let lines = "";
-    for (let i = 0; i < lined; i++) lines += '<path d="m' + (7 + i*3.5) + ' 9 1.2-2.5" stroke="#c1ddbc" stroke-width="1.4"/>';
-    return '<path d="m3 8 23-4 3 4v18L6 29l-3-3z" fill="#675448" stroke="#2f2e38" stroke-width="1.6"/><path d="m5 10 21-3v16L5 26z" fill="#427d86"/><path d="m7 12 17-3v12L7 23z" fill="#2f5668" stroke="#83d9dc"/>' + lines + text("+" + total, 20, "#d8ffef");
+  const ranks = {11:"J",12:"Q",13:"K",14:"A"};
+  const suits = {S:"♠",H:"♥",C:"♣",D:"♦"};
+  function clonedSheet(cloned) {
+    const rank = cloned?.rank ? (ranks[cloned.rank] || cloned.rank) : "";
+    const suit = suits[cloned?.suit] || "";
+    const label = rank && suit ? rank + suit : "COPY";
+    return '<path d="m4 5 18-2 6 23-18 3Z" fill="#d8ccb0" stroke="#465149" stroke-width="1.8"/>' +
+      '<path d="m7 9 13-1.5 3.5 16-13 1.8Z" fill="#2f5668" stroke="#83d9dc" stroke-width="1"/>' +
+      text(label, 19, "#d8ffef");
   }
 
-  function soldPrint(id) {
-    const item = id && root.CW?.item(id);
-    const shape = item?.kind === "familiar" ? 'm7 10 6 3 6-1 5-4v9l-3 5-10 1-4-5Z' :
-      item?.rarity === "Constellation" ? 'm16 7 2 6 6 1-5 4 1 6-5-3-5 3 1-7-4-3 7-1Z' :
-      item?.kind === "spell" ? 'm9 10 14-2 1 12-13 2 2-4-3-1z' :
-      'm16 8 6 8-6 7-6-7Z';
-    return '<path d="m4 5 18-2 6 23-18 3Z" fill="#d8ccb0" stroke="#465149" stroke-width="1.8"/><path d="' + shape + '" fill="#354c53"/>';
-  }
-
-  function keystone(total) {
-    const count = Math.min(8, Math.max(0, Math.round((total - 35) / 12)));
-    let cuts = "";
-    for (let i=0; i<count; i++) cuts += '<path d="m' + (6 + i*2.6) + ' 8 .7 3" stroke="#e7d1a5" stroke-width="1.4"/>';
-    return '<path d="m2 7 4-3 20 1 4 4-6 17-7 3-9-3z" fill="#677d8b" stroke="#353746" stroke-width="1.8"/><path d="m4 8 3-2 18 1 3 2-5 3-16-1z" fill="#99adba"/><path d="m7 12 16 1-2 11-11-1z" fill="#465a69"/>' + cuts + text("+" + total, 20, "#e2f4ef");
+  function stoneSlab() {
+    return '<path d="m2 7 4-3 20 1 4 4-6 17-7 3-9-3z" fill="#677d8b" stroke="#353746" stroke-width="1.8"/>' +
+      '<path d="m4 8 3-2 18 1 3 2-5 3-16-1z" fill="#99adba"/>' +
+      '<path d="m7 12 16 1-2 11-11-1z" fill="#465a69"/>' +
+      text("+50", 20, "#e2f4ef");
   }
 
   function dial(total) {
-    const cuts = Math.min(10, Math.max(0, Math.round((total-1.3)/.15)));
+    const cuts = Math.min(10, Math.max(0, Math.round(total / 2)));
     let notches = "";
     for (let i=0; i<10; i++) notches += '<path d="M16 4v3" transform="rotate(' + (-135 + i*30) + ' 16 16)" stroke="' + (i < cuts ? "#fff0a6" : "#826e59") + '" stroke-width="1.5"/>';
-    return '<circle cx="16" cy="16" r="14" fill="#785a42" stroke="#332c39" stroke-width="1.8"/><circle cx="16" cy="16" r="10.8" fill="#51444b" stroke="#c3985e" stroke-width="1.3"/>' + notches + text("×"+Number(total.toFixed(2)), 19, "#ffdfa1");
+    return '<circle cx="16" cy="16" r="14" fill="#785a42" stroke="#332c39" stroke-width="1.8"/><circle cx="16" cy="16" r="10.8" fill="#51444b" stroke="#c3985e" stroke-width="1.3"/>' + notches + text("+"+Number(total.toFixed(0)), 19, "#ffdfa1");
   }
 
+  // Mire Printer (DNA): open a round with 1 card to clone it into hand & deck.
   function printer(fx, fact) {
-    const g = fact.growth;
-    if (fact.event === "sell" && g?.stat === "chips" && g.after > g.before) {
-      if (fx.still) {
-        fx.sprite(printBlock(g.after), "mire-new-impression", fx.source, fx.source, {size:42});
-        return;
-      }
-      if (fx.card) fx.sprite(soldPrint(fact.itemId), "mire-sold-paper", fx.card, fx.source, {size:30, arc:15, rotation:12, duration:230});
-      // The two bogwood drums close around the sheet. Its proof emerges below.
-      fx.sprite(roller, "mire-upper-drum", fx.point(fx.source,0,-12), fx.point(fx.source,0,-3), {size:44, delay:90, duration:210});
-      fx.sprite(roller, "mire-lower-drum", fx.point(fx.source,0,12), fx.point(fx.source,0,3), {size:44, delay:90, duration:210});
-      fx.sprite(printBlock(g.after), "mire-new-impression", fx.source, fx.point(fx.source,0,13), {size:37, delay:235, duration:235});
+    if (!fact.cloned && !(fact.event === "before" && fact.cardAdded)) return;
+    const sheet = clonedSheet(fact.cloned);
+    if (fx.still) {
+      fx.sprite(sheet, "mire-new-impression", fx.source, fx.source, {size:40});
       return;
     }
-    if (fact.event !== "hand" || !(fact.chips > 0) || !fx.chips) return;
-    const proof = printBlock(fact.chips);
-    if (fx.still) { fx.sprite(proof, "mire-chip-proof", fx.chips, fx.chips, {size:40}); return; }
-    fx.sprite(roller, "mire-print-drum", fx.source, fx.point(fx.source,3,4), {size:38, rotation:9, duration:190});
-    fx.trail(fx.source, fx.chips, {color:"#73bfc1", width:4, arc:-9, delay:55, duration:270});
-    fx.sprite(proof, "mire-chip-proof", fx.source, fx.chips, {size:36, delay:55, arc:-9, duration:285});
-    fx.sprite(proof, "mire-chip-impression", fx.chips, fx.chips, {size:36, delay:295, duration:155});
+    const card = fx.card || fx.source;
+    const dest = fx.handSlot || fx.point(fx.source, 0, 26);
+    if (fx.card) {
+      fx.trail(card, fx.source, {color:"#73bfc1", width:3, arc:15, duration:190});
+      fx.sprite(sheet, "mire-sold-paper", card, fx.source, {size:28, arc:15, rotation:10, duration:200});
+    }
+    fx.sprite(roller, "mire-upper-drum", fx.point(fx.source, 0, -12), fx.point(fx.source, 0, -3), {size:44, delay:80, duration:205});
+    fx.sprite(roller, "mire-lower-drum", fx.point(fx.source, 0, 12), fx.point(fx.source, 0, 3), {size:44, delay:80, duration:205});
+    fx.trail(fx.source, dest, {color:"#83d9dc", width:3.5, arc:-12, delay:205, duration:245});
+    fx.sprite(sheet, "mire-new-impression", fx.source, dest, {size:34, arc:-12, delay:205, duration:255});
+    fx.burst(dest, {color:"#b8f5eb", count:4, reach:14, delay:415, duration:155});
   }
 
+  // Granite Tinker (Marble Joker): add a Stone card to deck at blindStart.
   function tinker(fx, fact) {
-    const g = fact.growth;
-    if (fact.event === "packOpen" && g?.stat === "chips" && g.after > g.before) {
-      if (fx.still) {
-        fx.sprite(keystone(g.after), "granite-new-notch", fx.source, fx.source, {size:42});
-        return;
-      }
-      const seam = fx.card ? fx.point(fx.card,0,-fx.card.h*.35) : fx.point(fx.source,0,-15);
-      fx.sprite(gear, "granite-booster-gear", seam, fx.source, {size:24, arc:17, rotation:100, duration:230});
-      fx.sprite(keystone(g.before), "granite-uncut-stone", fx.source, fx.source, {size:36, duration:240});
-      fx.sprite(hammer, "granite-mallet", fx.point(fx.source,8,-20), fx.source, {size:36, arc:3, rotation:-52, delay:115, duration:165});
-      fx.sprite(looseFlake, "granite-fresh-cut", fx.source, fx.point(fx.source,-13,6), {size:13, arc:8, delay:230, duration:165});
-      fx.sprite(keystone(g.after), "granite-new-notch", fx.source, fx.source, {size:41, delay:230, duration:235});
+    if (fact.event !== "blindStart" || !fact.cardAdded) return;
+    const slab = stoneSlab();
+    if (fx.still) {
+      fx.sprite(slab, "granite-new-notch", fx.source, fx.source, {size:40});
       return;
     }
-    if (fact.event !== "hand" || !(fact.chips > 0) || !fx.chips) return;
-    const stone = keystone(fact.chips);
-    if (fx.still) { fx.sprite(stone, "granite-chip-stamp", fx.chips, fx.chips, {size:40}); return; }
-    const above = fx.point(fx.chips,0,-20);
-    fx.sprite(stone, "granite-lift-stone", fx.source, above, {size:36, arc:25, duration:275});
-    fx.sprite(stone, "granite-chip-stamp", above, fx.chips, {size:42, delay:220, duration:165});
-    fx.burst(fx.chips, {color:"#c7dfed", count:4, reach:15, delay:340, duration:150});
+    const seam = fx.point(fx.source, 0, -16);
+    const dest = fx.deck || fx.point(fx.source, 0, 28);
+    fx.sprite(gear, "granite-booster-gear", seam, fx.source, {size:24, arc:14, rotation:100, duration:210});
+    fx.sprite(hammer, "granite-mallet", fx.point(fx.source, 9, -20), fx.source, {size:36, arc:3, rotation:-52, delay:95, duration:160});
+    fx.sprite(looseFlake, "granite-fresh-cut", fx.source, fx.point(fx.source, -14, 6), {size:14, arc:8, delay:200, duration:160});
+    fx.trail(fx.source, dest, {color:"#c7dfed", width:3, arc:14, delay:210, duration:255});
+    fx.sprite(slab, "granite-new-notch", fx.source, dest, {size:36, arc:14, delay:210, duration:260});
+    fx.burst(dest, {color:"#c7dfed", count:4, reach:14, delay:415, duration:150});
   }
 
+  // Vault Maggot (Flash Card): each shop reroll banks +2 Mult; pays +Mult on hand.
   function vault(fx, fact) {
     const g = fact.growth;
-    if (fact.event === "reroll" && g?.stat === "xmult" && g.after > g.before) {
+    if (fact.event === "reroll" && g?.stat === "mult" && g.after > g.before) {
       if (fx.still) {
         fx.sprite(dial(g.after), "vault-cut-notch", fx.source, fx.source, {size:42});
         return;
@@ -100,21 +88,22 @@
       if (fx.card) fx.trail(fx.card, fx.source, {color:"#e8ba6f", width:2, arc:14, duration:175});
       fx.sprite(dial(g.before), "vault-turn-dial", fx.source, fx.source, {size:40, rotation:30, duration:265});
       const bite = fx.point(fx.source, 9, -7);
-      fx.sprite(maggot, "vault-cutting-maggot", fx.point(fx.source,-11,6), bite, {size:32, arc:6, rotation:20, duration:250});
-      fx.sprite(glint, "vault-brass-filing", bite, fx.point(bite,7,-6), {size:17, delay:177, duration:130});
+      fx.sprite(maggot, "vault-cutting-maggot", fx.point(fx.source, -11, 6), bite, {size:32, arc:6, rotation:20, duration:250});
+      fx.sprite(glint, "vault-brass-filing", bite, fx.point(bite, 7, -6), {size:17, delay:177, duration:130});
       fx.sprite(dial(g.after), "vault-cut-notch", fx.source, fx.source, {size:42, delay:225, duration:225});
       return;
     }
-    if (fact.event !== "hand" || !(fact.xmult > 1) || !fx.mult) return;
-    const engraved = dial(fact.xmult);
-    if (fx.still) { fx.sprite(engraved, "vault-mult-engraving", fx.mult, fx.mult, {size:40}); return; }
+    if (fact.event !== "hand" || !(fact.mult > 0)) return;
+    const target = fx.mult || fx.source;
+    const engraved = dial(fact.mult);
+    if (fx.still) { fx.sprite(engraved, "vault-mult-engraving", target, target, {size:40}); return; }
     fx.sprite(engraved, "vault-spin", fx.source, fx.source, {size:38, rotation:-30, duration:230});
-    fx.sprite(glint, "vault-brass-reflection", fx.source, fx.mult, {size:24, arc:-17, delay:125, duration:240});
-    fx.trail(fx.source, fx.mult, {color:"#f4d091", width:3, arc:-17, delay:125, duration:240});
-    fx.sprite(engraved, "vault-mult-engraving", fx.mult, fx.mult, {size:36, delay:312, duration:165});
+    fx.sprite(glint, "vault-brass-reflection", fx.source, target, {size:24, arc:-17, delay:125, duration:240});
+    fx.trail(fx.source, target, {color:"#f4d091", width:3, arc:-17, delay:125, duration:240});
+    fx.sprite(engraved, "vault-mult-engraving", target, target, {size:36, delay:312, duration:165});
   }
 
   registry.register("mire_printer", printer);
   registry.register("granite_tinker", tinker);
   registry.register("vault_maggot", vault);
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);
