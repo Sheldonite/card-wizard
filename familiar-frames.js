@@ -213,14 +213,36 @@
     }
     return '';
   }
-  function ornament(item) {
+  function trim(item, tarot = false) {
     const id = baseId(item);
-    const trim = id ? '<svg class="cw-familiar-trim" aria-hidden="true" focusable="false" viewBox="0 0 100 140" preserveAspectRatio="none">' + frames[id] + chargeMarks(id, item) + '</svg>' : '';
-    if (item?.kind !== 'familiar' || item.edition !== 'negative') return trim;
-    return trim + '<svg class="familiar-eclipse-seal" viewBox="0 0 40 20" aria-hidden="true" focusable="false">' +
+    if (!id) return '';
+    const marks = chargeMarks(id, item);
+    // Only the named proc pieces of the older frames appear on tarot cards during a cue.
+    // Persistent charge marks sit a few units inside the new rarity edge.
+    const content = tarot
+      ? '<g class="familiar-tarot-proc-details" visibility="hidden">' + frames[id] + '</g>' +
+        (marks ? '<g transform="translate(4 3) scale(.92 .94)">' + marks + '</g>' : '')
+      : frames[id] + marks;
+    return '<svg class="cw-familiar-trim" aria-hidden="true" focusable="false" viewBox="0 0 100 140" preserveAspectRatio="none">' + content + '</svg>';
+  }
+  function eclipseSeal(item) {
+    if (item?.kind !== 'familiar' || item.edition !== 'negative') return '';
+    return '<svg class="familiar-eclipse-seal" viewBox="0 0 40 20" aria-hidden="true" focusable="false">' +
       '<path d="M1 5 5 1h30l4 4v10l-4 4H5l-4-4Z" fill="#17182e" stroke="#c4f8fb" stroke-width="1.5"/>' +
       '<path d="M12.8 3.9a6.1 6.1 0 1 0 3.1 9.6 5.2 5.2 0 0 1-3.1-9.6Z" fill="#b3f9ff"/><path d="m15 4 .8 1.8 1.9.7-1.9.7L15 9l-.7-1.8-1.8-.7 1.8-.7Z" fill="#e8ccff"/>' +
       '<path d="M20 10h7m-3.5-3.5v7m5-5.5 3.5-2v9m-3 0h6" fill="none" stroke="#fff0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
-  window.CWFamiliarFrames = {attribute, ornament, rarityAttribute};
+  const cornerMark = '<path d="M9 4.5Q9.6 8.2 13.5 9Q9.6 9.6 9 13.5Q8.4 9.6 4.5 9Q8.4 8.2 9 4.5Z"/>' +
+    '<path d="M15.1 6.5h.1m2.9-.8h.1m2.9.3h.1M6.5 15.1v.1m-.8 2.9v.1m.3 2.9v.1" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" opacity=".63"/>';
+  const tarotCorners = '<svg class="familiar-tarot-corners" aria-hidden="true" focusable="false" viewBox="0 0 100 140" preserveAspectRatio="none" fill="currentColor">' +
+    cornerMark + '<g transform="translate(100 0) scale(-1 1)">' + cornerMark + '</g>' +
+    '<g transform="translate(0 140) scale(1 -1)">' + cornerMark + '</g>' +
+    '<g transform="translate(100 140) scale(-1 -1)">' + cornerMark + '</g></svg>';
+  function ornament(item) {
+    return trim(item) + eclipseSeal(item);
+  }
+  function tarotOrnament(item) {
+    return item?.kind === 'familiar' ? tarotCorners + trim(item, true) + eclipseSeal(item) : '';
+  }
+  window.CWFamiliarFrames = {attribute, ornament, rarityAttribute, tarotOrnament, trim};
 })();

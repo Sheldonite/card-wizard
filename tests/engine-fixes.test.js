@@ -192,6 +192,42 @@ test("abandoning an active run resets Troubadour one-hand streak", () => {
   assert.equal(store.getProgress().familiarAchievements.find(a => a.id === ids.Troubadour).current, 0);
 });
 
+test("Oracle in Amber counts Spell, Spectral, and Constellation casts from every source", () => {
+  const s = setup("Fortune Teller");
+  const description = run => game.ownedItem(run, "familiars", 0).description;
+  s.phase = "shop";
+  s.money = 50;
+  s.offers = ["silver_beam", "star_twins"];
+  assert.equal(game.buy(s, 0), true);
+  assert.match(description(s), /\(\+0 Mult\)$/);
+  assert.equal(game.buyAndUse(s, 1), true);
+  assert.match(description(s), /\(\+1 Mult\)$/);
+
+  s.pack = { id: "scroll_chest", pool: "spell", choices: ["market_favor"], remaining: 1, hand: [] };
+  assert.equal(game.pick(s, 0), true);
+  assert.match(description(s), /\(\+2 Mult\)$/);
+  assert.equal(game.leaveShop(s), true);
+  assert.equal(game.startBlind(s), true);
+  const hand = deal(s, "2S");
+  assert.equal(game.use(s, 0), false, "an invalid cast does not count");
+  assert.match(description(s), /\(\+2 Mult\)$/);
+  assert.equal(game.use(s, 0, hand), true);
+
+  const restored = game.restore(JSON.parse(JSON.stringify(s)));
+  assert.match(description(restored), /\(\+3 Mult\)$/);
+  assert.ok(game.matchingFamiliars(restored, hand).includes(ids["Fortune Teller"]));
+  const result = game.play(restored, hand);
+  assert.equal(result.mult, result.baseMult + 3);
+});
+
+test("restoring a run without a cast total recovers spell uses only", () => {
+  const s = setup("Fortune Teller");
+  delete s.stats.spellsCast;
+  s.stats.itemUses = { market_favor: 2, silver_beam: 1, star_twins: 1, merlin: 12 };
+  s.tarotsUsed = 2;
+  assert.match(game.ownedItem(game.restore(s), "familiars", 0).description, /\+4 Mult/);
+});
+
 test("ownedItem appends live dynamic counters and Loyalty Card singular/plural", () => {
   const s = setup(
     "Ice Cream", "Popcorn", "Seltzer", "Turtle Bean", "Ramen", "Rocket", "Yorick",
@@ -199,7 +235,7 @@ test("ownedItem appends live dynamic counters and Loyalty Card singular/plural",
     "Bull", "Bootstraps", "Loyalty Card"
   );
   s.money = 25;
-  s.tarotsUsed = 7;
+  s.stats.spellsCast = 7;
   s.stats.skipped = 2;
   s.seenHands["Flush"] = 3;
   s.deck.pop();

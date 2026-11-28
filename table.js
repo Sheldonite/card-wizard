@@ -187,6 +187,7 @@
     shakeTimer=setTimeout(()=>felt.classList.remove('cw-table-shake'),Math.max(120,fxTime(280)));
   }
   const selected=new Set();
+  let swipePreviewFrame=0;
   let busy=false, currentHand=[], toastTimer, lastViewKey='', lastRecordedRunId='';
   let orderCardId=null;
   let unlockTimer;
@@ -284,8 +285,14 @@
     const tally=c.tallyChips>0?'<span class="card-tally" aria-hidden="true">'+icon('chip')+'+'+esc(num(c.tallyChips))+'</span>':'';
     const label=[bonus==='stone'?'Stone card':cardName(c),bonus==='stone'?'':bonus,c.edition,c.seal && (c.seal+' seal'),tally && ('+'+num(c.tallyChips)+' permanent Chips'),debuffed && 'debuffed'].filter(Boolean).join(', ');
     const seal=c.seal?'<span class="wax-seal '+esc(c.seal)+'" aria-hidden="true">'+icon(sealIcons[c.seal])+'</span>':'';
-    const face=bonus==='stone'?'<span class="stone-face" aria-hidden="true">'+icon('diamond')+'</span>':
-      '<span class="corner-rank">'+rank+'</span>'+art(c,courtPortrait,activeSet)+'<span class="corner-rank flipped">'+rank+'</span>';
+    let face;
+    if(bonus==='stone'){
+      face='<span class="stone-face" aria-hidden="true">'+icon('diamond')+'</span>';
+    }else if(CWCardTip.mobile){
+      face='<span class="corner-rank compact-card-face">'+rank+'</span>';
+    }else{
+      face='<span class="corner-rank">'+rank+'</span>'+art(c,courtPortrait,activeSet)+'<span class="corner-rank flipped">'+rank+'</span>';
+    }
     const badge=bonus?'<span class="card-enhance" aria-hidden="true">'+icon(enhancementIcons[bonus])+'<b>'+esc(bonus)+'</b></span>':'';
     const finish=window.CWContent.cardFinish(c);
     const foilStamp=c.edition==='foil'?'<span class="foil-stamp" aria-hidden="true">'+icon('spark')+'</span>':'';
@@ -330,11 +337,18 @@
       const marks=[it.edition,it.sticker,it.status].filter(value=>typeof value==='string');
       const subtitle=marks.length?' ('+marks.join(', ')+')':'';
       const type=window.CWContent.cardType(it);
-      const label=(type==='pack'?'Booster':type)+' '+it.name+subtitle+': '+it.description;
+      const familiar=type==='familiar';
+      const familyLabel=familiar ? it.rarity+' Familiar' : type==='pack' ? 'Booster' : type;
+      const label=familyLabel+' '+it.name+subtitle+': '+it.description;
       const badge=marks.length?'<small class="item-mark" aria-hidden="true">'+esc(marks[0].charAt(0))+'</small>':'';
       const stack=it.stackAmount?'<small class="familiar-stack stat-'+(it.stackStat==='chips'?'chips':'mult')+'" aria-hidden="true">'+esc(it.stackAmount)+'</small>':'';
       const frame=window.CWFamiliarFrames;
-      return '<button class="item-slot item-card"'+(frame?.attribute(it) || '')+' data-family="'+type+'" data-item="'+esc(ids[i])+'" aria-expanded="false" data-slot="'+i+'" data-base-item="'+esc(it.baseId || it.id)+'" data-edition="'+esc(it.edition || '')+'" aria-label="'+esc(label)+'" '+CWCardTip.attribute(CWCardTip.details(it))+'><img src="'+window.CWContent.portrait(it.art)+'" alt="">'+(frame?.ornament(it) || '')+window.CWContent.typeBadge(type,true)+window.CWContent.cardFinish(it,upgradeAge(it))+badge+stack+(it.bossMuted?CWCardTip.cross:'')+'<b>'+esc(it.name)+'</b></button>';
+      const tarotClass=familiar?' familiar-tarot':'';
+      const portrait='<img'+(familiar?' class="familiar-tarot-portrait"':'')+' src="'+esc(CWContent.portrait(it.art))+'" alt="">';
+      const trim=familiar ? frame.tarotOrnament(it) : '';
+      const name='<b'+(familiar?' class="familiar-tarot-name"':'')+'>'+esc(it.name)+'</b>';
+      return '<button class="item-slot item-card'+tarotClass+'"'+(frame?.attribute(it) || '')+' data-family="'+type+'" data-item="'+esc(ids[i])+'" aria-expanded="false" data-slot="'+i+'" data-base-item="'+esc(it.baseId || it.id)+'" data-edition="'+esc(it.edition || '')+'" aria-label="'+esc(label)+'" '+CWCardTip.attribute(CWCardTip.details(it))+'>'+portrait+trim+
+        CWContent.typeBadge(type,true)+CWContent.cardFinish(it,upgradeAge(it))+badge+stack+(it.bossMuted?CWCardTip.cross:'')+name+'</button>';
     }).join('');
   }
   function selectedInPlayOrder(){return currentHand.filter(c=>selected.has(c.id)).map(c=>c.id);}
@@ -342,6 +356,10 @@
     return esc(hand.name)+' <span class="cast-hand-level">· Level '+esc(hand.level)+'</span>';
   }
   function renderSelection(){
+    if(swipePreviewFrame){
+      cancelAnimationFrame(swipePreviewFrame);
+      swipePreviewFrame=0;
+    }
     const selectedIds=selectedInPlayOrder();
     const view=selected.size?CW.preview(run,selectedIds):null;
     const baseHand=view && CW.HANDS?.[view.name];
@@ -533,7 +551,10 @@
           const item=CW.ownedItem(run,'familiars',run.familiars.indexOf(fact.familiarId));
           if(item?.charge){
             const trim=frame.querySelector('.cw-familiar-trim');
-            if(trim)trim.outerHTML=CWFamiliarFrames.ornament({...item,charge:{...item.charge,value:fact.charge.after}});
+            if(trim){
+              const updated={...item,charge:{...item.charge,value:fact.charge.after}};
+              trim.outerHTML=CWFamiliarFrames.trim(updated,frame.classList.contains('familiar-tarot'));
+            }
             const badge=frame.querySelector('.familiar-stack');
             if(badge && item.stackAmount)badge.textContent=item.stackAmount;
           }
@@ -739,12 +760,14 @@
     };
   }
   function showHandFireworks(){
+    const compactEffects=CWCardTip.mobile || matchMedia('(pointer: coarse)').matches;
+    const rayCount=compactEffects?8:18;
     const layer=document.createElement('div');
-    layer.className='hand-fireworks';
+    layer.className='hand-fireworks'+(compactEffects?' hand-fireworks-compact':'');
     layer.setAttribute('aria-hidden','true');
     layer.innerHTML=['sapphire','ruby','gold'].map((color,index)=>{
-      const rays=Array.from({length:18},(_,i)=>{
-        const angle=(i/18+index/48)*Math.PI*2;
+      const rays=Array.from({length:rayCount},(_,i)=>{
+        const angle=(i/rayCount+index/48)*Math.PI*2;
         const length=i%2===0?43:31;
         const x=Math.cos(angle)*length, y=Math.sin(angle)*length;
         const endX=x.toFixed(1), endY=(y+7).toFixed(1);
@@ -1114,38 +1137,44 @@
     return fallback;
   }
   function applySwipeCard(el){
-    if(!drag || !el?.dataset?.card)return;
     const id=el.dataset.card;
-    if(drag.visited.has(id))return;
+    if(drag.visited.has(id))return false;
     drag.visited.add(id);
-    orderCardId=id;
     if(drag.paintSelect){
-      if(!selected.has(id)){
-        if(selected.size<5){
-          selected.add(id);
-          audio.event('select',selected.size-1);
-          renderSelection();
-        }else if(!drag.warnedLimit){
+      if(selected.has(id))return false;
+      if(selected.size>=5){
+        if(!drag.warnedLimit){
           drag.warnedLimit=true;
           toast('You can select up to 5 cards.');
           audio.event('error');
         }
+        return false;
       }
-    }else if(selected.has(id)){
-      selected.delete(id);
+      selected.add(id);
+      audio.event('select',selected.size-1);
+    }else{
+      if(!selected.delete(id))return false;
       audio.event('deselect');
-      renderSelection();
     }
+    orderCardId=id;
+    return true;
   }
   function paintSwipeRange(toIndex){
     if(!drag || toIndex==null || toIndex<0 || toIndex>=drag.cards.length)return;
     const start=drag.lastSwipeIndex==null ? toIndex : drag.lastSwipeIndex;
     const step=toIndex>=start ? 1 : -1;
+    let changed=false;
     for(let i=start;;i+=step){
-      applySwipeCard(drag.cards[i]);
+      if(applySwipeCard(drag.cards[i]))changed=true;
       if(i===toIndex)break;
     }
     drag.lastSwipeIndex=toIndex;
+    if(changed && !swipePreviewFrame){
+      swipePreviewFrame=requestAnimationFrame(()=>{
+        swipePreviewFrame=0;
+        if(!busy && run.phase==='play')renderSelection();
+      });
+    }
   }
   document.addEventListener('dragstart',e=>{if(e.target.closest(movable))e.preventDefault();});
   document.addEventListener('contextmenu',e=>{if(CWCardTip.mobile && e.target.closest('#hand [data-card]'))e.preventDefault();});
@@ -1220,8 +1249,7 @@
         drag.active=true;
         hand.classList.add('is-swiping');
         drag.lastSwipeIndex=from;
-        applySwipeCard(card);
-        if(hit)paintSwipeRange(hit.index);
+        paintSwipeRange(hit?.index ?? from);
         return;
       }else{
         return;

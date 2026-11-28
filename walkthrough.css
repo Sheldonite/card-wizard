@@ -127,14 +127,6 @@
   font-weight: 700;
 }
 
-.cw-wt-copy .cw-wt-chips {
-  color: #9ed0fb;
-}
-
-.cw-wt-copy .cw-wt-mult {
-  color: #f4a4b3;
-}
-
 .cw-wt-copy code {
   display: inline-block;
   padding: 0 5px;
@@ -332,6 +324,47 @@
   .cw-wt-btn {
     min-height: 34px;
     padding: 6px 11px;
+  }
+
+  .cast-zone:has(> .cw-walkthrough[data-placement="inline"]:not([hidden])) {
+    grid-template-rows: 1fr auto;
+    padding: 4px 66px 12px 8px;
+  }
+
+  .cast-zone:has(> .cw-walkthrough[data-placement="inline"]:not([hidden])) .cast-prompt:has(.cast-ornament) {
+    display: none;
+  }
+
+  .cw-walkthrough[data-placement="inline"] {
+    position: static;
+    grid-row: 2;
+    width: min(100%, 290px);
+    transform: none;
+  }
+
+  .cw-walkthrough[data-placement="inline"] .cw-wt-card {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 5px 4px 10px;
+  }
+
+  .cw-walkthrough[data-placement="inline"] :is(.cw-wt-badge, .cw-wt-pips, .cw-wt-actions) {
+    display: none;
+  }
+
+  .cw-walkthrough[data-placement="inline"] .cw-wt-close {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .table-column:has(.cw-walkthrough[data-placement="inline"]:not([hidden])) #hand:not(:has([aria-pressed="true"])),
+  .table-column:has(.cw-walkthrough[data-placement="inline"]:not([hidden])):has(#hand [aria-pressed="true"]) .action-btn.play {
+    outline: 2px solid #f2cc7e;
+    outline-offset: 3px;
+    border-radius: 6px;
   }
 }
 

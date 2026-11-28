@@ -10,8 +10,8 @@
       number: 1,
       title: "Play a Poker Hand",
       placement: "top",
-      html: 'Select up to 5 cards for a poker hand, then press <strong>Play Hand</strong> to watch <strong class="cw-wt-chips">Chips</strong> × <strong class="cw-wt-mult">Mult</strong> score.',
-      text: "Select up to 5 cards for a poker hand, then press Play Hand to watch Chips × Mult score.",
+      html: 'Select up to 5 cards, then press <strong>Play Hand</strong> to score.',
+      text: "Select up to 5 cards, then press Play Hand to score.",
       confirmLabel: null
     },
     {
@@ -102,6 +102,7 @@
     let container = null;
     let activeStepId = null;
     let spotlightEl = null;
+    const narrowTable = root.matchMedia?.("(max-width: 760px)");
 
     function ensureLoaded() {
       if (!state) state = readState(storage);
@@ -265,15 +266,17 @@
 
       const step = STEP_MAP[stepId];
       const page = typeof lastContext?.page === "string" ? lastContext.page : "";
-      const placement = stepId === "play" ? "top" : "bottom";
+      const inlineHost = stepId === "play" && narrowTable?.matches && document.getElementById("cast-zone");
+      const host = inlineHost || document.body;
+      if (el.parentElement !== host) host.appendChild(el);
 
       if (el.dataset.step !== stepId || el.hidden) {
         el.innerHTML = renderStepMarkup(step);
         el.dataset.step = stepId;
       }
-      el.dataset.placement = placement;
+      el.dataset.placement = inlineHost ? "inline" : step.placement;
       el.hidden = false;
-      applySpotlight(stepId, page);
+      applySpotlight(inlineHost ? null : stepId, page);
       return stepId;
     }
 
@@ -283,6 +286,7 @@
         state = null;
       }
       ensureLoaded();
+      if (!initialized && hasDOM()) narrowTable?.addEventListener("change", render);
       initialized = true;
       if (hasDOM()) ensureBanner();
       return api;

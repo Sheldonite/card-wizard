@@ -16,21 +16,12 @@ body.still .cw-table-shake { animation: none !important; }
 }
 
 /* ---- Familiar will activate on the selected cards ---- */
-@keyframes cw-will-proc {
-  from { box-shadow: 0 0 0 1px #352938, 0 0 5px 1px #f4d68a66, 0 0 9px 2px #b79cf233; }
-  to { box-shadow: 0 0 0 1px #352938, 0 0 9px 2px #ffe7a8cc, 0 0 15px 4px #c4a8f666; }
-}
 .item-card.will-proc,
 #familiars .item-card.will-proc {
   border-color: #f6dc98;
   outline: 2px solid #d9c3fa99;
   outline-offset: 1px;
   box-shadow: 0 0 0 1px #352938, 0 0 8px 2px #f4d68a99, 0 0 13px 3px #b79cf244;
-  animation: cw-will-proc 1.15s ease-in-out infinite alternate;
-}
-body.still .item-card.will-proc { animation: none; }
-@media (prefers-reduced-motion: reduce) {
-  .item-card.will-proc { animation: none; }
 }
 
 /* ---- Hold-to-fast-forward badge ---- */
