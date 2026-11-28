@@ -7,7 +7,7 @@
 .cw-dialog.constellation-pack[data-page="pack"] {
   --celestial-cream: #ffe7b0;
   --celestial-gap: clamp(15px, 3.25vw, 55px);
-  --celestial-height: 65dvh;
+  --celestial-height: min(60dvh, calc(100dvh - 275px));
   --celestial-card-ratio: .644;
   --celestial-tools-height: 31px;
   --celestial-font: Georgia, "Times New Roman", serif;
@@ -100,7 +100,10 @@
 .constellation-pack > .cw-body {
   flex: 1;
   align-items: stretch;
-  padding: clamp(7px, 1.42dvh, 18px) 0 11px;
+  justify-content: center;
+  overflow-x: clip;
+  overflow-y: auto;
+  padding: clamp(6px, 1.2dvh, 14px) 0 8px;
   scrollbar-color: #9876aa transparent;
 }
 
@@ -122,7 +125,7 @@
   display: flex;
   justify-content: center;
   gap: var(--celestial-gap);
-  padding-block: 1px 22px;
+  padding-block: 6px 14px;
 }
 
 .celestial-card {

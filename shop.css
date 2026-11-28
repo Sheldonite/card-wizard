@@ -69,6 +69,9 @@
   display:grid;grid-template-columns:minmax(0,1fr);align-content:start;
   padding:15px 12px 19px;flex:1;isolation:isolate;
 }
+.moon-shelf:has(.grimoire-shop-covenant) .moon-goods {
+  padding-bottom:36px;
+}
 .moon-sold {
   min-width:0;border:1px solid #544456;border-radius:6px;background:#241e2d;
 }
@@ -263,6 +266,8 @@
   .moon-roost.companion-rail {gap:4px 18px;padding:8px 15px}
   .moon-roost .companion-slots {--card-width:clamp(78px,13vh,110px);padding:6px 6px 8px}
   .moon-goods {padding-block:10px 14px}
+  .moon-shelf:has(.grimoire-shop-covenant) .moon-goods {padding-bottom:34px}
+  .grimoire-shop-bar {margin:-6px 0 10px;padding:5px 10px}
 }
 .moon-empty-slot>span {display:grid;place-items:center;width:1.15em;aspect-ratio:1;border:1px solid #a88dae45;border-radius:50%;}
 @media (max-width:650px) {
