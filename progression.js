@@ -47,7 +47,10 @@
     ["fun_constellation_trio", "Stargazer's Pact", "Level up any poker hand to Level 4 in a single run.", s => s.bestHandLevel >= 4],
     ["fun_one_shot_boss", "One-Shot Wonder", "Defeat a Boss Blind in a single hand.", s => s.oneShotBoss >= 1],
     ["fun_enchanted_hand", "Master Brewer", "Play a 5-card hand where every card is enhanced, sealed, or has an edition.", s => s.enchantedFive >= 1],
-    ["fun_golden_goose", "Honk of Fortune", "Hold $150 or more at once during a run.", s => s.peakMoney >= 150]
+    ["fun_golden_goose", "Honk of Fortune", "Hold $150 or more at once during a run.", s => s.peakMoney >= 150],
+    ["grimoire_initiate", "Grimoire Scholar", "Win a run in Grimoire Mode.", s => count(s.grimoireWins) >= 1],
+    ["grimoire_alchemist", "Cauldron Adept", "Brew spells 3 times in Grimoire Mode.", s => count(s.grimoireBrews) >= 3],
+    ["puzzle_scholar", "Arcane Tactician", "Solve 5 Wizard's Trials puzzles.", s => Object.keys(s.puzzleWins || {}).length >= 5]
   ];
 
   const cardStyleDefinitions = [
@@ -117,9 +120,10 @@
     return {
       runsStarted: 0, runsFinished: 0, runsAbandoned: 0, wins: 0, losses: 0,
       practiceRuns: 0, challengeVictories: 0, bestScore: 0, bestHand: "", bestAnte: 0,
+      bestEndlessAnte: 0, bestEndlessScore: 0, grimoireWins: 0, grimoireBrews: 0,
       bestFlushesInBlind: 0, bestHandLevel: 1, peakMoney: 0,
       ...Object.fromEntries(counterKeys.map(id => [id, 0])),
-      deckWins: {}, stakeWins: {}, deckStakeWins: {}, challengeWins: {}, itemUses: {}
+      deckWins: {}, stakeWins: {}, deckStakeWins: {}, challengeWins: {}, itemUses: {}, puzzleWins: {}
     };
   }
 
@@ -135,7 +139,9 @@
   }
 
   function savedStats(profile) {
-    return { ...newStats(), ...profile.stats };
+    const base = newStats();
+    const raw = profile.stats || {};
+    return { ...base, ...raw, puzzleWins: { ...(raw.puzzleWins || {}) } };
   }
 
   function earnedAchievements(stats, discovered) {
@@ -342,6 +348,7 @@
     }
 
     for (const id of counterKeys) applyDelta(tracking.counters, id, count(run.stats[id]), stats);
+    if (run.grimoireMode) applyDelta(tracking.counters, "grimoireBrews", count(run.grimoireBrewCount), stats);
     for (const [id, total] of Object.entries(run.stats.itemUses || {})) {
       applyDelta(tracking.itemUses, id, count(total), stats.itemUses);
     }
@@ -350,6 +357,11 @@
       stats.bestHand = run.stats.bestHand || "";
     }
     stats.bestAnte = Math.max(stats.bestAnte, count(run.ante));
+    if (count(run.ante) > 8) {
+      stats.bestEndlessAnte = Math.max(count(stats.bestEndlessAnte), count(run.ante));
+      const endlessPeak = Math.max(count(run.score), count(run.lastScore?.total), count(run.stats.bestScore));
+      stats.bestEndlessScore = Math.max(count(stats.bestEndlessScore), endlessPeak);
+    }
     stats.bestFlushesInBlind = Math.max(count(stats.bestFlushesInBlind), count(run.stats.bestFlushesInBlind));
     const topLevel = Math.max(1, ...Object.values(run.levels || {}).map(count));
     stats.bestHandLevel = Math.max(count(stats.bestHandLevel) || 1, topLevel);
@@ -368,6 +380,7 @@
     if (run.victory || run.phase === "won") {
       tracking.finished = true;
       stats.runsFinished++;
+      if (run.grimoireMode) stats.grimoireWins = count(stats.grimoireWins) + 1;
       if (run.challengeId) {
         stats.challengeVictories++;
         add(stats.challengeWins, run.challengeId);
@@ -557,6 +570,14 @@
         profile.deckDifficulties[deckId] = stakeId;
         return persist();
       },
+      recordPuzzleWin(puzzleId) {
+        if (!validId(puzzleId)) return false;
+        refresh();
+        const profile = active();
+        const stats = profile.stats = savedStats(profile);
+        add(stats.puzzleWins, puzzleId);
+        return persist();
+      },
       saveRun(run) {
         if (!validRun(run) || run.playtest) return false;
         refresh();
@@ -625,7 +646,7 @@
         const styles = cardStyles(achievements);
         const sets = cardSets(achievements);
         return { profile: summarize(profile), deckDifficulties: { ...profile.deckDifficulties },
-          stats, discovered, ...availability, achievements, familiarAchievements, collection,
+          stats, puzzleWins: { ...(stats.puzzleWins || {}) }, discovered, ...availability, achievements, familiarAchievements, collection,
           cardStyles:styles, equippedCardStyle:equippedStyle(profile,styles)?.id || "classic",
           cardSets:sets, equippedCardSet:equippedCardSet(profile,sets)?.id || "classic" };
       }

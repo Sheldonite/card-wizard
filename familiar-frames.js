@@ -172,13 +172,21 @@
     return rarityAttribute(item) + frame + (item?.kind === 'familiar' && item.edition === 'negative' ? ' data-familiar-edition="negative"' : '');
   }
   const progressScales = {
-    mire_printer: {base:28, step:15, marks:6},
-    granite_tinker: {base:35, step:12, marks:8},
-    vault_maggot: {base:1.3, step:.15, marks:10}
+    vault_maggot: {base:0, step:2, marks:10},
+    needle_crow: {base:0, step:4, marks:8},
+    granite_tinker: {base:0, step:1, marks:8}
   };
+  function parseAmount(item, fallback) {
+    if (item?.charge && Number.isFinite(Number(item.charge.value))) return Number(item.charge.value);
+    if (item?.stackAmount != null) {
+      const parsed = Number(String(item.stackAmount).replace(/^[+x×]/i, ''));
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    return fallback;
+  }
   function progressMarks(id, item) {
     const {base, step, marks} = progressScales[id];
-    const amount = Number(String(item.stackAmount ?? base).replace(/^[+x×]/i, ''));
+    const amount = parseAmount(item, base);
     const filled = Number.isFinite(amount) ? Math.max(0, Math.min(marks, Math.round((amount-base)/step))) : 0;
     return Array.from({length:marks}, (_,i) => {
       const lit = i < filled;
@@ -188,6 +196,10 @@
         const x = 2 + 12*Math.cos(angle), y = 69 + 35*Math.sin(angle);
         return '<ellipse ' + css + ' cx="' + x.toFixed(2) + '" cy="' + y.toFixed(2) + '" rx="2.7" ry="2.9" fill="' + (lit ? '#fce294' : '#45403b') + '" stroke="' + (lit ? '#fff3bc' : '#a19376') + '"/>';
       }
+      if (id === 'needle_crow') {
+        const y = 94 - 8*i;
+        return '<path ' + css + ' d="M91 ' + (y-2.5) + 'l5 5m0-5-5 5" fill="none" stroke="' + (lit ? '#ff7d96' : '#584b63') + '" stroke-width="' + (lit ? '2' : '1.3') + '" stroke-linecap="round"/>';
+      }
       if (id === 'granite_tinker') {
         return '<path ' + css + ' d="M3 ' + (101-9*i) + 'h7l-2 4H3Z" fill="' + (lit ? '#ffcd77' : '#8a9390') + '" stroke="' + (lit ? '#ffe4a0' : '#4a5359') + '"/>';
       }
@@ -196,20 +208,28 @@
   }
   function chargeMarks(id, item) {
     if (Object.hasOwn(progressScales, id)) return progressMarks(id, item);
-    if (id === 'fox_in_ink' && item.inkReady !== false) return '<path d="M81 43q5 3 12 0l-2 6-10-1z" fill="#ec9cdb"/>';
-    if (id === 'kettle_hag') return item.charge?.value === 1 ? '<path d="M63 30h26l-2 8q-4 4-10 4t-11-4Z" fill="#8de5c1" stroke="#dffff1" stroke-width="1.1"/><path class="frame-steam" d="M65 24q-5-4-1-8t-1-8m6 12q-3-3 0-6" fill="none" stroke="#d7f5cd" stroke-width="2"/><circle cx="83" cy="35" r="2.3" fill="#effff1"/>' : '';
+    if (id === 'mire_printer' && item.charge?.stat === 'cloned') {
+      const armed = item.charge.value > 0;
+      return '<rect class="frame-progress-mark' + (armed ? ' lit' : '') + '" x="4" y="45" width="7" height="18" rx="1.5" fill="' + (armed ? '#9ce1d2' : '#3a4644') + '" stroke="' + (armed ? '#e0fff2' : '#73786a') + '"/>';
+    }
+    if (id === 'fox_in_ink' && item.inkReady !== false && !item.debuffed) return '<path d="M81 43q5 3 12 0l-2 6-10-1z" fill="#ec9cdb"/>';
+    if (id === 'kettle_hag') return (item.charge?.value ?? 0) > 0 ? '<path d="M63 30h26l-2 8q-4 4-10 4t-11-4Z" fill="#8de5c1" stroke="#dffff1" stroke-width="1.1"/><path class="frame-steam" d="M65 24q-5-4-1-8t-1-8m6 12q-3-3 0-6" fill="none" stroke="#d7f5cd" stroke-width="2"/><circle cx="83" cy="35" r="2.3" fill="#effff1"/>' : '';
     if (id === 'dusk_undertaker') {
-      const charge = Math.round(((item.charge?.value ?? 1) - 1) / .15);
+      const value = parseAmount(item, 1);
+      const charge = Math.max(0, Math.min(10, Math.round((value - 1) / 0.5)));
       // The lower edge sits behind card names in the table row. Set the niches into both side rails.
       return Array.from({length:10}, (_, i) =>
         '<ellipse cx="' + (i < 5 ? 4.6 : 95.4) + '" cy="' + (93 - (i % 5)*9) + '" rx="3.3" ry="3" fill="' + (i < charge ? '#ffb66c' : '#30282c') + '" stroke="' + (i < charge ? '#ffdaa0' : '#847079') + '" stroke-width="1"/>'
       ).join('');
     }
     if (id === 'kiln_crawler') {
-      const fuel = Math.max(0, Math.round(((item.charge?.value ?? 20) - 20) / 10));
-      const pellets = Array.from({length:Math.min(6, fuel)}, (_, i) =>
-        '<circle cx="' + (75 + 4*(i%3)) + '" cy="' + (15 - 3.7*Math.floor(i/3)) + '" r="2.2" fill="#ff9b55"/>').join('');
-      return fuel > 6 ? pellets + '<text x="80" y="30" text-anchor="middle" fill="#ffe29f" stroke="#673b30" stroke-width="1" paint-order="stroke" font-size="10" font-weight="bold">' + fuel + '</text>' : pellets;
+      const armed = item.charge?.stat === 'levelUp' && item.charge.value > 0;
+      if (!armed) return '';
+      return '<path d="M74 17q2-8 6-9 4 1 6 9Z" fill="#ff9b55"/><path d="M77 17q1-4 3-5 2 1 3 5Z" fill="#fff2a6"/>';
+    }
+    if (id === 'shopbell_sprite') {
+      const armed = item.charge?.stat === 'freeReroll' && item.charge.value > 0;
+      return armed ? '<circle class="frame-progress-mark lit" cx="84" cy="36" r="3.8" fill="#ffe999" stroke="#fff9d6" stroke-width="1.2"/>' : '';
     }
     return '';
   }
@@ -244,5 +264,6 @@
   function tarotOrnament(item) {
     return item?.kind === 'familiar' ? tarotCorners + trim(item, true) + eclipseSeal(item) : '';
   }
-  window.CWFamiliarFrames = {attribute, ornament, rarityAttribute, tarotOrnament, trim};
+  const api = {attribute, ornament, rarityAttribute, tarotOrnament, trim, progressScales};
+  (typeof window !== 'undefined' ? window : globalThis).CWFamiliarFrames = api;
 })();
