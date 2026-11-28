@@ -1302,6 +1302,15 @@
       if (cov && (cov.chips || cov.mult)) {
         apply({chips:cov.chips || 0,mult:cov.mult || 0},cov.labels?.join(" · ") || "Covenant");
       }
+      const covX = grimoire.scoreXmult?.(s, {
+        playedCount: s.playedCount,
+        lastHand: s.hands === 1,
+        handsRemaining: s.hands,
+        scored: scored.map(c => ({ enhancement: c.enhancement, debuffed: debuffed(s, c) }))
+      });
+      if (covX && covX.xmult > 1) {
+        apply({xmult:covX.xmult},covX.labels?.join(" · ") || "Covenant II");
+      }
     }
     if (s.rules.chipToMult) apply({mult:Math.min(8,Math.floor(chips/s.rules.chipToMult))},DECKS[s.deckId].name);
     if (guard) {
@@ -1347,8 +1356,9 @@
     }
     dispatch(s,"cashBonus");
     const blind = blindInfo(s).reward;
+    const interestCap = 5 + power(s,"interestCap") + (grimoire?.isActive(s) ? (grimoire.interestCapBonus?.(s) || 0) : 0);
     const interest = s.rules.noInterest ? 0 : (1+jokerCount(s,"To the Moon")) * Math.min(Math.floor(Math.max(0,s.money) / Math.max(2,5 - power(s,"interestDiscount"))),
-      5 + power(s,"interestCap"));
+      interestCap);
     for (const ref of s.familiars) {
       if (market.splitVariant(ref).sticker === "perishable") {
         const memory = memoryOf(s,ref);
@@ -1618,7 +1628,8 @@
     s.shopDiscount = s.nextShopDiscount || 1;
     s.nextShopDiscount = 1;
     // Give the shopkeeper her own roll so seeded stock and draws keep their sequence.
-    s.catSale = random({rng:hash(s.seed + ":cat-favor:" + s.shopsVisited)}) < 1 / 40;
+    const catMult = grimoire?.isActive(s) ? (grimoire.catSaleMultiplier?.(s) || 1) : 1;
+    s.catSale = random({rng:hash(s.seed + ":cat-favor:" + s.shopsVisited)}) < catMult / 40;
     s.shopOfferCount = Math.max(1,2 + power(s,"shopSlots") + (s.rules.shopSlots || 0));
     if (!s.anteVoucher) s.anteVoucher = market.voucherOffer(s,{...marketApi,
       isUnlocked:(_,run,id)=>!run.unlocks?.vouchers || run.unlocks.vouchers.includes(id)});
@@ -1921,6 +1932,7 @@
     if (def.edition) discover(s,"edition_" + def.edition);
     countUse(s,def.id);
     s.stats.spellsCast++;
+    if (grimoire?.isActive(s)) grimoire.onSpellCast?.(s);
     if (def.rarity === "Constellation") {
       const uses = s.planetUses ??= {};
       uses[baseId(def.id)] = (uses[baseId(def.id)] || 0) + 1;

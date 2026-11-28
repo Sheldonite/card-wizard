@@ -140,6 +140,28 @@
   border-color: color-mix(in srgb, var(--covenant-color) 65%, #63536e);
 }
 
+/* Shop Grimoire Bar (Covenants + Alchemical Brew) */
+.grimoire-shop-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: -4px 0 12px;
+  padding: 7px 12px;
+  border: 1px solid #594462;
+  border-radius: 8px;
+  background: linear-gradient(110deg, #2c2038, #21192c);
+}
+
+.grimoire-shop-bar .grimoire-covenant-bar {
+  margin-top: 0;
+}
+
+.grimoire-shop-bar .grimoire-brew-btn {
+  margin-left: auto;
+}
+
 /* Shop & Pack Familiar Covenant Pills */
 .grimoire-shop-covenant {
   --covenant-color: #c2a1e8;
@@ -159,6 +181,16 @@
   white-space: nowrap;
   box-shadow: 0 1px 0 #100c17;
   transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
+}
+
+.moon-display > .grimoire-shop-covenant {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 4px);
+  transform: translateX(-50%);
+  z-index: 2;
+  margin-top: 0;
+  max-width: calc(100% + 14px);
 }
 
 .grimoire-shop-covenant-name {

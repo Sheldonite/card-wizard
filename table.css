@@ -81,6 +81,8 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3p
 .boss-warning.is-blocked {border-color:#ff8a9b;background:#5b1a2b;color:#fff0f3}
 #hand.is-swiping [data-card] {cursor:crosshair}
 #grimoire-covenants:not([hidden]),#grimoire-brew:not([hidden]),#grimoire-curse:not([hidden]) {margin-top:8px}
+.score-ledger-btn {margin-left:auto;padding:2px 8px;border:1px solid #755b84;border-radius:999px;background:#2a1d39;color:#e7d4f2;font:700 10px/1.2 var(--sans);letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+.score-ledger-btn:hover,.score-ledger-btn:focus-visible {border-color:#e7c489;background:#3a284e;color:#fff4dc}
 @media(max-width:760px){
   .selection-meta {gap:6px}
   .clear-sel-btn {min-height:32px;padding:5px 10px;font-size:10px}

@@ -37,6 +37,15 @@
   font-size: 13px;
 }
 
+.cw-collection-search::-webkit-search-decoration,
+.cw-collection-search::-webkit-search-cancel-button,
+.cw-collection-search::-webkit-search-results-button,
+.cw-collection-search::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
 .cw-collection-search::placeholder {
   color: #9b8fa6;
 }

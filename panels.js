@@ -17,8 +17,12 @@
   let restartChallenge = '';
   let restartSeed = '';
   let restartGrimoire = false;
+  let cauldronPicks = [0, 1];
   let collectionTab = '';
   let collectionFilter = 'all';
+  let collectionQuery = '';
+  let collectionRarity = 'all';
+  let collectionCovenant = 'all';
   const seedLimit = 64;
   let renderedPhase = '';
   const backStack = [];
@@ -288,6 +292,10 @@
         restartSeed = event.target.value;
         layer.querySelector('.seed-indicator').hidden = !restartSeed.trim();
       }
+      if (event.target.id === 'cw-collection-search') {
+        collectionQuery = event.target.value;
+        paint(false);
+      }
       if (event.target.type === 'range') {
         const value = layer.querySelector('output[for="'+event.target.id+'"]');
         if (value) value.value = Math.round(Number(event.target.value)*100)+'%';
@@ -400,10 +408,13 @@
     const s = state();
     const names = {codex:'guide',info:'run',options:'settings'};
     next = names[next] || next;
-    if (!['menu','guide','deck','run','settings','restart','spell','shop-spell','leave-rewards','lobby','career','collection','profiles','playtest','card-styles','style-preview'].includes(next)) return;
+    if (!['menu','guide','deck','run','ledger','cauldron','settings','restart','spell','shop-spell','leave-rewards','lobby','career','collection','profiles','playtest','card-styles','style-preview'].includes(next)) return;
     if (!s && !['menu','lobby','settings','restart','career','collection','profiles','card-styles','style-preview'].includes(next)) return;
     if (page === next && value === detail) return;
     if (page !== next && page) backStack.push([page,detail]);
+    if (next === 'cauldron') {
+      cauldronPicks = (s?.consumables?.length || 0) >= 2 ? [0, 1] : [];
+    }
     if (next === 'restart') {
       restartChallenge = '';
       if (value !== 'preserve-seed') restartSeed = '';
@@ -455,7 +466,7 @@
     const focusedId = !reset && layer.contains(document.activeElement) && document.activeElement.id;
     const openSections = !reset && (page === 'restart' || page === 'career') ? [...body.querySelectorAll('details[open]')].map(section=>section.id) : [];
     const selection = !reset && document.activeElement?.tagName === 'INPUT' ? [document.activeElement.selectionStart,document.activeElement.selectionEnd] : null;
-    const views = {menu:menuView,guide:guideView,deck:deckView,run:runView,settings:settingsView,restart:restartView,spell:spellView,'shop-spell':spellView,'leave-rewards':leaveRewardsView,shop:shopView,pack:packView,payout:payoutView,select:selectView,won:endView,lost:endView,lobby:lobbyView,career:careerView,collection:collectionView,profiles:profilesView};
+    const views = {menu:menuView,guide:guideView,deck:deckView,run:runView,ledger:ledgerView,cauldron:cauldronView,settings:settingsView,restart:restartView,spell:spellView,'shop-spell':spellView,'leave-rewards':leaveRewardsView,shop:shopView,pack:packView,payout:payoutView,select:selectView,won:endView,lost:endView,lobby:lobbyView,career:careerView,collection:collectionView,profiles:profilesView};
     views['card-styles'] = cardStylesView;
     views['style-preview'] = stylePreviewView;
     views.playtest = playtestView;
@@ -463,6 +474,7 @@
     const view = views[page]?.(s);
     if (!view) return;
     dialog().dataset.page = page;
+    dialog().dataset.packTheme = view.packStageTheme || '';
     dialog().classList.toggle('casting-pack', Boolean(view.castingPack));
     dialog().classList.toggle('constellation-pack', Boolean(view.constellationPack));
     layer.classList.toggle('in-parlor',Boolean(options.wantsLobby?.()));
@@ -494,6 +506,9 @@
         },
         playSound: (name, step) => options.playSound?.(name, step)
       });
+    }
+    if (page === 'select' || page === 'shop') {
+      global.CWTacticalHud?.decorateRoost?.(body, s, { enabled: options.getSettings?.()?.roostHints !== false });
     }
     for (const id of openSections) {
       const section = document.getElementById(id);
@@ -618,7 +633,8 @@
       return '<section class="cw-deck-row" aria-label="'+suitNames[suit]+'"><div class="cw-deck-count'+red(suit)+'" aria-hidden="true">'+
         '<span>'+suits[suit]+'</span><b>'+count+'</b></div><ul class="cw-deck-cards" aria-label="'+count+' '+suitNames[suit]+(remaining?' remaining':'')+'">'+faces+'</ul></section>';
     }).join('');
-    const matrix = global.CWDeckMatrix?.render?.(s) || '';
+    const sel = s.phase === 'play' ? (options.getSelection?.() || []) : [];
+    const matrix = global.CWDeckMatrix?.render?.(s, sel) || '';
     return result('Deck inspection','Your deck',matrix+'<div class="cw-tabs cw-deck-tabs">'+controls+legend+'</div><div class="cw-deck-rows">'+rows+'</div>');
   }
   function road(s) {
@@ -634,8 +650,17 @@
     const modes = [api().DECKS?.[s.deckId]?.name,api().STAKES?.[s.stakeId]?.name,api().CHALLENGES?.[s.challengeId]?.name].filter(Boolean).join(' · ');
     const stopBoss = api().canDisableBoss?.(s) ? button('disable-boss','Disable boss rule'+bossCost('bossDisablePrice',s),'cw-danger') : '';
     const tally = s.tallyPerPlay ? '<p>Witch’s Tally · Played cards bank +'+num(s.tallyPerPlay)+' Chips each.</p>' : '';
-    return result('Run record','Run info','<div class="cw-stats">'+stat('Ante',s.ante)+stat('Round',s.round)+stat('Blinds won',st.roundsWon)+stat('Best hand score',num(st.bestScore))+'</div>'+heading('This ante')+road(s)+heading('Run details')+'<div class="cw-box">'+esc(modes)+'<br><small>'+num(st.handsPlayed)+' hands played · '+num(st.discardsUsed)+' discards used'+(s.seed != null?' · Seed '+esc(s.seed):'')+'</small>'+tally+'</div>',
+    const ledger = global.CWTacticalHud?.renderScoreLedger?.(s, { compact: true }) || '';
+    return result('Run record','Run info','<div class="cw-stats">'+stat('Ante',s.ante)+stat('Round',s.round)+stat('Blinds won',st.roundsWon)+stat('Best hand score',num(st.bestScore))+'</div>'+heading('This ante')+road(s)+(ledger ? heading('Last hand')+ledger : '')+heading('Run details')+'<div class="cw-box">'+esc(modes)+'<br><small>'+num(st.handsPlayed)+' hands played · '+num(st.discardsUsed)+' discards used'+(s.seed != null?' · Seed '+esc(s.seed):'')+'</small>'+tally+'</div>',
         stopBoss+button('open','Hand guide','','guide')+button('open','Career','','career')+button('open','Settings','','settings'));
+  }
+  function ledgerView(s) {
+    const body = global.CWTacticalHud?.renderScoreLedger?.(s) || '<p class="cw-explain">Play a hand to see its scoring breakdown.</p>';
+    return result('Scoring breakdown','Last Hand Ledger',body,button('close','Close'));
+  }
+  function cauldronView(s) {
+    const body = global.CWGrimoire?.renderCauldronModal?.(s, cauldronPicks, progress()?.discovered) || '<p class="cw-explain">Spell Cauldron is available in Grimoire Mode.</p>';
+    return result('Grimoire Mode · Ante ' + (s.ante || 1),'Spell Cauldron',body,button('close','Back'));
   }
   function settingsView() {
     const settings = options.getSettings?.() || {};
@@ -646,7 +671,7 @@
     };
     const speeds=[0.75,1,1.5,2,3].map(speed=>'<option value="'+speed+'"'+(speed===(settings.speed || 1)?' selected':'')+'>'+speed+'×</option>').join('');
     const speed='<div class="cw-setting"><label for="cw-speed"><b>Game speed</b><small>Scoring, cards, and payouts</small></label><select id="cw-speed" class="cw-select" data-setting="speed">'+speeds+'</select></div>';
-    const body=row('Game audio','Music and sound effects at the table.','muted',!settings.muted)+volume('Music','musicVolume')+volume('Sound effects','effectVolume')+speed+row('Reduced motion','Limit card and score animations.','reducedMotion',!!settings.reducedMotion)+row('High contrast','Distinguish playing card suits with color.','highContrast',!!settings.highContrast);
+    const body=row('Game audio','Music and sound effects at the table.','muted',!settings.muted)+volume('Music','musicVolume')+volume('Sound effects','effectVolume')+speed+row('Roost hints','Show copy links, +Mult order & boss silence cues.','roostHints',settings.roostHints !== false)+row('Reduced motion','Limit card and score animations.','reducedMotion',!!settings.reducedMotion)+row('High contrast','Distinguish playing card suits with color.','highContrast',!!settings.highContrast);
     return result('Preferences','Settings',body,button('show-menu','Main menu'));
   }
   function resumable() { return options.hasSavedRun?.() ?? options.hasRun?.() ?? Boolean(state()?.seed); }
@@ -791,27 +816,63 @@
       ? (dailyStatus.streak > 1 ? ' · ✓ ' + dailyStatus.streak + 'd' : ' · ✓')
       : (dailyStatus?.streak > 0 ? ' · ' + dailyStatus.streak + 'd' : '');
     const dailyBtn = global.CWDaily ? button('start-daily','Daily Run'+dailyTag,'parlor-secondary') : '';
+    const grimDailyTag = dailyStatus?.grimoireCompleted
+      ? (dailyStatus.grimoireStreak > 1 ? ' · ✓ ' + dailyStatus.grimoireStreak + 'd' : ' · ✓')
+      : (dailyStatus?.grimoireStreak > 0 ? ' · ' + dailyStatus.grimoireStreak + 'd' : '');
+    const grimDailyBtn = global.CWDaily?.grimoireDailyConfig && global.CWGrimoire ? button('start-daily-grimoire','Grimoire Daily'+grimDailyTag,'parlor-secondary') : '';
     const title='<div class="parlor-hero"><h1 class="parlor-logo"><em>Card</em> <strong>Wizard</strong></h1>'+
-      deckCarousel(choices)+'<div class="parlor-actions">'+main+secondary+dailyBtn+button('open','Playtest','parlor-secondary','playtest')+'</div>'+resumeDetail+links+'</div>';
+      deckCarousel(choices)+'<div class="parlor-actions">'+main+secondary+dailyBtn+grimDailyBtn+button('open','Trials','parlor-secondary','playtest')+'</div>'+resumeDetail+links+'</div>';
     return result('','Card Wizard',title+parlorScene());
   }
   function playtestView() {
-    const cards = Object.keys(global.CWPlaytest.deals).map(id => {
-      const familiar = item(id);
-      return '<button type="button" class="practice-choice" data-cw="start-practice" data-value="'+id+'"'+(mobile?cardTip(familiar)+' aria-haspopup="dialog"':'')+'>'+
-        '<img'+global.CWFamiliarFrames.rarityAttribute(familiar)+' alt="" src="'+esc(global.CWContent.portrait(familiar.art))+'"><span><strong>'+esc(familiar.name)+'</strong>'+
-        '<small>'+esc(familiar.description)+'</small></span></button>';
-    }).join('');
-    return result('Practice table','Familiar playtest','<p class="practice-note">Choose a familiar for a preset deal. Your run stays saved.</p>'+
-      '<div class="practice-choices">'+cards+'</div>');
+    const data = progress();
+    const solved = data.puzzleWins || {};
+    const puzzles = global.CWPlaytest.puzzles || [];
+    const basics = global.CWPlaytest.basics || Object.entries(global.CWPlaytest.deals).map(([id, d]) => ({ id, ...d }));
+    const solvedCount = puzzles.filter(p => solved[p.id]).length;
+    const renderCard = deal => {
+      const fid = deal.featured || deal.id;
+      const familiar = item(fid);
+      const isSolved = Boolean(deal.puzzle && solved[deal.id]);
+      const diffBadge = deal.difficulty ? '<em class="puzzle-diff is-' + esc(deal.difficulty.toLowerCase()) + '">' + esc(deal.difficulty) + '</em>' : '';
+      const solvedBadge = isSolved ? '<span class="puzzle-solved" aria-label="Solved">✓ Solved</span>' : '';
+      const subtitle = deal.puzzle ? deal.hint : (familiar?.description || deal.hint);
+      return '<button type="button" class="practice-choice' + (isSolved ? ' is-solved' : '') + '" data-cw="start-practice" data-value="' + esc(deal.id) + '"' + (mobile && familiar ? cardTip(familiar) + ' aria-haspopup="dialog"' : '') + '>' +
+        (familiar ? '<img' + global.CWFamiliarFrames.rarityAttribute(familiar) + ' alt="" src="' + esc(global.CWContent.portrait(familiar.art)) + '">' : '') +
+        '<span><span class="practice-choice-head"><strong>' + esc(deal.title || familiar?.name || deal.id) + '</strong>' + diffBadge + solvedBadge + '</span>' +
+        '<small>' + esc(subtitle) + '</small></span></button>';
+    };
+    const puzzleSection = puzzles.length
+      ? heading('Arcane Puzzles · ' + solvedCount + ' / ' + puzzles.length + ' solved') +
+        '<p class="practice-note">Beat each blind in a single hand using ordering, spells, or boss counters. Your campaign stays saved.</p>' +
+        '<div class="practice-choices">' + puzzles.map(renderCard).join('') + '</div>'
+      : '';
+    const basicsSection = heading('Familiar Spotlights') +
+      '<div class="practice-choices">' + basics.map(renderCard).join('') + '</div>';
+    return result('Practice table',"Wizard's Trials",puzzleSection + basicsSection);
   }
   function playtestEndView(s) {
-    const used = s.stats.itemUses?.[s.playtest];
-    const summary = used ? global.CWPlaytest.deals[s.playtest].done : 'Retry the deal to try '+item(s.playtest).name+'\'s suggested play.';
+    const deal = global.CWPlaytest.getDeal?.(s.playtest) || global.CWPlaytest.deals[s.playtest];
+    const cleared = s.phase === 'payout';
+    const isPuzzle = Boolean(deal?.puzzle);
+    const isSandbox = Boolean(deal?.sandbox);
+    const used = !isPuzzle && !isSandbox && s.stats.itemUses?.[s.playtest];
+    const summary = cleared
+      ? (deal?.done || 'Trial cleared!')
+      : isPuzzle
+        ? 'You came up ' + num(Math.max(0, s.target - s.score)) + ' chips short. Retry the deal to find the 1-hand lethal line!'
+        : used
+          ? deal.done
+          : 'Retry the deal to try ' + (deal?.title || item(s.playtest)?.name || 'this familiar') + '\'s suggested play.';
+    const solutionHint = isPuzzle && !cleared && deal?.solutionNote
+      ? '<details class="puzzle-solution"><summary>Show solution hint</summary><p>' + esc(deal.solutionNote) + '</p></details>'
+      : '';
     const score = s.lastScore ? stat(s.lastScore.name,num(s.lastScore.total)+' chips') : '';
-    return result('Familiar playtest',s.phase === 'payout' ? 'Blind cleared' : 'Deal complete',
-      score+'<p class="practice-note">'+esc(summary)+'</p>',
-      button('start-practice','Retry deal','cw-primary',s.playtest)+button('open','Switch familiar','','playtest')+button('show-menu','Exit playtest'));
+    const title = isPuzzle ? (cleared ? 'Puzzle Solved!' : 'Try Again') : (cleared ? 'Blind cleared' : 'Deal complete');
+    const footer = button('start-practice','Retry deal','cw-primary',s.playtest) +
+      (isSandbox ? button('open','Back to Collection','','collection') : button('open','All trials','','playtest')) +
+      button('show-menu','Exit');
+    return result(deal?.title || 'Familiar playtest', title, score + '<p class="practice-note">' + esc(summary) + '</p>' + solutionHint, footer);
   }
   function cardStylesView() {
     const data=progress(), isSets=styleTab==='sets';
@@ -930,26 +991,61 @@
     const stakes=rows(st.stakeWins,api().STAKES), challenges=rows(st.challengeWins,api().CHALLENGES);
     const usage=Object.entries(st.itemUses || {}).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([id,count])=>'<div class="cw-profile-row"><b>'+esc(item(id).name)+'</b><span>'+num(count)+'</span></div>').join('');
     const history=global.CWRunHistory?.renderHistoryHTML?.(data.profile?.id || 'default',{decks:api().DECKS,stakes:api().STAKES,esc}) || '';
-    return result(data.profile?.name || '','Career',grid+counts+heading('Recent runs')+(history || '<p class="cw-explain">Completed runs will appear here.</p>')+heading('Deck wins')+(decks || '<p class="cw-explain">Beat the Ante 8 boss in an unseeded standard run to earn your first deck win.</p>')+
+    const puzzleTotal=(global.CWPlaytest?.puzzles || []).length;
+    const puzzleCleared=(global.CWPlaytest?.puzzles || []).filter(p=>data.puzzleWins?.[p.id]).length;
+    const endlessMile=st.bestEndlessAnte ? global.CWBossAtmosphere?.highestEndlessMilestone?.(st.bestEndlessAnte) : null;
+    const extraRecords=[
+      puzzleTotal ? stat('Arcane puzzles',puzzleCleared+' / '+puzzleTotal) : '',
+      st.grimoireWins ? stat('Grimoire wins',num(st.grimoireWins)) : '',
+      st.bestEndlessAnte ? stat('Best endless',('Ante '+num(st.bestEndlessAnte))+(endlessMile?' · '+endlessMile.title:'')) : '',
+      st.bestEndlessScore ? stat('Top endless hand',num(st.bestEndlessScore)) : ''
+    ].filter(Boolean).join('');
+    const extraBlock=extraRecords ? '<div class="cw-stat-details">'+extraRecords+'</div>' : '';
+    return result(data.profile?.name || '','Career',grid+counts+extraBlock+heading('Recent runs')+(history || '<p class="cw-explain">Completed runs will appear here.</p>')+heading('Deck wins')+(decks || '<p class="cw-explain">Beat the Ante 8 boss in an unseeded standard run to earn your first deck win.</p>')+
       (stakes?heading('Difficulty wins')+stakes:'')+
       (challenges?heading('Challenge wins')+challenges:'')+(usage?heading('Most used items')+usage:'')+familiarSection+(milestones?heading('Achievements')+'<div class="cw-achievements">'+milestones+'</div>':''),button('close','Back')+button('open','Collection','','collection'));
   }
   function collectionView() {
     const data=progress();
-    const groups=data.collection || [];
+    const groups=[...(data.collection || [])];
+    if (global.CWGrimoire?.getRecipeBook) {
+      groups.push({ key: 'recipes', name: 'Recipes', entries: global.CWGrimoire.getRecipeBook(data.discovered) });
+    }
     const active=groups.find(group=>group.key===collectionTab) || groups[0];
     const tabs='<div class="cw-tabs">'+groups.map(g=>tab('collection-tab',g.key,g.name,active?.key)).join('')+'</div>';
+    if (active?.key === 'recipes') {
+      const recipes = active.entries || [];
+      const foundCount = recipes.filter(r => r.discovered).length;
+      const summary = '<div class="cw-collection-summary"><strong>' + foundCount + ' / ' + recipes.length + ' Alchemical Recipes discovered</strong><span class="cw-explain">Brew matching Spell pairs in Grimoire Mode to unlock formulas.</span></div>';
+      const list = recipes.map(r => {
+        if (!r.discovered) {
+          return '<article class="cw-collection-item unknown"><span class="cw-owned-emblem" aria-hidden="true">⚗</span><div><b>Undiscovered Recipe</b><small>' + esc(r.clue) + '</small></div></article>';
+        }
+        return '<article class="cw-collection-item"><span class="cw-owned-emblem" aria-hidden="true">✦</span><div><b>' + esc(r.name) + ' → ' + esc(r.resultName) + '</b><small>' + esc(r.formula) + ' · ' + esc(r.resultDescription) + '</small></div></article>';
+      }).join('');
+      return result(data.profile?.name || '','Collection',tabs+summary+'<div class="cw-collection-items">'+list+'</div>',button('close','Back'));
+    }
     const entries=active?.entries || [];
     const familiarTab=active?.key==='familiars';
-    const visible=entries.filter(e=>{
-      if (collectionFilter==='locked') return e.locked;
-      if (collectionFilter==='known') return e.discovered;
-      if (collectionFilter==='unknown') return !e.discovered && (!familiarTab || !e.locked);
-      return true;
-    });
+    const visible = global.CWCollectionTools
+      ? global.CWCollectionTools.filterEntries(entries, collectionQuery, {
+          tabKey: active?.key, filter: collectionFilter, rarity: collectionRarity,
+          covenant: collectionCovenant, grimoire: global.CWGrimoire
+        })
+      : entries.filter(e=>{
+          if (collectionFilter==='locked') return e.locked;
+          if (collectionFilter==='known') return e.discovered;
+          if (collectionFilter==='unknown') return !e.discovered && (!familiarTab || !e.locked);
+          return true;
+        });
     if (active?.key==='decks') visible.sort((a,b)=>Number(a.locked)-Number(b.locked));
     const available=active?.key==='familiars' ? entries.filter(e=>!e.locked).length+' / '+entries.length+' unlocked &middot; ' : '';
     const summary='<div class="cw-collection-summary"><strong>'+available+entries.filter(e=>e.discovered).length+' / '+entries.length+' discovered</strong><div class="cw-tabs">'+tab('collection-filter','all','All',collectionFilter)+tab('collection-filter','known','Discovered',collectionFilter)+tab('collection-filter','unknown',familiarTab?'Undiscovered':'Unknown',collectionFilter)+(familiarTab?tab('collection-filter','locked','Locked',collectionFilter):'')+'</div></div>';
+    const toolbar = global.CWCollectionTools?.renderToolbar?.({
+      tabKey: active?.key, query: collectionQuery, rarity: collectionRarity,
+      covenant: collectionCovenant, grimoire: global.CWGrimoire,
+      totalCount: entries.length, matchCount: visible.length
+    }) || '';
     const tag=mobile?'button':'article';
     const inspectable=mobile?' type="button" aria-haspopup="dialog"':'';
     const row=(classes,tip,body)=>'<'+tag+' class="cw-collection-item'+classes+'"'+inspectable+tip+'>'+body+'</'+tag+'>';
@@ -960,9 +1056,11 @@
         return row(' available-deck',mobile?cardTip(entry):'','<img alt="" src="'+global.CWContent.portrait(emblem)+'"><div><b>'+esc(entry.name)+'</b><small>Available to play</small></div>');
       }
       if (!entry.discovered || (active.key==='familiars' && entry.locked)) return '<article class="cw-collection-item unknown"><span class="cw-owned-emblem" aria-hidden="true">'+(entry.locked?'◇':'?')+'</span><div><b>'+esc(entry.locked?'Locked':'Undiscovered')+'</b>'+(entry.unlockHint?'<small>'+esc(entry.unlockHint)+'</small>':'')+'</div></article>';
-      return row('',cardTip(entry,true),picture(entry,true)+'<div><b>'+esc(entry.name)+'</b><small>'+itemDescription(entry)+'</small></div>');
+      const covPill = familiarTab ? (global.CWCollectionTools?.covenantPill?.(entry, global.CWGrimoire) || '') : '';
+      const testBtn = familiarTab && !mobile ? (global.CWCollectionTools?.sandboxButton?.(entry) || '') : '';
+      return row('',cardTip(entry,true),picture(entry,true)+'<div><div class="cw-collection-head"><b>'+esc(entry.name)+'</b>'+covPill+testBtn+'</div><small>'+itemDescription(entry)+'</small></div>');
     }).join('');
-    return result(data.profile?.name || '','Collection',tabs+summary+(list?'<div class="cw-collection-items">'+list+'</div>':'<p class="cw-empty">No entries match this view.</p>'),button('close','Back'));
+    return result(data.profile?.name || '','Collection',tabs+summary+toolbar+(list?'<div class="cw-collection-items">'+list+'</div>':'<p class="cw-empty">No entries match this view.</p>'),button('close','Back'));
   }
   function targetCards(cards,d,action='target') {
     const rankStencil = d?.effect === 'rankCopy';
@@ -1011,6 +1109,7 @@
     });
     layer.querySelector('.spell-hand-count').textContent=targets.length+' selected';
     layer.querySelector('.spell-hand-heading h3').textContent=invalidCard ? 'Stone cards have no rank or suit' : d ? targetLabel(d) : 'Your hand';
+    global.CWPackStages?.updateSpellPreview?.(layer, d, targets.map(id => usableCards(s).find(c => c.id === id)).filter(Boolean));
     if (pack) {
       if (mobile) return;
       for (const button of layer.querySelectorAll('[data-cw="choose-pack-spell"]:not(:disabled)')) {
@@ -1177,8 +1276,9 @@
       }
       const tilt=(slot-(indices.length-1)/2)*Math.min(3,14/Math.max(1,indices.length-1));
       const pose='--slot:'+slot+';--tilt:'+tilt.toFixed(2)+'deg;--drop:'+Math.abs(tilt).toFixed(2)+'px';
+      const covBadge = d.kind==='familiar' ? (global.CWGrimoire?.renderShopCovenantBadge?.(s, id) || '') : '';
       return '<article class="moon-item" data-stock-type="'+esc(family || d.kind)+'" style="'+pose+'"><div class="moon-display">'+
-        '<div class="moon-art" inert aria-hidden="true">'+marketObject(d)+'</div>'+titleTag+controls+'</div></article>';
+        '<div class="moon-art" inert aria-hidden="true">'+marketObject(d)+'</div>'+covBadge+titleTag+controls+'</div></article>';
     }
     const count=s.shopOfferCount ?? Math.max(0,s.offers.length-3);
     const shelf=(name,cls,indices,control='')=>{
@@ -1232,7 +1332,7 @@
       '<button class="celestial-card" type="button" data-constellation="'+esc(entry.baseId || entry.id)+'" data-cw="select-constellation" data-value="'+index+'"'+
         ' aria-pressed="'+(index===active?.index)+'"'+(canCast?'':' disabled')+'><span class="celestial-card-art" aria-hidden="true"></span>'+
         '<span class="celestial-card-name">'+esc(entry.name)+'</span><span class="celestial-card-divider" aria-hidden="true">✧</span>'+
-        '<span class="celestial-card-effect">'+esc(entry.value)+' · +1 Level</span></button>').join('');
+        (global.CWPackStages?.renderConstellationMeta?.(s, entry.value, { api: api(), esc, num }) || '<span class="celestial-card-effect">'+esc(entry.value)+' · +1 Level</span>')+'</button>').join('');
     const duration=680/speed;
     const reveal=elapsed<duration ? '<div class="celestial-reveal" aria-hidden="true"></div>' : '';
     const stage='<div class="celestial-stage" style="--celestial-reveal-time:'+duration+'ms;--celestial-reveal-age:'+(-elapsed)+'ms">'+
@@ -1252,6 +1352,12 @@
     const speed=options.getSettings?.()?.speed || 1;
     const elapsed=performance.now()-dealStart;
     if (s.pack.pool==='star') return constellationPackView(s,speed,elapsed);
+    const stage = global.CWPackStages?.renderPackStage?.(s, {
+      api: api(), item, ownedItem, familiarCard, picture, badges, itemDescription, cardTip,
+      targetCards, packInventoryFan, marketPurse, button, esc, num, detail, targets, speed,
+      elapsed, mobile, grimoire: global.CWGrimoire
+    });
+    if (stage) return stage;
     const spread=s.pack.choices.filter(Boolean).length;
     let position=0;
     const cap=api().capacity(s);
@@ -1328,7 +1434,10 @@
       const blind=api().blindInfo(s,i), active=i===s.blind;
       const receipt=s.skipReceipts?.[i];
       const phase=i<s.blind?(receipt?'Skipped':'Passed'):active?'Choose':'Upcoming';
-      const seal='<img alt="" src="'+global.CWContent.portrait(['owl','grimoire','dragon'][i])+'">';
+      const bossDef=i===2 ? api().BOSSES?.[s.bossId] : null;
+      const bossSigil=i===2 ? global.CWBossAtmosphere?.renderBossSigilBadge?.(s.bossId, bossDef) : '';
+      const bossTip=i===2 && !s.bossDisabled ? global.CWBossAtmosphere?.themeFor?.(s.bossId)?.tip : '';
+      const seal=bossSigil || '<img alt="" src="'+global.CWContent.portrait(['owl','grimoire','dragon'][i])+'">';
       const tagText=blind.tag?.description || blind.tag;
       const canSkip=i<2 && !s.rules?.noSkip;
       const tag=i<s.blind ? (receipt?'<small class="tag-bonus earned">'+esc(receipt)+'</small>':'') :
@@ -1337,7 +1446,7 @@
       const disable=i===2 && api().canDisableBoss?.(s)?button('disable-boss','Disable rule'+bossCost('bossDisablePrice',s)):'';
       const bossTools=reroll || disable?'<div class="cw-boss-tools">'+reroll+disable+'</div>':'';
       const curseToggle=i<2 && active && global.CWGrimoire ? global.CWGrimoire.renderCurseToggle(s,i) : '';
-      return '<article class="blind-ticket tier-'+i+(active?' current':'')+'"><header>'+esc(blind.kind)+'</header><div class="blind-stamp" aria-hidden="true"><i>'+seal+'</i></div><small class="trial-target" aria-label="Target">&#9678;</small><strong class="blind-goal" aria-label="Target '+num(blind.target)+' chips">'+num(blind.target)+'</strong><div class="blind-prize" aria-label="Reward '+cash(blind.reward)+'">'+cash(blind.reward)+'</div>'+(i===2?'<div class="boss-brief"><b>'+esc(blind.name)+'</b><small>'+esc(blind.description)+'</small></div>':'')+curseToggle+'<div class="blind-actions">'+(active?button('start-blind','Play blind','cw-primary'):'<b class="blind-state">'+phase+'</b>')+(active && canSkip?button('skip','Skip blind'):'')+tag+bossTools+'</div></article>';
+      return '<article class="blind-ticket tier-'+i+(active?' current':'')+'"><header>'+esc(blind.kind)+'</header><div class="blind-stamp" aria-hidden="true"><i>'+seal+'</i></div><small class="trial-target" aria-label="Target">&#9678;</small><strong class="blind-goal" aria-label="Target '+num(blind.target)+' chips">'+num(blind.target)+'</strong><div class="blind-prize" aria-label="Reward '+cash(blind.reward)+'">'+cash(blind.reward)+'</div>'+(i===2?'<div class="boss-brief"><b>'+esc(blind.name)+'</b><small>'+esc(blind.description)+'</small>'+(bossTip?'<em class="boss-counter-tip">'+esc(bossTip)+'</em>':'')+'</div>':'')+curseToggle+'<div class="blind-actions">'+(active?button('start-blind','Play blind','cw-primary'):'<b class="blind-state">'+phase+'</b>')+(active && canSkip?button('skip','Skip blind'):'')+tag+bossTools+'</div></article>';
     }).join('');
     return {...result('Choose your blind · Ante '+s.ante,'The Astral Trials',companionRail(s)+'<div class="blind-board">'+tickets+'</div>',''),headerEnd:button('show-menu','Menu')};
   }
@@ -1362,10 +1471,12 @@
       '<div class="verdict-total"><b>'+num(s.score)+'</b> / '+num(s.target)+' chips</div></div>';
     const stats='<div class="verdict-stats">'+stat('Blinds won',num(s.stats.roundsWon))+
       stat(s.stats.bestHand?'Best hand · '+s.stats.bestHand:'Best hand',num(s.stats.bestScore))+stat('Final purse',cash(s.money))+'</div>';
+    const showcase=global.CWTacticalHud?.renderEndShowcase?.(s, { familiarCard, ownedItem, item }) || '';
     const copyBtn=global.CWDaily ? button('copy-result','Copy Result') : '';
-    const actions=button('replay','Play Again','verdict-play')+copyBtn+button('show-menu','Main Menu')+
+    const pngBtn=global.CWTacticalHud ? button('download-share-png','Save Image') : '';
+    const actions=button('replay','Play Again','verdict-play')+copyBtn+pngBtn+button('show-menu','Main Menu')+
       (won && !s.challengeId?button('endless','Continue Endless','verdict-endless'):'');
-    return result('Ante '+s.ante+'  /  Round '+s.round,won?'You won!':'You lost',crest+summary+stats,actions);
+    return result('Ante '+s.ante+'  /  Round '+s.round,won?'You won!':'You lost',crest+summary+stats+showcase,actions);
   }
   const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
 
@@ -1545,7 +1656,7 @@
       if(!options.equipCardSet?.(value))return;
       return announce(value==='classic'?'Card set removed.':'Card set equipped.');
     }
-    if(name==='start-practice' && global.CWPlaytest.deals[value]) {
+    if(name==='start-practice' && (global.CWPlaytest.getDeal?.(value) || global.CWPlaytest.deals[value])) {
       backStack.length=0;
       route('');
       options.startPractice(value);
@@ -1574,6 +1685,16 @@
       sync();
       return;
     }
+    if(name==='start-daily-grimoire' && global.CWDaily?.grimoireDailyConfig) {
+      const cfg=global.CWDaily.grimoireDailyConfig(undefined,api());
+      if(!cfg) return;
+      backStack.length=0;
+      restartSeed='';
+      restartDeck='';
+      options.restart?.(cfg.deckId,cfg.seed,cfg.stakeId,undefined,{dailyKey:cfg.dateKey,grimoireMode:true});
+      sync();
+      return;
+    }
     if(name==='copy-result' && global.CWDaily) {
       const text=global.CWDaily.formatShareCard(s,{decks:api().DECKS,stakes:api().STAKES,itemName:id=>item(id)?.name || id});
       Promise.resolve(global.CWDaily.copyShareCard(text)).then(copied=>{
@@ -1581,10 +1702,17 @@
       });
       return;
     }
+    if(name==='download-share-png' && global.CWTacticalHud?.downloadShareCardPNG) {
+      Promise.resolve(global.CWTacticalHud.downloadShareCardPNG(s,{decks:api().DECKS,stakes:api().STAKES,challenges:api().CHALLENGES,item:ref=>api().item(ref)})).then(res=>{
+        options.toast?.(res?.ok ? 'Saved '+res.filename : 'Could not save image.');
+      });
+      return;
+    }
     if(name==='replay-seed') {
       restartSeed=String(value || '');
       const deckId=control?.dataset?.deck || '';
       const stakeId=control?.dataset?.stake || '';
+      restartGrimoire=control?.dataset?.grimoire === 'true';
       if(deckId && api().DECKS?.[deckId]) restartDeck=deckId;
       if(deckId && stakeId && progress().unlocked?.stakes?.includes(stakeId)) options.setDeckDifficulty?.(deckId,stakeId);
       restartChallenge='';
@@ -1607,18 +1735,42 @@
       return paint(false);
     }
     if(name==='brew-spells' && global.CWGrimoire) {
-      const res=global.CWGrimoire.brewSpells(s);
-      if(!res?.ok) { options.playSound?.('error'); announce('Need 2 stored spells to brew (once per Ante).'); return; }
+      return open('cauldron');
+    }
+    if(name==='cauldron-pick' && global.CWGrimoire?.isActive(s)) {
+      const idx = Number(value);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= (s.consumables?.length || 0)) return;
+      if (cauldronPicks.includes(idx)) cauldronPicks = cauldronPicks.filter(i => i !== idx);
+      else if (cauldronPicks.length < 2) cauldronPicks = [...cauldronPicks, idx];
+      else cauldronPicks = [cauldronPicks[1], idx];
+      options.playSound?.('select');
+      return paint(false);
+    }
+    if(name==='cauldron-brew' && global.CWGrimoire) {
+      const [a, b] = cauldronPicks;
+      const res=global.CWGrimoire.brewSpells(s, a, b);
+      if(!res?.ok) { options.playSound?.('error'); announce('Choose 2 stored spells to brew (once per Ante).'); return; }
       global.CWShopCat?.react?.('brew');
       options.toast?.(res.label);
+      cauldronPicks = [];
+      if (page === 'cauldron') close();
       changed('brew');
+      return;
+    }
+    if(name==='sandbox-familiar' && value) {
+      backStack.length=0;
+      route('');
+      options.startSandbox?.(value);
       return;
     }
     if(name==='open') return open(value);
     if(name==='guide-tab') { guideTab=value; return paint(false); }
     if(name==='deck-tab') { deckTab=value; return paint(false); }
-    if(name==='collection-tab') { collectionTab=value; collectionFilter='all'; return paint(false); }
+    if(name==='collection-tab') { collectionTab=value; collectionFilter='all'; collectionQuery=''; collectionRarity='all'; collectionCovenant='all'; return paint(false); }
     if(name==='collection-filter') { collectionFilter=value; return paint(false); }
+    if(name==='collection-rarity') { collectionRarity=value || 'all'; return paint(false); }
+    if(name==='collection-covenant') { collectionCovenant=value || 'all'; return paint(false); }
+    if(name==='collection-clear-search') { collectionQuery=''; return paint(false); }
     if(name==='show-menu') {
       restartDeck='';
       if (options.wantsLobby?.()) { backStack.length=0; return route('lobby'); }

@@ -135,7 +135,7 @@
   if(!run) run=CW.newRun(undefined,'arcane');
   const prefs={
     muted:false,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,
-    highContrast:false,speed:1,musicVolume:1,effectVolume:1,sort:'rank',...read(prefKey)
+    highContrast:false,roostHints:true,speed:1,musicVolume:1,effectVolume:1,sort:'rank',...read(prefKey)
   };
   let fastForward=false, ffKey=false, ffPointerId=null, shakeTimer=null;
   const activeWaits=new Set();
@@ -189,6 +189,7 @@
   const selected=new Set();
   let swipePreviewFrame=0;
   let busy=false, currentHand=[], toastTimer, lastViewKey='', lastRecordedRunId='';
+  let lastBossBannerKey='', lastEndlessBannerKey='', lastRecordedPuzzleKey='';
   let orderCardId=null;
   let unlockTimer;
   const unlockQueue=[];
@@ -387,11 +388,13 @@
       prompt+='<p class="boss-warning'+(view?.blocked?' is-blocked':'')+'" role="status">'+esc(warning)+'</p>';
     }
     if(run.playtest){
-      const deal=CWPlaytest.deals[run.playtest];
-      const used=run.stats.itemUses?.[run.playtest];
-      const hint=used ? deal.done : deal.hint;
-      if(!view) prompt='<h3>'+esc(CW.item(run.playtest).name)+'</h3>';
-      prompt+='<p class="practice-hint">'+esc(hint)+'</p>';
+      const deal=CWPlaytest.getDeal?.(run.playtest) || CWPlaytest.deals[run.playtest];
+      if(deal){
+        const used=!deal.puzzle && !deal.sandbox && run.stats.itemUses?.[run.playtest];
+        const hint=used ? deal.done : deal.hint;
+        if(!view) prompt='<h3>'+esc(deal.title || CW.item(run.playtest)?.name || 'Playtest')+'</h3>';
+        prompt+='<p class="practice-hint">'+esc(hint)+'</p>';
+      }
     }
     area.innerHTML=prompt || '<div class="cast-ornament">'+icon('cards')+'</div><h3>Pick up to 5</h3>';
     for(const card of $('hand').children){
@@ -438,7 +441,13 @@
     selected.forEach(id=>{if(!run.hand.some(c=>c.id===id))selected.delete(id);});
     $('blind-name').textContent=info.name;$('blind-type').textContent=['Opening blind','Second blind','Boss blind'][run.blind];$('blind-token').className=['','big','boss'][run.blind];
     $('practice-tools').hidden=!run.playtest;
-    if(run.playtest) $('blind-type').textContent='Practice deal';
+    if(run.playtest){
+      const deal=CWPlaytest.getDeal?.(run.playtest);
+      $('blind-type').textContent=deal?.puzzle ? (deal.difficulty ? deal.difficulty+' Puzzle' : 'Arcane Puzzle') : deal?.sandbox ? 'Familiar Sandbox' : 'Practice deal';
+    }
+    const ledgerBtn=document.querySelector('[data-action="ledger"]');
+    if(ledgerBtn) ledgerBtn.hidden=!run.lastScore;
+    window.CWBossAtmosphere?.applyTableTheme?.($('felt'), document.querySelector('.blind-box'), run);
     $('target').textContent=compact(run.target);$('reward').textContent='$'+info.reward;
     $('boss-rule').hidden=run.blind!==2;$('boss-rule').textContent=run.blind===2?info.description:'';
     if(run.blind===2) window.CWContent.colorStats($('boss-rule'));
@@ -454,6 +463,7 @@
     $('run-status').textContent=showLobby?'Main menu':run.playtest?'Familiar playtest':modePrefix+(['lost','won'].includes(run.phase)?'Run complete':run.phase==='shop'?'At market':'Run active');
     trackFamiliarUpgrades();
     $('familiars').innerHTML=itemSlots('familiars',capacity.familiars);$('spells').innerHTML=itemSlots('consumables',capacity.consumables);
+    window.CWTacticalHud?.decorateRoost?.($('familiars'), run, { enabled: prefs.roostHints !== false });
     $('familiar-count').textContent=run.familiars.length+' / '+capacity.familiars;$('spell-count').textContent=run.consumables.length+' / '+capacity.consumables;describeFamiliar(run.familiars[0]);
     const grimCov=$('grimoire-covenants'), grimCurse=$('grimoire-curse'), grimBrew=$('grimoire-brew');
     if(grimCov){
@@ -496,6 +506,29 @@
       lastViewKey=viewKey;
     }
     if(!busy){
+      if(run.playtest && CWPlaytest.deals[run.playtest]?.puzzle && run.phase==='payout'){
+        const pKey=(run.runId || '')+':'+run.playtest;
+        if(pKey!==lastRecordedPuzzleKey){
+          lastRecordedPuzzleKey=pKey;
+          profileStore.recordPuzzleWin?.(run.playtest);
+        }
+      }
+      if(!showLobby && run.phase==='play'){
+        if(run.blind===2 && !run.bossDisabled && run.bossId){
+          const bBannerKey=(run.runId || '')+':'+run.ante+':'+run.round+':'+run.bossId;
+          if(bBannerKey!==lastBossBannerKey){
+            lastBossBannerKey=bBannerKey;
+            window.CWBossAtmosphere?.showBossBanner?.($('felt'), CW.BOSSES[run.bossId], run.bossId, { reducedMotion: prefs.reducedMotion, speed: prefs.speed });
+          }
+        }
+        if(!run.playtest && run.ante>=10){
+          const eBannerKey=(run.runId || '')+':endless:'+run.ante;
+          if(eBannerKey!==lastEndlessBannerKey){
+            lastEndlessBannerKey=eBannerKey;
+            window.CWBossAtmosphere?.showEndlessBanner?.($('felt'), run.ante, { reducedMotion: prefs.reducedMotion, speed: prefs.speed });
+          }
+        }
+      }
       if(!run.playtest && ['won','lost'].includes(run.phase) && run.runId && run.runId!==lastRecordedRunId){
         lastRecordedRunId=run.runId;
         const pid=profileStore.getProgress().profile?.id || 'default';
@@ -572,10 +605,9 @@
     }
     return drew;
   }
-  const marketProcEvents={
-    brass_lantern:['shop'], mire_printer:['sell'], silken_broker:['packOpen','cast'],
-    granite_tinker:['packOpen'], shopbell_sprite:['shop','reroll'], vault_maggot:['reroll']
-  };
+  function marketEventsFor(id){
+    return window.CWFamiliarScoreFX?.marketEvents?.[id] || null;
+  }
   function visibleProcTarget(node){
     if(!node)return null;
     const rect=node.getBoundingClientRect();
@@ -639,7 +671,7 @@
     for(const fact of events){
       const id=CWMarket.splitVariant(fact.familiarId).id;
 
-      const market=marketProcEvents[id]?.includes(fact.event);
+      const market=marketEventsFor(id)?.includes(fact.event);
       if(!market && !(fact.event==='discard' && discardCards.length))continue;
       let source=familiarSlot(fact.familiarId,panel);
       const spell=fact.created?.find(entry=>entry.category==='consumables');
@@ -648,10 +680,10 @@
       if(panel && !visibleProcTarget(source)){
         const item=CW.ownedItem(run,'familiars',run.familiars.indexOf(fact.familiarId));
         if(!item)continue;
-        const value=fact.growth ? growthText(fact.growth) : fact.money ? '+$'+fact.money : '';
+        const value=fact.growth ? growthText(fact.growth) : fact.money ? '+$'+fact.money : fact.freeReroll ? 'Free Reroll' : '';
         source=witness(item,item.name,value,fact.growth ? (fact.growth.stat==='chips'?'chips':'mult') : 'money');
       }
-      if(panel && fact.money){
+      if(panel && (fact.money || fact.debt)){
         wallet ||= visibleProcTarget(panel.querySelector('.pack-purse')) || visibleProcTarget(panel.querySelector('.cw-purse'))
           || witness(null,'Coin purse','$'+run.money.toLocaleString(),'money');
         money=wallet;
@@ -661,12 +693,15 @@
         consumable=witness(created,created.name);
       }
       const startDelay=market && !prefs.reducedMotion ? Math.min(240,marketBeat*110) : 0;
-      if(!familiarCue(fact,{source,card,cards:discardCards,consumable,money,startDelay}))continue;
+      const neighborRef=fact.victimId || fact.copiedFrom;
+      const neighbor=neighborRef ? familiarSlot(neighborRef,panel) : null;
+      const deck=panel ? null : document.querySelector('.deck-art');
+      if(!familiarCue(fact,{source,card,cards:discardCards,consumable,money,deck,neighbor,startDelay}))continue;
       if(market)marketBeat++;
       let soundStep=0;
       if(market){
-        const double=(id==='brass_lantern' && spell) || (id==='silken_broker' && fact.event==='packOpen')
-          || (id==='shopbell_sprite' && fact.event==='reroll');
+        const double=(id==='brass_lantern' && spell) || (id==='silken_broker' && fact.debt)
+          || (id==='shopbell_sprite' && fact.freeReroll);
         soundStep=double ? 2 : 1;
       }
       const sound=(fact.charge?'charge-':'proc-')+id;
@@ -676,6 +711,11 @@
       if(fact.money)messages.push(name+' earned $'+fact.money+'.');
       if(spell)messages.push(name+' created '+CW.item(spell.id).name+'.');
       if(fact.growth)messages.push(name+' grew to '+growthText(fact.growth)+'.');
+      if(fact.levelUp)messages.push(name+' raised '+fact.levelUp.hand+' to Lv.'+fact.levelUp.after+'.');
+      if(fact.freeReroll)messages.push(name+' granted a free reroll.');
+      if(fact.debt)messages.push(name+' covered $'+fact.debt.borrowed+' on credit.');
+      if(fact.cardAdded)messages.push(name+' added a card to your deck.');
+      if(fact.extraDiscards)messages.push(name+' added +'+fact.extraDiscards+' discard.');
       if(fact.charge){
         const amount=Number(fact.charge.after.toFixed(2));
         const next=fact.charge.stat==='retriggers' ? 'a repeat' :
@@ -835,6 +875,9 @@
       for(const {id,ghost} of ghosts)cardNodes.set(id,ghost);
       for(const card of ghosts){if(!scoring.has(card.id))card.ghost.classList.add('cw-fx-quiet');}
       const steps=result.steps;
+      if(steps.some(st=>st.fact?.created?.length)){
+        $('spells').innerHTML=itemSlots('consumables',CW.capacity(run).consumables);
+      }
       let peak=-1, importance=0;
       for(let i=1;i<steps.length;i++){
         const factors=[...steps[i].text.matchAll(/[×x]\s*([\d.]+)\s*mult/gi)];
@@ -875,20 +918,23 @@
         const card=cardNodes.get(fact.cardId);
         const cards=fact.contributors?.map(entry=>cardNodes.get(entry.cardId));
         const face=fact.retriggers && currentHand.find(c=>c.id===fact.cardId);
-        const handSlot=fact.returnCard && $('hand').querySelector('[data-card="'+fact.returnCard+'"]');
+        const cloneId=fact.cloned?.cardId || fact.returnCard;
+        const handSlot=cloneId ? ($('hand').querySelector('[data-card="'+cloneId+'"]') || $('hand')) : null;
+        const createdSpell=fact.created?.find(entry=>entry.category==='consumables');
+        const consumable=createdSpell ? ($('spells').children[createdSpell.index] || $('spells')) : null;
         let holdMs=260;
         const triggered=familiarCue(fact,{
-          source:familiarSlot(fact.familiarId), card,cards,newGroup,handSlot,
+          source:familiarSlot(fact.familiarId), card,cards,newGroup,handSlot,consumable,
           // Let the last scoop or wave reach the counter before showing its new total.
           onTiming:duration=>{
             if((cards && !fact.copiedFrom) || id==='alabaster_finch')holdMs=Math.max(260,Math.min(750,duration-120));
           },
           cardFace:face && {rank:face.rank,suit:face.suit,stone:face.enhancement==='stone'},
           neighbor:fact.copiedFrom && familiarSlot(fact.copiedFrom),
-          chips:chipText,mult:multText,money:$('table-purse')
+          chips:chipText,mult:multText,money:$('table-purse'),deck:document.querySelector('.deck-art')
         },effectiveSpeed()*(first?1:2),still);
         if(triggered){
-          if(handSlot && card && !still){
+          if(fact.returnCard && handSlot && card && !still){
             const from=card.getBoundingClientRect(), to=handSlot.getBoundingClientRect();
             card.classList.remove('cw-fx-quiet');
             card.animate([{transform:'none'},{transform:'translate('+(to.left-from.left)+'px,'+(to.top-from.top)+'px)'}],
@@ -1345,11 +1391,7 @@
       return;
     }
     if(a==='brew-spells' && !busy && window.CWGrimoire){
-      const res=window.CWGrimoire.brewSpells(run);
-      if(!res?.ok){audio.event('error');toast('Need 2 stored spells to brew (once per Ante).');return;}
-      audio.event('brew');
-      toast(res.label);
-      render();
+      openPanel('cauldron');
       return;
     }
     if(a==='mute')setSetting('muted',!prefs.muted);
@@ -1476,6 +1518,7 @@
     hasSavedRun:()=>hasRun,
     hasRun:()=>hasRun,
     showMenu,continueRun,setSetting,restart,startPractice,
+    startSandbox:id=>startPractice('sandbox:'+id),
     upgradeAge,saveRun:save,toast,onChange:render,playFamiliarEvents,
     playSound:(name,step)=>audio.event(name,step)
   });

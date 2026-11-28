@@ -441,6 +441,21 @@
   grid-column: 1 / -1;
 }
 
+.pack-stage-hand .spell-hand-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.cw-dialog.casting-pack .pack-stage-hand .pack-playing-cards {
+  --face: clamp(50px, min(8.2vw, 11.4dvh), 96px);
+  --step: clamp(24px, calc((100cqi - var(--face) - 52px) / max(1, var(--gaps))), calc(var(--face) * .74));
+  padding: 24px 20px 18px;
+}
+
+.cw-dialog.casting-pack .pack-stage-hand .rank-stencil-hand {
+  padding-top: 40px;
+}
+
 .pack-spell-preview {
   grid-column: 1 / -1;
   display: flex;

@@ -28,6 +28,10 @@
   <link rel="stylesheet" href="familiar-tarot.css">
   <link rel="stylesheet" href="constellation-pack.css">
   <link rel="stylesheet" href="constellation-art.css">
+  <link rel="stylesheet" href="pack-stages.css">
+  <link rel="stylesheet" href="tactical-hud.css">
+  <link rel="stylesheet" href="boss-atmosphere.css">
+  <link rel="stylesheet" href="collection-tools.css">
   <script defer src="familiar-unlocks.js"></script>
   <script defer src="familiars.js"></script>
   <script defer src="market.js"></script>
@@ -55,6 +59,10 @@
   <script defer src="daily-run.js"></script>
   <script defer src="walkthrough.js"></script>
   <script defer src="parlor-cat.js"></script>
+  <script defer src="pack-stages.js"></script>
+  <script defer src="tactical-hud.js"></script>
+  <script defer src="boss-atmosphere.js"></script>
+  <script defer src="collection-tools.js"></script>
   <script defer src="panels.js"></script>
   <script defer src="table.js"></script>
 </head>
@@ -87,7 +95,7 @@
           <div id="grimoire-curse" hidden></div>
         </section>
         <section class="score-box slab">
-          <div class="section-caption"><i data-icon="spark"></i>Score</div>
+          <div class="section-caption"><i data-icon="spark"></i>Score<button type="button" class="score-ledger-btn" data-action="ledger" aria-label="View last hand score breakdown" title="View last hand breakdown" hidden>Ledger</button></div>
           <div id="round-score" class="round-score">0</div>
           <div class="progress" role="progressbar" aria-label="Progress toward blind" aria-valuemin="0"><i id="score-progress"></i></div>
           <div class="score-components"><div class="chip-comp score-vessel vessel-chips"><strong id="chips">0</strong><span class="stat-chips">Chips</span></div><span class="times">×</span><div class="mult-comp score-vessel vessel-mult"><strong id="mult">0</strong><span class="stat-mult">Mult</span></div></div>
