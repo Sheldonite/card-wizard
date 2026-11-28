@@ -50,8 +50,7 @@
 }
 .proc-witness-portrait {
   overflow:hidden;
-  border:1px solid #ad927c;
-  border-color:var(--frame-edge,#ad927c);
+  border:1px solid var(--rarity-color,#ad927c);
   border-radius:4px;
   background:#271d30;
 }

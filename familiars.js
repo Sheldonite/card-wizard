@@ -93,7 +93,7 @@
   familiar("alabaster_finch", "Alabaster Finch", "Mail-In Rebate", "Common", 4, true, "Each discarded card of the target rank earns $5. Rank changes each round.", "#efc577", "◆");
   familiar("mooncalf", "Mooncalf", "To the Moon", "Uncommon", 5, false, "Double your normal interest payout.", "#efc577", "◈");
   familiar("porcelain_octopus", "Porcelain Octopus", "Hallucination", "Common", 4, true, "Opening a booster gives a 1 in 2 chance to create a Spell.", "#98dfc3", "◈");
-  familiar("oracle_in_amber", "Oracle in Amber", "Fortune Teller", "Common", 6, true, "+1 Mult for every Spell used this run.", "#ab89eb", "✦");
+  familiar("oracle_in_amber", "Oracle in Amber", "Fortune Teller", "Common", 6, true, "+1 Mult per Spell, Spectral card, or Constellation cast this run.", "#ab89eb", "✦");
   familiar("nimble_wren", "Nimble Wren", "Juggler", "Common", 4, false, "Hold 1 extra card.", "#efc577", "◆");
   familiar("kettle_hag", "Kettle Hag", "Drunkard", "Common", 4, false, "Gain 1 discard each round.", "#ab89eb", "✦");
   familiar("quarry_gull", "Quarry Gull", "Stone Joker", "Uncommon", 6, true, "Each Stone card in your deck gives +25 Chips.", "#efc577", "◆");

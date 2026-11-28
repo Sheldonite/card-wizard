@@ -1,0 +1,144 @@
+/* Familiar faces share one card cut. The rarity ink remains on the outer edge. */
+.familiar-tarot:is(.item-card,.grimoire-card)[data-rarity] {
+  --tarot-rim:color-mix(in srgb,var(--rarity-color) 76%,#d8c8e2);
+  --tarot-light:color-mix(in srgb,var(--rarity-color) 44%,#fff5e4);
+  --tarot-shade:#190c26;
+  container-type:inline-size;
+  overflow:hidden;
+  border:1px solid var(--tarot-rim);
+  border-top-color:var(--tarot-light);
+  border-bottom-color:color-mix(in srgb,var(--tarot-rim) 72%,var(--tarot-shade));
+  border-radius:8px;
+  background:var(--tarot-shade);
+  box-shadow:0 2px 4px #0e081ab8;
+}
+
+.item-card.familiar-tarot[data-rarity] {
+  border-radius:5px;
+}
+
+.familiar-tarot[data-family=familiar][data-edition]:not([data-edition=""]) {
+  outline:none;
+}
+
+.familiar-tarot > .familiar-tarot-portrait {
+  position:absolute;
+  inset:4% 0 auto;
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:1;
+  object-fit:contain;
+  image-rendering:pixelated;
+  pointer-events:none;
+  mask-image:linear-gradient(#000 68%,#000b 84%,transparent);
+}
+
+.familiar-tarot[data-familiar-edition=negative] > .familiar-tarot-portrait {
+  filter:grayscale(1) invert(1) sepia(.82) saturate(2.4) hue-rotate(143deg) contrast(1.18);
+}
+
+.familiar-tarot > .edition-finish {
+  box-shadow:none;
+}
+
+.familiar-tarot > .familiar-tarot-corners {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  z-index:3;
+  color:#f8e9cf;
+  opacity:.85;
+  pointer-events:none;
+}
+
+.familiar-tarot::after {
+  content:"";
+  position:absolute;
+  inset:0 12% auto 8%;
+  height:1px;
+  z-index:3;
+  background:linear-gradient(95deg,transparent 5%,var(--tarot-light) 24%,transparent 57%);
+  pointer-events:none;
+}
+
+.familiar-tarot:is(.item-card,.grimoire-card)[data-rarity] > .familiar-tarot-name {
+  position:absolute;
+  inset:auto 6% 8%;
+  z-index:5;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  min-height:0;
+  padding:0;
+  overflow:hidden;
+  border:0;
+  border-radius:0;
+  background:none;
+  box-shadow:none;
+  color:#fff0d6;
+  font:700 10px/1.08 Georgia,"Times New Roman",serif;
+  font-size:clamp(6.75px,11.7cqw,16px);
+  letter-spacing:0;
+  text-align:center;
+  text-shadow:0 1px 2px #0e071a,0 0 4px #190c26;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  pointer-events:none;
+}
+
+.familiar-tarot[data-proc-active] > .cw-familiar-trim .familiar-tarot-proc-details [class^="frame-"] {
+  visibility:visible;
+}
+
+.familiar-tarot > :is(.type-badge,.item-mark,.familiar-stack,.familiar-eclipse-seal) {
+  z-index:4;
+}
+
+.familiar-tarot > .familiar-stack {
+  inset:24% 2px auto auto;
+}
+
+#familiars .familiar-tarot:is(:hover,:focus-visible,[aria-expanded="true"],.will-proc) {
+  border-color:var(--tarot-light);
+  outline:1px solid var(--tarot-rim);
+  outline-offset:1px;
+  box-shadow:0 0 7px color-mix(in srgb,var(--rarity-color) 49%,transparent);
+}
+
+.companion-card:not(.moon-companion):has(> .familiar-tarot):is(:hover,:focus-visible) {
+  outline:none;
+  box-shadow:none;
+}
+
+:is(.companion-card,.pack-fan-card):is(:hover,:focus-visible,[aria-expanded="true"]) > .grimoire-card.familiar-tarot {
+  outline:1px solid var(--tarot-light);
+  outline-offset:2px;
+}
+
+.pack-familiar-preview {
+  height:clamp(80px,16dvh,144px);
+  aspect-ratio:5 / 7;
+  max-width:100%;
+  margin:0 auto;
+}
+
+.pack-slot > .cw-offer:has(> .pack-familiar-preview) {
+  border-color:color-mix(in srgb,var(--rarity-color) 36%,#45394d);
+}
+
+.pack-slot.chosen > .cw-offer:has(> .pack-familiar-preview) {
+  border-color:var(--rarity-color);
+}
+
+body.high-contrast .familiar-tarot:is(.item-card,.grimoire-card)[data-rarity] {
+  --tarot-rim:var(--rarity-color);
+  --tarot-light:var(--rarity-color);
+  border-color:var(--tarot-rim);
+}
+
+body.high-contrast .familiar-tarot:is(.item-card,.grimoire-card)[data-rarity] > .familiar-tarot-name {
+  color:white;
+  text-shadow:0 1px 2px #000,0 0 5px #000;
+}

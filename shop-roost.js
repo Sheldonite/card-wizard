@@ -28,8 +28,8 @@
         "z-index:40;cursor:grabbing;transition:none;filter:drop-shadow(0 12px 10px #090510b8);" +
       "}" +
       ".moon-roost .companion-slots .moon-companion.lifted>.grimoire-card{" +
-        "transform:translateY(-6px) scale(1.06) rotate(0deg);outline:2px solid #ffe094;outline-offset:2px;" +
-        "box-shadow:0 0 16px #f3c87555,inset 0 0 0 2px #382231,inset 0 0 0 3px #bb925b;" +
+        "transform:translateY(-6px) scale(1.06) rotate(0deg);outline:2px solid var(--rarity-color);outline-offset:2px;" +
+        "box-shadow:0 0 12px color-mix(in srgb,var(--rarity-color) 40%,transparent);" +
       "}" +
       ".moon-roost .companion-slots .moon-companion.reorder-preview{" +
         "transition:translate .16s ease-out;pointer-events:none;" +

@@ -371,6 +371,8 @@
     dismissPreview();
     const wasOpen = !!page;
     if(wasOpen && page!==next){
+      if (page === 'lobby') global.CWParlorCat?.unmount();
+      if (page === 'shop') global.CWShopCat?.unmount();
       dialog()?.querySelector('.familiar-proc-witnesses')?.remove();
       const announcement=dialog()?.querySelector('.cw-familiar-announcement');
       if(announcement)announcement.textContent='';
@@ -1033,8 +1035,11 @@
   function offer(d, control) {
     const family=global.CWContent.cardType(d);
     const rarity=d.rarity && ![family,'booster'].includes(d.rarity.toLowerCase())?'<div class="cw-item-type">'+esc(d.rarity)+'</div>':'';
-    const finish = d.kind === 'card' ? '' : global.CWContent.cardFinish(d,d.upgradeAge);
-    return '<article class="cw-offer"'+global.CWFamiliarFrames.rarityAttribute(d)+cardTip(d,true)+'>'+picture(d,false,{includeFinish:false})+finish+rarity+'<h3>'+esc(d.name)+'</h3>'+badges(d)+'<p>'+itemDescription(d)+'</p>'+control+'</article>';
+    const familiar = d.kind === 'familiar';
+    const finish = familiar || d.kind === 'card' ? '' : global.CWContent.cardFinish(d,d.upgradeAge);
+    const art = familiar ? '<div class="pack-familiar-preview" aria-hidden="true">'+familiarCard(d)+'</div>' : picture(d,false,{includeFinish:false});
+    const title = '<h3'+(familiar?' class="visually-hidden"':'')+'>'+esc(d.name)+'</h3>';
+    return '<article class="cw-offer"'+global.CWFamiliarFrames.rarityAttribute(d)+cardTip(d,true)+'>'+art+finish+rarity+title+badges(d)+'<p>'+itemDescription(d)+'</p>'+control+'</article>';
   }
   function inspectPackChoice(offer) {
     const control=offer.querySelector('[data-cw]');
@@ -1051,7 +1056,7 @@
     const slots=Array.from({length:cap},(_,i)=>{
       if (!s.familiars[i]) return '<span class="companion-empty" aria-hidden="true">✧</span>';
       const d=ownedItem(s,'familiars',i);
-      return '<button type="button" class="companion-card" data-companion="'+i+'"'+cardTip(d)+' aria-expanded="false" aria-label="'+esc(d.name+'. '+d.description)+'">'+marketFamiliar(d)+'</button>';
+      return '<button type="button" class="companion-card" data-companion="'+i+'"'+cardTip(d)+' aria-expanded="false" aria-label="'+esc(d.name+'. '+d.description)+'">'+familiarCard(d)+'</button>';
     }).join('');
     return '<section class="companion-rail" aria-label="Equipped familiars"><div><h3>Familiars <small>'+s.familiars.length+' / '+cap+'</small></h3><div class="companion-slots">'+slots+'</div></div>'+marketPurse(s.money)+'</section>';
   }
@@ -1063,7 +1068,7 @@
       const d=ownedItem(s,'familiars',i);
       const tilt=count>1 ? (2*i/(count-1)-1)*Math.min(8,(count-1)*2) : 0;
       const pose='--slot:'+i+';--tilt:'+tilt.toFixed(2)+'deg;--drop:'+Math.abs(tilt).toFixed(2)+'px';
-      return '<button type="button" class="companion-card moon-companion" style="'+pose+'" data-companion="'+i+'"'+cardTip(d)+' aria-expanded="false" aria-label="'+esc(d.name+'. '+d.description)+'">'+marketFamiliar(d)+'</button>';
+      return '<button type="button" class="companion-card moon-companion" style="'+pose+'" data-companion="'+i+'"'+cardTip(d)+' aria-expanded="false" aria-label="'+esc(d.name+'. '+d.description)+'">'+familiarCard(d)+'</button>';
     }).join('');
     const spellSlots=Array.from({length:Math.max(cap.consumables,s.consumables.length)},(_,i)=>{
       if (!s.consumables[i]) return '<span class="moon-spell-empty" aria-hidden="true"><svg viewBox="0 0 24 24">'+global.CWContent.cardTypes.spell[1]+'</svg></span>';
@@ -1082,16 +1087,17 @@
     return '<div class="cw-purse roost-purse'+(compact?' pack-purse':'')+'" role="group" aria-label="Coin purse"><strong class="stat-money">'+cash(money)+'</strong></div>';
   }
 
-  function marketFamiliar(d) {
+  function familiarCard(d) {
     const frame = global.CWFamiliarFrames;
-    const portrait = picture(d.bossMuted ? {...d,bossMuted:false} : d,true,{frame:null,includeFinish:false});
-    return '<span class="grimoire-card"'+(frame?.attribute(d) || '')+'>'+portrait+(frame?.ornament(d) || '')+global.CWContent.cardFinish(d,d.upgradeAge)+'<span class="grimoire-name">'+esc(d.name)+'</span><i class="grimoire-jewel" aria-hidden="true"></i>'+(d.bossMuted?global.CWCardTip.cross:'')+'</span>';
+    const portrait = '<img class="familiar-tarot-portrait" alt="" src="'+esc(global.CWContent.portrait(d.art))+'">';
+    return '<span class="grimoire-card familiar-tarot" data-family="familiar"'+frame.attribute(d)+'>'+portrait+frame.tarotOrnament(d)+
+      global.CWContent.cardFinish(d,d.upgradeAge)+'<span class="familiar-tarot-name">'+esc(d.name)+'</span>'+(d.bossMuted?global.CWCardTip.cross:'')+'</span>';
   }
   function spellCardFace(d) {
     return picture(d,true,{includeFinish:false})+global.CWContent.cardFinish(d)+'<span class="moon-spell-name">'+esc(d.name)+'</span>';
   }
   function marketObject(d) {
-    if (d.kind==='familiar') return marketFamiliar(d);
+    if (d.kind==='familiar') return familiarCard(d);
     const art=picture(d);
     if (d.kind==='pack') return '<div class="moon-parcel" data-family="'+packFamily(d)+'">'+art+'</div>';
     if (d.kind==='voucher') return '<div class="moon-warrant"><i>✧</i>'+art+'<i>✧</i></div>';
@@ -1198,7 +1204,7 @@
       const d=ownedItem(s,category,i);
       const tilt=(i-gaps/2)*Math.min(7,22/Math.max(1,gaps));
       const pose='--slot:'+i+';--tilt:'+tilt+'deg;--drop:'+(tilt*tilt/17)+'px';
-      const face=familiar?marketFamiliar(d):'<span class="moon-spell-card">'+spellCardFace(d)+'</span>';
+      const face=familiar?familiarCard(d):'<span class="moon-spell-card">'+spellCardFace(d)+'</span>';
       return '<button type="button" class="pack-fan-card" style="'+pose+'" data-owned-category="'+category+'" data-slot="'+i+
         '" aria-expanded="false" aria-label="'+esc('Inspect '+d.name)+'"'+cardTip(d)+'>'+face+'</button>';
     }).join('');

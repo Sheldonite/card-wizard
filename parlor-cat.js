@@ -6,6 +6,9 @@
   const W = 420, H = 320;
   const RIM_Y = 245; // Center of the gold-trimmed back rim of the round velvet table
   const SCALE = 0.84;
+  const IDLE_FRAME_DELAY = 50;
+  const TRICK_DURATION = 1150;
+  const motionPreference = root.matchMedia("(prefers-reduced-motion:reduce)");
 
   // Sprite atlas rectangles in assets/parlor-cat.png (512x420)
   const SPRITES = {
@@ -18,7 +21,7 @@
   };
 
   let atlas = null, loading = false, canvas = null, ctx = null;
-  let rafId = 0, startTime = 0, lastFrame = 0;
+  let frameTimer = null, rafId = null, startTime = null, lastFrame = 0;
   let moonAngle = 0, moonVel = 0, prevHeadX = 0, prevHeadRot = 0;
   let trickTime = -Infinity, cycleOffset = 2.6; // Start perched with paws on the table
 
@@ -32,7 +35,8 @@
   };
   const still = () =>
     document.body.classList.contains("still") ||
-    root.matchMedia("(prefers-reduced-motion:reduce)").matches;
+    motionPreference.matches;
+  const visible = () => canvas?.isConnected && !document.hidden;
 
   function rimY(x) {
     const dx = (x - W / 2) / (W / 2);
@@ -136,8 +140,7 @@
     ctx.restore();
   }
 
-  function computePose(now, dt) {
-    const reduced = still();
+  function computePose(now, dt, reduced) {
     if (reduced) {
       return {
         bodyY: 0, bodyX: 0, bodyScaleX: 1, bodyScaleY: 1,
@@ -151,9 +154,10 @@
     }
 
     const elapsed = (now - startTime) / 1000;
-    const trickElapsed = (now - trickTime) / 1000;
-    const inTrick = trickElapsed >= 0 && trickElapsed < 1.15;
-    const trickProgress = inTrick ? trickElapsed / 1.15 : -1;
+    const trickAge = now - trickTime;
+    const trickElapsed = trickAge / 1000;
+    const inTrick = trickAge >= 0 && trickAge < TRICK_DURATION;
+    const trickProgress = inTrick ? trickAge / TRICK_DURATION : -1;
 
     // 18-second expressive cycle:
     //  0.0..1.35  Peeking low behind table (hat, ears, curious golden eyes)
@@ -292,12 +296,12 @@
     };
   }
 
-  function render(now) {
+  function render(now, reduced) {
     if (!atlas || !ctx) return;
     const dt = lastFrame ? (now - lastFrame) / 1000 : 0.016;
     lastFrame = now;
 
-    const p = computePose(now, dt);
+    const p = computePose(now, dt, reduced);
     ctx.clearRect(0, 0, W, H);
 
     // =========================================================================
@@ -399,17 +403,35 @@
   }
 
   function tick(now) {
-    rafId = 0;
-    if (!canvas || !canvas.isConnected) return;
-    if (!startTime) startTime = now;
-    render(now);
-    if (!still()) rafId = root.requestAnimationFrame(tick);
+    rafId = null;
+    if (!visible()) return;
+    startTime ??= now;
+    const reduced = still();
+    render(now, reduced);
+    if (!reduced) schedule(now - trickTime < TRICK_DURATION ? 0 : IDLE_FRAME_DELAY);
   }
 
-  function schedule() {
-    if (!rafId && atlas && canvas?.isConnected) {
+  function schedule(delay = 0) {
+    if (frameTimer !== null || rafId !== null || !atlas || !visible()) return;
+    if (delay > 0) {
+      frameTimer = root.setTimeout(() => {
+        frameTimer = null;
+        schedule();
+      }, delay);
+    } else {
       rafId = root.requestAnimationFrame(tick);
     }
+  }
+
+  function stopAnimation() {
+    if (frameTimer !== null) root.clearTimeout(frameTimer);
+    if (rafId !== null) root.cancelAnimationFrame(rafId);
+    frameTimer = rafId = null;
+  }
+
+  function syncMotion() {
+    stopAnimation();
+    schedule();
   }
 
   function loadAtlas(el) {
@@ -436,14 +458,21 @@
     ctx = canvas.getContext("2d");
     lastFrame = 0;
     if (!atlas) loadAtlas(container);
-    schedule();
+    syncMotion();
+  }
+
+  function unmount() {
+    stopAnimation();
+    canvas = ctx = null;
+    trickTime = -Infinity;
   }
 
   function react() {
     trickTime = root.performance.now();
-    schedule();
+    syncMotion();
   }
 
-  root.matchMedia("(prefers-reduced-motion:reduce)").addEventListener("change", schedule);
-  root.CWParlorCat = { mount, react, syncMotion: schedule };
+  motionPreference.addEventListener("change", syncMotion);
+  document.addEventListener("visibilitychange", syncMotion);
+  root.CWParlorCat = { mount, unmount, react, syncMotion };
 })(window);

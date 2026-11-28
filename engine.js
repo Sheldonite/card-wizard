@@ -237,8 +237,8 @@
     }
     s.startingDeckSize ??= s.rules.composition?.reduce((n,c)=>n+(c.copies || 1),0) || 52;
     if (!s.jokerTargets) rollTargets(s);
-    s.planetUses ??= Object.fromEntries(Object.entries(s.stats.itemUses || {}).filter(([id])=>content.spells[id]?.rarity === "Constellation"));
-    s.tarotsUsed ??= Object.entries(s.stats.itemUses || {}).reduce((n,[id,times])=>n+(content.spells[id]?.rarity === "Spell" ? times : 0),0);
+    const itemUses = s.stats?.itemUses || {};
+    s.planetUses ??= Object.fromEntries(Object.entries(itemUses).filter(([id])=>content.spells[id]?.rarity === "Constellation"));
     if (s.phase === "shop" && s.shopRerolled == null) {
       // Older saves tracked paid rerolls only. A claimed free reroll from the
       // consecutive skips leading here also counts once its token is spent.
@@ -255,7 +255,9 @@
     s.bossRerollsUsed ??= 0;
     s.shopsVisited ??= s.phase === "shop" ? 1 : Math.max(0,s.round - 1);
     s.shopOfferCount ??= s.phase === "shop" ? 3 : 2;
-    s.stats = {moneyEarned:0,purchases:0,packsOpened:0,bossesWon:0,spellsCast:0,...s.stats};
+    s.stats = {moneyEarned:0,purchases:0,packsOpened:0,bossesWon:0,...s.stats};
+    s.stats.spellsCast ??= Math.max(s.tarotsUsed || 0,
+      Object.entries(itemUses).reduce((n,[id,times])=>n+(content.spells[id] ? times : 0),0));
     if (s.pack && !s.pack.hand && ["spell","spectral"].includes(s.pack.pool)) s.pack.hand = drawPackHand(s);
     if (s.phase === "shop") refreshLockedOffers(s);
     return s;
@@ -827,7 +829,7 @@
         case "Erosion":
           return s.startingDeckSize > s.deck.length;
         case "Fortune Teller":
-          return (s.tarotsUsed || 0) > 0;
+          return s.stats.spellsCast > 0;
         case "Stone Joker":
           return s.deck.some(c => c.enhancement === "stone");
         case "Bull":
@@ -1248,7 +1250,7 @@
         "Yorick":"x" + yorickMult + " Mult, " + ((memory.discarded || 0) % 23) + "/23 cards",
         "Driver's License":s.deck.filter(card=>card.enhancement).length + "/16 enhanced",
         "Supernova":topPlays ? topHand + ": +" + topPlays + " Mult" : "0 hands played",
-        "Fortune Teller":"+" + (s.tarotsUsed || 0) + " Mult",
+        "Fortune Teller":"+" + s.stats.spellsCast + " Mult",
         "Throwback":"x" + Number((1 + 0.25 * (s.stats.skipped || 0)).toFixed(2)) + " Mult",
         "Erosion":"+" + (4 * Math.max(0, s.startingDeckSize - s.deck.length)) + " Mult",
         "Bull":"+" + (2 * Math.max(0, s.money)) + " Chips",
@@ -1646,7 +1648,6 @@
     if (def.edition) discover(s,"edition_" + def.edition);
     countUse(s,def.id);
     s.stats.spellsCast++;
-    if (def.rarity === "Spell") s.tarotsUsed = (s.tarotsUsed || 0) + 1;
     if (def.rarity === "Constellation") {
       const uses = s.planetUses ??= {};
       uses[baseId(def.id)] = (uses[baseId(def.id)] || 0) + 1;

@@ -1,0 +1,5 @@
+/dist/art/
+/dist/assets/
+/dist/game-*.css
+/dist/game-*.js
+/dist/standalone.html

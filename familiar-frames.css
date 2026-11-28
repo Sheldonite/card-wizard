@@ -13,29 +13,6 @@
   overflow:hidden;
   z-index:1;
 }
-[data-familiar-frame=daybreak_minnow] {--frame-edge:#8bd5d1;--frame-dark:#24434f;}
-[data-familiar-frame=tin_echo] {--frame-edge:#cbd2c1;--frame-dark:#3a494c;}
-[data-familiar-frame=copper_plover] {--frame-edge:#e4a474;--frame-dark:#56372e;}
-[data-familiar-frame=linen_sprite] {--frame-edge:#ddcf9e;--frame-dark:#574a3b;}
-[data-familiar-frame=fox_in_ink] {--frame-edge:#cf9576;--frame-dark:#442733;}
-[data-familiar-frame=second_shadow] {--frame-edge:#aaa7c0;--frame-dark:#2d293c;}
-.grimoire-card[data-familiar-frame] {
-  border-color:var(--frame-dark);
-  background:linear-gradient(135deg,var(--frame-edge),var(--frame-dark) 12%,var(--frame-dark) 86%,var(--frame-edge));
-  box-shadow:0 3px 6px #160e1be6;
-}
-.grimoire-card[data-familiar-frame] .cw-owned-emblem[data-family] {
-  inset:3% 3% 13%;
-  border:1px solid var(--frame-dark);
-  border-radius:8% 8% 15% 15%;
-}
-.grimoire-card[data-familiar-frame] .grimoire-name {
-  z-index:2;
-  inset-inline:7%;
-  border-color:var(--frame-edge);
-  background:linear-gradient(var(--frame-dark),color-mix(in srgb,var(--frame-dark) 75%,#100c18));
-}
-.grimoire-card[data-familiar-frame] .grimoire-jewel {display:block;z-index:2;width:6%;bottom:2.5%;left:47%;}
 [data-familiar-frame] > :is(b,.type-badge,.familiar-stack,.item-mark) {z-index:3;}
 .frame-ink-mark {fill:#634347;}
 .frame-ink-mark.charged {fill:#ff927f;stroke:#ffc18e;stroke-width:.5;}
@@ -54,12 +31,6 @@
 @keyframes frame-spool {from {stroke-dashoffset:32;}to {stroke-dashoffset:0;}}
 @keyframes frame-dip {45% {transform:translateY(3px) rotate(-8deg);}}
 @keyframes frame-shadow-slip {40% {transform:translateX(4px);fill:#ded5ff;}}
-[data-familiar-frame=kettle_hag] {--frame-edge:#d9a376;--frame-dark:#514237;}
-[data-familiar-frame=needle_crow] {--frame-edge:#c2b4c9;--frame-dark:#3f3447;}
-[data-familiar-frame=amber_magpie] {--frame-edge:#f6cd7d;--frame-dark:#6c4830;}
-[data-familiar-frame=marmalade_bat] {--frame-edge:#eaa55e;--frame-dark:#714535;}
-[data-familiar-frame=kiln_crawler] {--frame-edge:#dfa378;--frame-dark:#643c33;}
-[data-familiar-frame=dusk_undertaker] {--frame-edge:#b6a6ad;--frame-dark:#443b49;}
 @media (prefers-reduced-motion:no-preference) {
   body:not(.still) [data-proc-active] .frame-kettle-lid {animation:frame-lid-bounce .34s ease-out;}
   body:not(.still) [data-proc-active] .frame-needle-thread {stroke-dasharray:7 3;animation:frame-spool .4s linear;}
@@ -77,24 +48,14 @@
 /* Negative familiars use an inverted moon-print portrait. The original frame
    ornaments, charge marks and text sit above the print. */
 .cw-edition-negative[data-family=familiar] { filter:none; }
-:is(.cw-item-image,.cw-owned-emblem,.item-card)[data-family=familiar]:is(.cw-edition-negative,[data-familiar-edition=negative]) {
+:is(.cw-item-image,.cw-owned-emblem)[data-family=familiar]:is(.cw-edition-negative,[data-familiar-edition=negative]) {
   --ink:#a2faff;
   --finish-ink:#99eaf4;
   border-color:#a2faff;
   background:radial-gradient(ellipse at 33% 24%,#5b5488,#172944 55%,#100d25);
 }
-:is(.cw-item-image,.cw-owned-emblem,.item-card)[data-family=familiar]:is(.cw-edition-negative,[data-familiar-edition=negative]) > img {
+:is(.cw-item-image,.cw-owned-emblem)[data-family=familiar]:is(.cw-edition-negative,[data-familiar-edition=negative]) > img {
   filter:grayscale(1) invert(1) sepia(.82) saturate(2.4) hue-rotate(143deg) contrast(1.18);
-}
-.grimoire-card[data-familiar-edition=negative] {
-  --frame-edge:#b0e9f5;
-  --frame-dark:#292740;
-  border-color:#9edee8;
-  background:linear-gradient(132deg,#e9dcff,#3d335c 15%,#232640 46%,#89d4e7 67%,#43325b 75%,#c2e9ff);
-}
-.grimoire-card[data-familiar-edition=negative] .grimoire-name,
-.item-card[data-familiar-edition=negative] > b {
-  z-index:2;color:#effaff;border-color:#a9d5e9;background:linear-gradient(#404062,#20203d);
 }
 .familiar-eclipse-seal {
   position:absolute;z-index:3;top:3%;left:3%;display:block;
@@ -104,13 +65,13 @@
 .item-card[data-familiar-edition=negative] > :is(.item-mark,.type-badge),
 .cw-owned-emblem[data-familiar-edition=negative] > .type-badge { display:none; }
 
-/* The outer rim and jewel identify rarity. Ornaments and edition finishes sit inside it. */
+/* Shared rarity ink for card edges and compact portraits. */
 [data-rarity="Common" i] { --rarity-color:#ba86ff; }
 [data-rarity="Uncommon" i] { --rarity-color:#85edbd; }
 [data-rarity="Rare" i] { --rarity-color:#76c9ff; }
 [data-rarity="Legendary" i] { --rarity-color:#ffc14d; }
-.grimoire-card[data-rarity], .cw-offer[data-rarity],
-:is(.cw-item-image,.cw-owned-emblem,.item-card)[data-family=familiar][data-rarity] {
+.cw-offer[data-rarity],
+:is(.cw-item-image,.cw-owned-emblem)[data-family=familiar][data-rarity] {
   border:3px solid var(--rarity-color);
 }
 .proc-witness-portrait[data-rarity], img[data-rarity] {
@@ -121,12 +82,6 @@
 :is(.cw-owned-emblem,.cw-item-image)[data-rarity] { outline-offset:-5px; }
 [data-rarity] > .edition-finish { inset:0; }
 
-[data-familiar-frame=alabaster_finch] {--frame-edge:#e6dfd3;--frame-dark:#615d69;}
-[data-familiar-frame=dustfin] {--frame-edge:#aad7d9;--frame-dark:#335760;}
-[data-familiar-frame=glimmer_orca] {--frame-edge:#d3e4dd;--frame-dark:#233a51;}
-[data-familiar-frame=moss_badger] {--frame-edge:#a6ae84;--frame-dark:#414e3e;}
-[data-familiar-frame=lattice_toad] {--frame-edge:#d5ba84;--frame-dark:#3e5840;}
-[data-familiar-frame=veil_firefly] {--frame-edge:#c6bad0;--frame-dark:#47405e;}
 .frame-finch-eye {transform-box:fill-box;transform-origin:center;transform:scaleY(.16);fill:#85455a;}
 [data-proc-solo] .frame-finch-eye {transform:scale(1.12);fill:#ff4877;stroke:#fff0c4;}
 [data-proc-solo] .frame-finch-eye + path {opacity:0;}
@@ -157,12 +112,6 @@
 @keyframes frame-breaker {48% {transform:translate(2px,-2px);}}
 @keyframes frame-claw-scrape {50% {transform:translate(-1px,3px);}}
 [data-proc-active] .frame-marble-perch > path:first-child {fill:#f8f6e6;stroke:#bfdded;}
-[data-familiar-frame=brass_lantern] {--frame-edge:#e3c787;--frame-dark:#654b35;}
-[data-familiar-frame=mire_printer] {--frame-edge:#b1aa87;--frame-dark:#434a40;}
-[data-familiar-frame=silken_broker] {--frame-edge:#e6bab2;--frame-dark:#684659;}
-[data-familiar-frame=granite_tinker] {--frame-edge:#c7c4b0;--frame-dark:#4e5660;}
-[data-familiar-frame=shopbell_sprite] {--frame-edge:#e2b773;--frame-dark:#604a38;}
-[data-familiar-frame=vault_maggot] {--frame-edge:#cebb8f;--frame-dark:#4b4841;}
 [data-proc-active] .frame-lantern-wick {fill:#fffadb;}
 [data-proc-active] .frame-print-stamp, [data-proc-active] .frame-broker-clasp,
 [data-proc-active] .frame-doorbell, [data-proc-active] .frame-vault-latch {filter:brightness(1.24);}

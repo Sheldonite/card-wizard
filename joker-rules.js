@@ -113,7 +113,7 @@
   score("Reserved Parking","money",1,c => face(c) && c.chance(2),"heldCard");
   on("Mail-In Rebate","discard",c => ({money:5 * c.cards.filter(card=>rankOf(card) === c.s.jokerTargets.rank).length}));
   on("Hallucination","packOpen",c => { if (c.chance(2)) c.create("spell"); });
-  score("Fortune Teller","mult",c => c.s.tarotsUsed || 0);
+  score("Fortune Teller","mult",c => c.s.stats.spellsCast);
   score("Stone Joker","chips",c => 25 * c.s.deck.filter(card=>card.enhancement === "stone").length);
   growing("Lucky Cat","xmult","lucky",0.25);
   score("Bull","chips",c => 2 * Math.max(0,c.s.money));

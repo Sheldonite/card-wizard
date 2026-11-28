@@ -4,8 +4,11 @@
   // Animate a small patch of the painted banner, in its original art coordinates.
   const width = 400, height = 256, step = 16;
   const cols = width / step + 1, rows = height / step + 1;
+  const IDLE_FRAME_DELAY = 70, REACTION_FRAME_DELAY = 40;
+  const motionPreference = root.matchMedia?.("(prefers-reduced-motion:reduce)");
   const idleFrames = new Map();
-  let scene, surface, brush, portrait, vertices, scheduled = false, lastPaint = -Infinity;
+  let scene, surface, brush, portrait, vertices, mounted = false;
+  let frameTimer = null, rafId = null, lastIdlePose = null;
   let petButton, heartsLayer, bubble, bubbleText;
   let saleVisit = "", swipeStart = -Infinity, swipePending = false;
   let petStart = -Infinity, happyBlinkStart = -Infinity;
@@ -166,6 +169,15 @@
     const excited = petElapsed >= 0 && petElapsed < 1.1;
     const tailBoost = excited ? Math.sin(petElapsed * 15) * .42 * (1 - petElapsed / 1.1) : 0;
     const headBoost = excited ? -Math.sin(Math.min(1, petElapsed / .42) * Math.PI) * .9 : 0;
+    const happyElapsed = (time - happyBlinkStart) / 1000;
+    const happyBlink = happyElapsed >= 0 && happyElapsed < .88 ? Math.sin((happyElapsed / .88) * Math.PI) : 0;
+    const happy = happyBlink > .02;
+    const blink = happy ? happyBlink : Math.max(0, 1 - Math.abs((time % 5670) - 4320) / 145);
+    const saleGlint = saleElapsed > .49 && saleElapsed < 1.55;
+    const petGlint = petElapsed > .08 && petElapsed < 1.02;
+    const idle = !paw && !excited && !blink && !saleGlint && !petGlint;
+    if (idle && lastIdlePose === pose) return;
+    lastIdlePose = idle ? pose : null;
 
     if (!paw && !excited && idleFrames.has(pose)) brush.drawImage(idleFrames.get(pose), 0, 0);
     else {
@@ -177,41 +189,57 @@
       }
     }
 
-    const happyElapsed = (time - happyBlinkStart) / 1000;
-    const happyBlink = happyElapsed >= 0 && happyElapsed < .88 ? Math.sin((happyElapsed / .88) * Math.PI) : 0;
-    if (happyBlink > .02) {
-      eyelid(120, 101, 14, -.2, happyBlink, breathe + headBoost, true);
-      eyelid(178, 112, 16, .25, happyBlink, breathe + headBoost, true);
-    } else {
-      const blink = Math.max(0, 1 - Math.abs((time % 5670) - 4320) / 145);
-      if (blink > 0) {
-        eyelid(120, 101, 14, -.2, blink, breathe + headBoost, false);
-        eyelid(178, 112, 16, .25, blink, breathe + headBoost, false);
-      }
+    if (blink > 0) {
+      eyelid(120, 101, 14, -.2, blink, breathe + headBoost, happy);
+      eyelid(178, 112, 16, .25, blink, breathe + headBoost, happy);
     }
 
-    if (saleElapsed > .49 && saleElapsed < 1.55) swipeGlints((saleElapsed - .49) / 1.06);
-    else if (petElapsed > .08 && petElapsed < 1.02) swipeGlints((petElapsed - .08) / .94);
+    if (saleGlint) swipeGlints((saleElapsed - .49) / 1.06);
+    else if (petGlint) swipeGlints((petElapsed - .08) / .94);
   }
 
   const still = () =>
     Boolean(root.document?.body?.classList.contains("still")) ||
-    Boolean(root.matchMedia?.("(prefers-reduced-motion:reduce)")?.matches);
+    Boolean(motionPreference?.matches);
+  const visible = () => mounted && scene?.isConnected && !document.hidden;
 
   function tick(now) {
-    scheduled = false;
-    if (!scene?.isConnected || !portrait) return;
+    rafId = null;
+    if (!visible()) return;
     if (swipePending) { swipeStart = now; swipePending = false; }
-    if (still()) { brush.drawImage(portrait, 0, 0); return; }
-    if (now - lastPaint >= 55) { draw(now); lastPaint = now; }
-    schedule();
+    if (still()) {
+      brush.drawImage(portrait, 0, 0);
+      lastIdlePose = null;
+      return;
+    }
+    draw(now);
+    const reacting = now - swipeStart < 1550 || now - petStart < 1100 || now - happyBlinkStart < 880;
+    schedule(reacting ? REACTION_FRAME_DELAY : IDLE_FRAME_DELAY);
   }
-  function schedule() {
-    if (!scheduled && portrait && scene?.isConnected) {
-      scheduled = true;
-      root.requestAnimationFrame(tick);
+
+  function schedule(delay = 0) {
+    if (frameTimer !== null || rafId !== null || !portrait || !visible()) return;
+    if (delay > 0) {
+      frameTimer = root.setTimeout(() => {
+        frameTimer = null;
+        schedule();
+      }, delay);
+    } else {
+      rafId = root.requestAnimationFrame(tick);
     }
   }
+
+  function stopAnimation() {
+    if (frameTimer !== null) root.clearTimeout(frameTimer);
+    if (rafId !== null) root.cancelAnimationFrame(rafId);
+    frameTimer = rafId = null;
+  }
+
+  function syncMotion() {
+    stopAnimation();
+    schedule();
+  }
+
   function prepare() {
     const painting = scene.firstElementChild, image = new Image();
     // The downloadable game embeds the same CSS texture as a data URL.
@@ -333,7 +361,7 @@
       : PURR_LINES[petCount % PURR_LINES.length];
     petCount++;
     showReaction(line, "pet", 4300);
-    schedule();
+    syncMotion();
   }
 
   function react(event, payload) {
@@ -352,16 +380,16 @@
         happyBlinkStart = now;
         spawnParticles("sparkle");
         showReaction(LEGENDARY_LINES[petCount++ % LEGENDARY_LINES.length], "legendary", 5000);
-        schedule();
+        syncMotion();
       } else if (rarity === "rare") {
         happyBlinkStart = now;
         spawnParticles("sparkle");
         showReaction(RARE_LINES[petCount++ % RARE_LINES.length], "rare", 4500);
-        schedule();
+        syncMotion();
       } else if (itemKind === "voucher") {
         happyBlinkStart = now;
         showReaction("Stamped and sealed. Wise upgrade!", "buy", 3800);
-        schedule();
+        syncMotion();
       } else if (itemKind === "pack") {
         showReaction("Ooh, unwrap it—let’s see inside!", "buy", 3600);
       } else {
@@ -384,7 +412,7 @@
       happyBlinkStart = now;
       spawnParticles("brew");
       showReaction(BREW_LINES[petCount++ % BREW_LINES.length], "brew", 4800);
-      schedule();
+      syncMotion();
     }
   }
 
@@ -412,9 +440,9 @@
         e.stopPropagation();
         pet();
       });
-      root.matchMedia?.("(prefers-reduced-motion:reduce)")?.addEventListener?.("change", schedule);
     }
     header.append(scene);
+    mounted = true;
     if (first) prepare();
 
     lastRun = run || {};
@@ -459,5 +487,12 @@
     schedule();
   }
 
-  root.CWShopCat = { mount, syncMotion: schedule, react };
+  function unmount() {
+    mounted = false;
+    stopAnimation();
+  }
+
+  motionPreference?.addEventListener?.("change", syncMotion);
+  document.addEventListener("visibilitychange", syncMotion);
+  root.CWShopCat = { mount, unmount, syncMotion, react };
 })(typeof globalThis !== "undefined" ? globalThis : window);
