@@ -288,6 +288,149 @@
   }
 }
 
+/* Live run telemetry & Most-Played crest on Constellation Pack cards */
+.celestial-card:has(.celestial-meta)::before {
+  background: linear-gradient(180deg, transparent 50%, #1d102b38 62%, #190d27d6 76%, #140920f2 100%);
+}
+
+.celestial-card:has(.celestial-meta) .celestial-card-name {
+  bottom: 24.5%;
+  font-size: clamp(14px, 11.2cqw, 50px);
+}
+
+.celestial-card:has(.celestial-meta) .celestial-card-divider {
+  bottom: 21.8%;
+}
+
+.celestial-top-badge {
+  position: absolute;
+  z-index: 2;
+  top: clamp(6px, 3.4%, 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 84%;
+  padding: clamp(2px, 1.1cqw, 5px) clamp(6px, 3.2cqw, 14px);
+  border: 1px solid #ffdf9a;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #3a204ee8, #241236eb);
+  color: #ffe9a8;
+  box-shadow: 0 2px 10px #0d0516a8, inset 0 1px #fff3c745;
+  font: 700 clamp(8.5px, 4.8cqw, 15px)/1.15 var(--sans, "Trebuchet MS", Arial, sans-serif);
+  letter-spacing: .04em;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #14081f;
+  pointer-events: none;
+}
+
+.celestial-meta {
+  position: absolute;
+  inset-inline: 5.5%;
+  bottom: 3.2%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(1px, 1cqw, 5px);
+  color: var(--celestial-cream);
+  text-shadow: 0 1px 4px #12071c;
+  line-height: 1.12;
+  pointer-events: none;
+}
+
+.celestial-meta-hand,
+.celestial-meta-delta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 .35em;
+  max-width: 100%;
+}
+
+.celestial-meta-hand {
+  font: 600 clamp(10px, 6.2cqw, 24px)/1.12 var(--celestial-font);
+}
+
+.celestial-meta-hand-name {
+  color: #fff3d2;
+  font-style: italic;
+  font-weight: 700;
+}
+
+.celestial-meta-lv {
+  color: #f6cf8a;
+  font-style: normal;
+  font-size: .88em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.celestial-meta-delta {
+  font: 600 clamp(9px, 5.2cqw, 19px)/1.12 var(--mono, "Cascadia Mono", Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.celestial-meta-score {
+  color: #fff0cc;
+  white-space: nowrap;
+}
+
+.celestial-meta-step {
+  color: #d9c9eb;
+  font-size: .84em;
+  white-space: nowrap;
+}
+
+.celestial-meta-step [data-colored-term] {
+  font: inherit;
+}
+
+.celestial-meta-step .stat-chips {
+  color: #9ce0ff;
+}
+
+.celestial-meta-step .stat-mult {
+  color: #ffa6b3;
+}
+
+.celestial-meta-played {
+  color: #cfb7e4;
+  font: 600 clamp(8.5px, 4.6cqw, 15px)/1.1 var(--sans, "Trebuchet MS", Arial, sans-serif);
+  letter-spacing: .03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@container celestial-card (max-width: 185px) {
+  .celestial-card:has(.celestial-meta) .celestial-card-name { bottom: 26.2%; }
+  .celestial-card:has(.celestial-meta) .celestial-card-divider { bottom: 23.4%; }
+  .celestial-meta-delta { flex-direction: column; align-items: center; gap: 1px; }
+}
+
+@container celestial-card (max-width: 148px) {
+  .celestial-card:has(.celestial-meta) .celestial-card-name { bottom: 27.5%; }
+  .celestial-card:has(.celestial-meta) .celestial-card-divider { bottom: 24.5%; }
+  .celestial-meta { bottom: 2.2%; gap: 1px; }
+  .celestial-meta-step { font-size: clamp(7.5px, 4.6cqw, 10px); }
+}
+
+body.high-contrast .celestial-top-badge {
+  background: #14091f;
+  border-width: 2px;
+  border-color: #ffe89e;
+  color: #ffffff;
+}
+
+body.high-contrast .celestial-meta {
+  color: #ffffff;
+  text-shadow: 0 1px 2px #000000, 0 0 6px #000000;
+}
+
+body.high-contrast .celestial-meta-step .stat-chips { color: #9ce4ff; }
+body.high-contrast .celestial-meta-step .stat-mult { color: #ffa6b4; }
+
 .constellation-pack > .cw-footer {
   position: relative;
   z-index: 3;
