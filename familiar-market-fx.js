@@ -13,68 +13,63 @@
   const gold = '<path fill="#8a5935" stroke="#513940" stroke-width="1" d="m5 9 6-5h11l6 6v12l-7 7h-9l-7-5z"/><path fill="#edb557" d="m6 10 6-4h9l5 5v9l-6 6h-8l-6-4z"/><path fill="none" stroke="#fff3b5" stroke-width="1.5" d="m10 12 4-3h5l4 4v6l-5 4h-5l-3-3z"/><path fill="#fff3bd" d="m16 12 3 4-3 4-3-4z"/>';
   const chime = '<path fill="none" stroke="#ffe2a0" stroke-width="2" stroke-linecap="round" d="m4 12 4 3-4 2m24-5-4 3 4 2"/>';
 
-  function staticReceipt(fx, emblem, amount, created = false) {
-    // Only one glyph is shown in reduced motion; include both outcomes on it.
-    const text = "+$" + amount + (created ? " + Spell" : "");
-    const width = created ? 45 : 27;
-    const markup = '<g transform="translate(5 -1) scale(.7)">'+emblem+'</g><rect x="'+(16-width/2)+'" y="21" width="'+width+'" height="10" rx="3" fill="#2c2133" stroke="#d9a86f"/><text x="16" y="28.6" text-anchor="middle" font-family="system-ui,sans-serif" font-size="6.3" font-weight="800" fill="#ffe4a0">'+text+'</text>';
+  function staticReceipt(fx, emblem, text) {
+    // Only one glyph is shown in reduced motion; keep the outcome legible.
+    const caption = String(text);
+    const width = Math.max(27, Math.min(54, caption.length * 5.2 + 10));
+    const markup = '<g transform="translate(5 -1) scale(.7)">'+emblem+'</g><rect x="'+(16-width/2)+'" y="21" width="'+width+'" height="10" rx="3" fill="#2c2133" stroke="#d9a86f"/><text x="16" y="28.6" text-anchor="middle" font-family="system-ui,sans-serif" font-size="6.3" font-weight="800" fill="#ffe4a0">'+caption+'</text>';
     fx.sprite(markup,"market-still-receipt",fx.source,fx.source,{size:48});
   }
   function tossCoin(fx, from, index, delay, arc, trailColor = "#ebbc67") {
-    if (!fx.money) return;
+    const dest = fx.money || fx.source;
     const side = index%2 ? 1 : -1;
     const start = fx.point(from,side*4,0);
-    fx.trail(start,fx.money,{color:trailColor,width:2,arc,delay,duration:310});
-    fx.sprite(gold,"market-paid-coin",start,fx.money,{size:20,arc,delay,duration:310,rotation:side*45});
+    fx.trail(start,dest,{color:trailColor,width:2,arc,delay,duration:310});
+    fx.sprite(gold,"market-paid-coin",start,dest,{size:20,arc,delay,duration:310,rotation:side*45});
   }
+  // Brass Lantern (Vagabond): play a hand with $4 or less to create a Spell.
   function brassLantern(fx, facts) {
-    if (facts.event !== "shop" || facts.money !== 2) return;
-    const created = facts.created?.some(entry => entry.category === "consumables");
-    if (fx.still) return staticReceipt(fx,lamp,facts.money,created);
-    const dish = fx.point(fx.source,2,13);
-    fx.sprite(lamp,"market-brass-door",fx.source,fx.source,{size:40,duration:430});
-    fx.sprite(tray,"market-brass-tray",dish,fx.point(dish,4,1),{size:34,rotation:10,delay:65,duration:260});
-    for (let i=0;i<facts.money;i++) tossCoin(fx,dish,i,145+i*82,28+i*13);
-    if (created && fx.consumable) {
-      const wick = fx.point(fx.source,0,-5);
-      fx.trail(wick,fx.consumable,{color:"#ffcc7b",arc:30,width:4,delay:208,duration:360});
-      fx.sprite(wickScroll,"market-parchment-wick",wick,fx.consumable,{size:29,arc:30,rotation:8,delay:208,duration:360});
-      fx.burst(fx.consumable,{color:"#fcddb0",count:4,reach:13,delay:505,duration:165});
-    }
+    if (facts.event !== "hand" || !facts.created?.length) return;
+    if (fx.still) return staticReceipt(fx, lamp, "+Spell");
+    const dish = fx.point(fx.source, 2, 13);
+    const dest = fx.consumable || fx.source;
+    fx.sprite(lamp, "market-brass-door", fx.source, fx.source, {size:40, duration:420});
+    fx.sprite(tray, "market-brass-tray", dish, fx.point(dish, 4, 1), {size:34, rotation:10, delay:55, duration:240});
+    const wick = fx.point(fx.source, 0, -5);
+    fx.trail(wick, dest, {color:"#ffcc7b", arc:30, width:4, delay:145, duration:340});
+    fx.sprite(wickScroll, "market-parchment-wick", wick, dest, {size:29, arc:30, rotation:8, delay:145, duration:340});
+    fx.burst(dest, {color:"#fcddb0", count:5, reach:14, delay:430, duration:165});
   }
+  // Silken Broker (Credit Card): borrow into debt on buy or reroll.
   function silkenBroker(fx, facts) {
-    const booster = facts.event === "packOpen" && facts.money === 2;
-    const cast = facts.event === "cast" && facts.money === 1;
-    if (!booster && !cast) return;
-    if (fx.still) return staticReceipt(fx,jewelCase,facts.money);
+    if (!facts.debt || !(facts.debt.borrowed > 0)) return;
+    if (fx.still) return staticReceipt(fx, jewelCase, "-$" + facts.debt.borrowed);
     const item = fx.card || fx.source;
-    fx.sprite(jewelCase,"market-silk-case",fx.source,fx.source,{size:35,duration:360});
-    if (fx.card) fx.trail(fx.source,item,{color:"#e5a9b3",arc:12,width:2,duration:165});
-    fx.sprite(bow,"market-satin-clasp",item,item,{size:26,delay:50,duration:200});
-    if (fx.money) {
-      // Twin highlights follow the same arc as the actual coin on the silk.
-      fx.trail(item,fx.money,{color:"#a3517e",width:7,arc:25,delay:119,duration:386});
-      fx.trail(fx.point(item,0,-1),fx.point(fx.money,0,-1),{color:"#ffd4bc",width:2,arc:25,delay:125,duration:380});
-    }
-    for (let i=0;i<facts.money;i++) tossCoin(fx,item,i,145+i*100,25,"#f2bcad");
+    const purse = fx.money || fx.source;
+    fx.sprite(jewelCase, "market-silk-case", fx.source, fx.source, {size:35, duration:360});
+    if (fx.card) fx.trail(fx.source, item, {color:"#e5a9b3", arc:12, width:2, duration:165});
+    fx.sprite(bow, "market-satin-clasp", item, item, {size:26, delay:50, duration:200});
+    fx.trail(item, purse, {color:"#a3517e", width:6, arc:25, delay:119, duration:360});
+    fx.trail(fx.point(item, 0, -1), fx.point(purse, 0, -1), {color:"#ffd4bc", width:2, arc:25, delay:125, duration:355});
+    const coins = Math.min(3, Math.max(1, Math.ceil(facts.debt.borrowed / 3)));
+    for (let i = 0; i < coins; i++) tossCoin(fx, item, i, 140 + i * 85, 25, "#f2bcad");
   }
+  // Shopbell Sprite (Chaos the Clown): one free reroll per shop.
   function shopbellSprite(fx, facts) {
-    const entry = facts.event === "shop" && facts.money === 1;
-    const reroll = facts.event === "reroll" && facts.money === 2;
-    if (!entry && !reroll) return;
-    if (fx.still) return staticReceipt(fx,brassBell,facts.money);
-    const bellAt = fx.point(fx.source,0,4);
-    if (reroll && fx.card) fx.trail(fx.card,fx.source,{color:"#dbb57e",width:2,arc:16,duration:154});
-    fx.sprite(lintel,"market-spring-lintel",fx.source,fx.source,{size:47,duration:entry ? 390 : 535});
-    for (let i=0;i<facts.money;i++) {
-      const delay = (reroll ? 105 : 15)+i*150;
-      const side = i%2 ? -1 : 1;
-      fx.sprite(brassBell,"market-door-swing",bellAt,fx.point(bellAt,side*6,-3),{size:30,rotation:side*25,delay,duration:215});
-      fx.sprite(chime,"market-clapper-ring",bellAt,bellAt,{size:37,delay:delay+55,duration:180});
-      tossCoin(fx,bellAt,i,delay+90,21+i*8);
+    if (facts.event !== "reroll" || !facts.freeReroll) return;
+    if (fx.still) return staticReceipt(fx, brassBell, "Free");
+    const bellAt = fx.point(fx.source, 0, 4);
+    if (fx.card) fx.trail(fx.card, fx.source, {color:"#dbb57e", width:2, arc:16, duration:154});
+    fx.sprite(lintel, "market-spring-lintel", fx.source, fx.source, {size:47, duration:480});
+    for (let i = 0; i < 2; i++) {
+      const delay = 65 + i * 135;
+      const side = i % 2 ? -1 : 1;
+      fx.sprite(brassBell, "market-door-swing", bellAt, fx.point(bellAt, side * 6, -3), {size:30, rotation:side * 25, delay, duration:215});
+      fx.sprite(chime, "market-clapper-ring", bellAt, bellAt, {size:37, delay:delay + 50, duration:180});
     }
+    fx.burst(bellAt, {color:"#ffe2a0", count:5, reach:16, delay:220, duration:170});
   }
   registry.register("brass_lantern",brassLantern);
   registry.register("silken_broker",silkenBroker);
   registry.register("shopbell_sprite",shopbellSprite);
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);
