@@ -3,6 +3,7 @@
 
   // Poker order, high to low, so the matrix reads like a rank ladder.
   const SUITS = [["S", "Spades", "♠"], ["H", "Hearts", "♥"], ["C", "Clubs", "♣"], ["D", "Diamonds", "♦"]];
+  const SUIT_GLYPH = { S: "♠", H: "♥", C: "♣", D: "♦" };
   const RANKS = [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2];
   const RANK_LABEL = { 14: "A", 13: "K", 12: "Q", 11: "J" };
   const RANK_NAME = { 14: "Ace", 13: "King", 12: "Queen", 11: "Jack" };
@@ -15,11 +16,30 @@
   const sealName = Object.fromEntries(SEALS);
   const MAX_PIPS = 6;
 
+  // All 10 standard 5-card poker straight windows (including Ace-low wheel and Ace-high broadway).
+  const STRAIGHT_WINDOWS = [
+    [14, 2, 3, 4, 5],
+    [2, 3, 4, 5, 6],
+    [3, 4, 5, 6, 7],
+    [4, 5, 6, 7, 8],
+    [5, 6, 7, 8, 9],
+    [6, 7, 8, 9, 10],
+    [7, 8, 9, 10, 11],
+    [8, 9, 10, 11, 12],
+    [9, 10, 11, 12, 13],
+    [10, 11, 12, 13, 14]
+  ];
+
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
   const rankLabel = rank => RANK_LABEL[rank] || String(rank);
   const rankName = rank => RANK_NAME[rank] || String(rank);
   const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+  const roundPct = prob => Math.round(prob * 1000) / 10;
+  const fmtPct = pct => {
+    const val = Math.round(Number(pct || 0) * 10) / 10;
+    return (Number.isInteger(val) ? String(val) : val.toFixed(1)) + "%";
+  };
 
   const FALLBACK_BOSSES = {
     thorn: { name: "The Thorn", suit: "C" },
@@ -46,6 +66,261 @@
   function tally(map, key) { map[key] = (map[key] || 0) + 1; }
   function countList(map, names) {
     return Object.keys(map).map(id => (names[id] || id) + (map[id] > 1 ? " ×" + map[id] : "")).join(", ");
+  }
+
+  // Exact hypergeometric probability of drawing at least 1 out in `draws` draws without replacement.
+  function hypergeoAtLeastOne(poolSize, outs, draws) {
+    const N = Math.max(0, Math.floor(Number(poolSize) || 0));
+    const K = Math.max(0, Math.floor(Number(outs) || 0));
+    const n = Math.max(0, Math.floor(Number(draws) || 0));
+    if (N <= 0 || K <= 0 || n <= 0) return 0;
+    const d = Math.min(n, N);
+    if (K >= N || d > N - K) return 1;
+    let missProb = 1;
+    for (let i = 0; i < d; i++) {
+      missProb *= (N - K - i) / (N - i);
+    }
+    return Math.max(0, Math.min(1, 1 - missProb));
+  }
+
+  function makeStat(count, total) {
+    const prob = total > 0 ? count / total : 0;
+    return { count, prob, pct: roundPct(prob) };
+  }
+
+  function computeOdds(run, selectedIds = []) {
+    const inBlind = run?.phase === "play";
+    const rawPool = inBlind
+      ? (Array.isArray(run?.draw) ? run.draw : [])
+      : (Array.isArray(run?.deck) ? run.deck : []);
+    const selectedIdList = Array.isArray(selectedIds) ? [...new Set(selectedIds)] : [];
+    const selectedSet = new Set(selectedIdList);
+
+    // Resolve selected cards from hand (or deck outside blind).
+    const lookupSource = inBlind && Array.isArray(run?.hand) ? run.hand : (Array.isArray(run?.deck) ? run.deck : []);
+    const selectedCards = selectedIdList
+      .map(id => lookupSource.find(c => c && c.id === id) || (Array.isArray(run?.deck) ? run.deck.find(c => c && c.id === id) : null))
+      .filter(Boolean);
+
+    // Exclude already-selected cards from pool if inspecting full deck outside blind.
+    const pool = inBlind ? rawPool : rawPool.filter(c => c && !selectedSet.has(c.id));
+    const poolSize = pool.length;
+
+    const suitCounts = { S: 0, H: 0, C: 0, D: 0 };
+    let wildCount = 0;
+    let faceCount = 0;
+    let enhancedCount = 0;
+    let sealCount = 0;
+    let editionCount = 0;
+
+    for (const card of pool) {
+      if (!card) continue;
+      if (card.enhancement) enhancedCount++;
+      if (card.seal) sealCount++;
+      if (card.edition) editionCount++;
+      if (card.enhancement === "stone") continue;
+      if (card.enhancement === "wild") {
+        wildCount++;
+        suitCounts.S++;
+        suitCounts.H++;
+        suitCounts.C++;
+        suitCounts.D++;
+      } else if (Object.hasOwn(suitCounts, card.suit)) {
+        suitCounts[card.suit]++;
+      }
+      if (card.rank >= 11 && card.rank <= 13) faceCount++;
+    }
+
+    const suits = {
+      S: makeStat(suitCounts.S, poolSize),
+      H: makeStat(suitCounts.H, poolSize),
+      C: makeStat(suitCounts.C, poolSize),
+      D: makeStat(suitCounts.D, poolSize)
+    };
+
+    const outs = [];
+    const rankedSelected = selectedCards.filter(c => c.enhancement !== "stone");
+
+    if (rankedSelected.length >= 2) {
+      // 1. Contextual Flush Outs (3 or 4 selected cards sharing a suit, not already a 5-card Flush)
+      const suitMatches = SUITS.map(([id]) => ({
+        suit: id,
+        matched: rankedSelected.filter(c => c.suit === id || c.enhancement === "wild").length,
+        outs: suitCounts[id]
+      }));
+      const alreadyFlush = suitMatches.some(m => m.matched >= 5);
+      if (!alreadyFlush) {
+        const bestFlush = suitMatches
+          .filter(m => m.matched === 4 || (m.matched === 3 && rankedSelected.length <= 4))
+          .sort((a, b) => b.matched - a.matched || b.outs - a.outs)[0];
+        if (bestFlush) {
+          const needed = Math.max(1, 5 - bestFlush.matched);
+          const prob1 = hypergeoAtLeastOne(poolSize, bestFlush.outs, 1);
+          const prob5 = hypergeoAtLeastOne(poolSize, bestFlush.outs, 5);
+          outs.push({
+            kind: "flush",
+            suit: bestFlush.suit,
+            matched: bestFlush.matched,
+            needed,
+            label: "Flush (" + SUIT_GLYPH[bestFlush.suit] + ")",
+            outs: bestFlush.outs,
+            poolSize,
+            prob1,
+            prob5,
+            pct1: roundPct(prob1),
+            pct5: roundPct(prob5)
+          });
+        }
+      }
+
+      // 2. Contextual Straight Outs (4 distinct ranks forming open-ended or gutshot draw)
+      const selectedRanks = new Set(rankedSelected.map(c => c.rank));
+      const alreadyStraight = STRAIGHT_WINDOWS.some(win => win.every(r => selectedRanks.has(r)));
+      if (!alreadyStraight && selectedRanks.size >= 4) {
+        const neededRankSet = new Set();
+        for (const win of STRAIGHT_WINDOWS) {
+          const missing = win.filter(r => !selectedRanks.has(r));
+          if (missing.length === 1) neededRankSet.add(missing[0]);
+        }
+        if (neededRankSet.size > 0) {
+          const neededRanks = [...neededRankSet].sort((a, b) => a - b);
+          const straightOuts = pool.filter(c => c && c.enhancement !== "stone" && neededRankSet.has(c.rank)).length;
+          const drawType = neededRanks.length >= 2 ? "open-ended" : "gutshot";
+          const prob1 = hypergeoAtLeastOne(poolSize, straightOuts, 1);
+          const prob5 = hypergeoAtLeastOne(poolSize, straightOuts, 5);
+          outs.push({
+            kind: "straight",
+            drawType,
+            neededRanks,
+            needed: 1,
+            label: (drawType === "open-ended" ? "Straight" : "Gutshot") + " (" + neededRanks.map(rankLabel).join("/") + ")",
+            outs: straightOuts,
+            poolSize,
+            prob1,
+            prob5,
+            pct1: roundPct(prob1),
+            pct5: roundPct(prob5)
+          });
+        }
+      }
+
+      // 3. Contextual Pair / Two Pair / Trips Improvement Outs
+      const rankGroups = new Map();
+      for (const card of rankedSelected) {
+        rankGroups.set(card.rank, (rankGroups.get(card.rank) || 0) + 1);
+      }
+      const sortedGroups = [...rankGroups.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+      const topGroup = sortedGroups[0];
+      const secondGroup = sortedGroups[1];
+
+      if (topGroup && topGroup[1] === 3 && (!secondGroup || secondGroup[1] < 2)) {
+        const targetRank = topGroup[0];
+        const quadOuts = pool.filter(c => c && c.enhancement !== "stone" && c.rank === targetRank).length;
+        const prob1 = hypergeoAtLeastOne(poolSize, quadOuts, 1);
+        const prob5 = hypergeoAtLeastOne(poolSize, quadOuts, 5);
+        outs.push({
+          kind: "quads",
+          targetRank,
+          needed: 1,
+          label: "Quads (" + rankLabel(targetRank) + "s)",
+          outs: quadOuts,
+          poolSize,
+          prob1,
+          prob5,
+          pct1: roundPct(prob1),
+          pct5: roundPct(prob5)
+        });
+      } else if (topGroup && topGroup[1] === 2) {
+        if (secondGroup && secondGroup[1] === 2) {
+          const targetRanks = [topGroup[0], secondGroup[0]];
+          const fhOuts = pool.filter(c => c && c.enhancement !== "stone" && targetRanks.includes(c.rank)).length;
+          const prob1 = hypergeoAtLeastOne(poolSize, fhOuts, 1);
+          const prob5 = hypergeoAtLeastOne(poolSize, fhOuts, 5);
+          outs.push({
+            kind: "full_house",
+            targetRanks,
+            needed: 1,
+            label: "Full House (" + targetRanks.map(rankLabel).join("/") + ")",
+            outs: fhOuts,
+            poolSize,
+            prob1,
+            prob5,
+            pct1: roundPct(prob1),
+            pct5: roundPct(prob5)
+          });
+        } else {
+          const targetRank = topGroup[0];
+          const tripOuts = pool.filter(c => c && c.enhancement !== "stone" && c.rank === targetRank).length;
+          const prob1 = hypergeoAtLeastOne(poolSize, tripOuts, 1);
+          const prob5 = hypergeoAtLeastOne(poolSize, tripOuts, 5);
+          outs.push({
+            kind: "trips",
+            targetRank,
+            needed: 1,
+            label: "Trips (" + rankLabel(targetRank) + "s)",
+            outs: tripOuts,
+            poolSize,
+            prob1,
+            prob5,
+            pct1: roundPct(prob1),
+            pct5: roundPct(prob5)
+          });
+        }
+      }
+    }
+
+    return {
+      inBlind,
+      poolSize,
+      suits,
+      wildCount,
+      face: makeStat(faceCount, poolSize),
+      enhanced: makeStat(enhancedCount, poolSize),
+      seals: makeStat(sealCount, poolSize),
+      editions: makeStat(editionCount, poolSize),
+      outs
+    };
+  }
+
+  function renderOddsBar(odds) {
+    if (!odds) return "";
+    const scope = odds.inBlind ? "Next draw" : "Deck odds";
+    const suitPills = SUITS.map(([id, name, glyph]) => {
+      const st = odds.suits[id];
+      const red = id === "H" || id === "D" ? " is-red" : "";
+      const tip = name + ": " + st.count + " of " + odds.poolSize + " (" + fmtPct(st.pct) + ")" +
+        (odds.wildCount ? " · includes " + odds.wildCount + " Wild" : "");
+      return '<span class="dm-odd dm-odd-suit' + red + '" data-suit="' + id + '" title="' + esc(tip) + '">' +
+        '<i aria-hidden="true">' + glyph + "</i><b>" + esc(fmtPct(st.pct)) + "</b></span>";
+    }).join("");
+
+    const statPills =
+      '<span class="dm-odd dm-odd-face" title="' + esc("Face cards (J/Q/K): " + odds.face.count + " of " + odds.poolSize) + '">Face <b>' + esc(fmtPct(odds.face.pct)) + "</b></span>" +
+      '<span class="dm-odd dm-odd-enh' + (odds.enhanced.count ? " is-active" : "") + '" title="' + esc("Enhanced cards: " + odds.enhanced.count + " of " + odds.poolSize) + '">Enhanced <b>' + esc(fmtPct(odds.enhanced.pct)) + "</b></span>" +
+      (odds.seals.count > 0
+        ? '<span class="dm-odd dm-odd-seal is-active" title="' + esc("Sealed cards: " + odds.seals.count + " of " + odds.poolSize) + '">Seals <b>' + esc(fmtPct(odds.seals.pct)) + "</b></span>"
+        : "");
+
+    const outsHtml = odds.outs.length
+      ? '<div class="dm-outs-row" aria-label="Contextual hand outs"><span class="dm-odds-label">Outs</span>' +
+        odds.outs.map(out => {
+          const tip = out.label + ": " + plural(out.outs, "out") + " in " + out.poolSize +
+            " · " + fmtPct(out.pct1) + " in 1 draw · " + fmtPct(out.pct5) + " in 5 draws";
+          return '<span class="dm-out-chip" data-out-kind="' + esc(out.kind) + '" title="' + esc(tip) + '">' +
+            '<strong>' + esc(out.label) + "</strong> " +
+            '<em class="dm-out-count">' + esc(out.outs) + " out" + (out.outs === 1 ? "" : "s") + "</em>" +
+            '<b class="dm-out-pct">' + esc(fmtPct(out.pct1)) + "<small>/1</small> · " + esc(fmtPct(out.pct5)) + "<small>/5</small></b>" +
+          "</span>";
+        }).join("") +
+        "</div>"
+      : "";
+
+    return '<div class="dm-odds-bar" aria-label="Draw pile odds">' +
+      '<div class="dm-odds-row"><span class="dm-odds-label">' + esc(scope) + "</span>" +
+        '<div class="dm-odds-pills">' + suitPills + '<span class="dm-odds-sep" aria-hidden="true"></span>' + statPills + "</div>" +
+      "</div>" +
+      outsHtml +
+    "</div>";
   }
 
   function analyse(run) {
@@ -138,9 +413,10 @@
     return '<span class="dm-key' + (present ? "" : " is-absent") + '"><i class="dm-pip dm-' + kind + " dm-" + kind + "-" + id + '" aria-hidden="true"></i>' + esc(label) + "</span>";
   }
 
-  function render(run) {
+  function render(run, selectedIds = []) {
     if (!run || !Array.isArray(run.deck)) return "";
     const info = analyse(run);
+    const odds = computeOdds(run, selectedIds);
     const { inBlind, cells, totals, present, boss } = info;
     const head = '<tr><td class="dm-corner"></td>' + RANKS.map(rank =>
       '<th scope="col" class="dm-rank' + (rank >= 11 ? " is-face" : "") + '" aria-label="' + esc(rankName(rank)) + '">' + rankLabel(rank) + "</th>").join("") + "</tr>";
@@ -190,7 +466,7 @@
       "</span></div>";
     const defaultRead = inBlind ? "Bright cards are still in your draw pile. Hover or focus a cell for details." : "Hover or focus a cell for its enhancements, editions and seals.";
     return '<section class="deck-matrix' + (inBlind ? " is-in-blind" : "") + '" aria-label="Deck matrix">' +
-      '<div class="dm-summary">' + summary + "</div>" + bossLine +
+      '<div class="dm-summary">' + summary + "</div>" + bossLine + renderOddsBar(odds) +
       '<div class="dm-scroll"><table class="dm-grid" role="grid" aria-label="Cards by suit and rank"><thead>' + head + "</thead><tbody>" + rows + foot + "</tbody></table></div>" +
       '<p class="dm-readout" role="status" aria-live="polite" data-default="' + esc(defaultRead) + '">' + esc(defaultRead) + "</p>" + legend + "</section>";
   }
@@ -256,7 +532,7 @@
     });
   }
 
-  const api = { render };
+  const api = { render, computeOdds, hypergeoAtLeastOne };
   root.CWDeckMatrix = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : window);
