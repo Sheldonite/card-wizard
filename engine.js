@@ -257,7 +257,7 @@
     s.shopOfferCount ??= s.phase === "shop" ? 3 : 2;
     s.stats = {moneyEarned:0,purchases:0,packsOpened:0,bossesWon:0,...s.stats};
     s.stats.spellsCast ??= Math.max(s.tarotsUsed || 0,
-      Object.entries(itemUses).reduce((n,[id,times])=>n+(content.spells[id] ? times : 0),0));
+      Object.entries(itemUses).reduce((n,[id,times])=>n+(content.get(id)?.kind === "spell" ? times : 0),0));
     if (s.pack && !s.pack.hand && ["spell","spectral"].includes(s.pack.pool)) s.pack.hand = drawPackHand(s);
     if (s.phase === "shop") refreshLockedOffers(s);
     return s;
@@ -1313,13 +1313,20 @@
     const tier = pool.filter(def=>def.rarity === rarity);
     return choose(s,tier.length ? tier : pool).id;
   }
-  // A market or paid pack saved under the old unlock table may contain a now-locked familiar.
+  // Saved markets and packs may contain now-locked Familiars or retired spells.
   function refreshLockedOffers(s) {
-    for (const choices of [s.offers, s.pack?.pool === "familiar" ? s.pack.choices : null]) {
+    const pack = s.pack;
+    for (const choices of [s.offers, pack?.choices]) {
       if (!choices) continue;
       choices.forEach((ref, index) => {
         if (!ref) return;
         const {id,edition,sticker} = market.splitVariant(ref);
+        if (market.retiredSpells[id]) {
+          const replacement = choose(s,spellPool(s,"spectral"));
+          choices[index] = replacement ? market.withVariant(replacement.id,edition,sticker) : null;
+          return;
+        }
+        if (choices !== s.offers && pack.pool !== "familiar") return;
         if (id === "old_name") {
           choices[index] = choose(s,spellPool(s,"spectral"))?.id || null;
           return;
@@ -1330,10 +1337,10 @@
         choices[index] = replacement ? market.withVariant(replacement,edition,sticker) : null;
       });
     }
-    if (s.pack?.pool === "familiar") {
-      s.pack.choices = s.pack.choices.filter(Boolean);
-      s.pack.remaining = Math.min(s.pack.remaining,s.pack.choices.length);
-      if (!s.pack.remaining) s.pack = null;
+    if (pack && ["familiar","spectral"].includes(pack.pool)) {
+      pack.choices = pack.choices.filter(Boolean);
+      pack.remaining = Math.min(pack.remaining,pack.choices.length);
+      if (!pack.remaining) s.pack = null;
     }
   }
   function spellPool(s,pool) {
@@ -1607,6 +1614,12 @@
     discover(s,"edition_" + value.edition);
     return refs[target.index];
   }
+  function witchTallyTargets(s) {
+    if (s.deck.length <= 1) return [];
+    if (s.phase !== "play" || s.hand.length + s.draw.length !== 1) return s.deck;
+    const lastPlayableCard = s.hand[0] || s.draw[0];
+    return s.deck.filter(card=>card.id !== lastPlayableCard.id);
+  }
   function canTarget(def,card) {
     return card.enhancement !== "stone" || !["rankCopy","suitCopy","rank","suit"].includes(def.effect);
   }
@@ -1617,6 +1630,8 @@
       if (!targets || !targets.every(card=>canTarget(def,card))) return false;
     }
     if (def.effect === "inventoryEdition") return Boolean(editionCandidates(s,def.value,def.value.kind === "spell" ? excluded : undefined).length);
+    if (def.effect === "witchTally") return Boolean(witchTallyTargets(s).length ||
+      editionCandidates(s,{kind:"familiar",edition:def.value[0]}).length);
     if (def.effect === "remove") return ids.length < (s.phase === "play" ? s.hand.length + s.draw.length : s.deck.length);
     if (def.effect === "generate" && def.value.pool === "legendary") {
       return !s.rules.noFamiliars && s.familiars.length < capacity(s).familiars &&
@@ -1655,7 +1670,17 @@
     switch (def.effect) {
       case "money": earn(s,Math.max(0,Math.min(s.money,value))); break;
       case "cash": earn(s,value); break;
-      case "tally": s.tallyPerPlay += value; break;
+      case "familiarCash": earn(s,s.familiars.reduce((total,ref)=>total + sellPrice(s,ref),0)); break;
+      case "witchTally": {
+        if (random(s) < 0.75) {
+          const candidates = witchTallyTargets(s);
+          if (candidates.length) {
+            destroyCards(s,[choose(s,candidates)]);
+            if (s.phase === "play") refill(s);
+          }
+        } else inventoryEdition(s,{kind:"familiar",edition:choose(s,value)});
+        break;
+      }
       case "level": s.levels[value]++; break;
       case "levelMost": s.levels[mostPlayed(s)] += value; break;
       case "levelMany": value.hands.forEach(hand=>{ s.levels[hand] += value.amount; }); break;

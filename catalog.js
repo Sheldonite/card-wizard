@@ -239,7 +239,7 @@
       { hands: 2, discards: 4, starter: ["merlin", "vesper", "cold_reader"] }),
     narrow_gate: trial("The Narrow Gate", "Play with 6 held cards, 2 discards, one spell slot and a level 3 Straight.", "inkbound",
       { handSize: 6, discards: 2, handLevels: { Straight: 3 }, consumableCap: 1, hands: 5 }),
-    paper_guard: trial("Paper Guard", "Begin with a 46-card deck and no redraws. Gain 5 hands and use Unwrite to cut further.", "forge",
+    paper_guard: trial("Paper Guard", "Begin with a 46-card deck and no redraws. Gain 5 hands and use Disintegrate to cut further.", "forge",
       { discards: 0, hands: 5, starter: ["merlin", "paper_king"], startingConsumables: ["unwrite"] }, "copper"),
     estate_sale: trial("Estate Sale", "Start with three Familiars, $1 and a cheaper shop. Interest is disabled.", "arcane",
       { starter: ["night_owl", "empty_inkwell", "folio"], money: 1, noInterest: true, startingVouchers: ["silver_tongue"] }, "obsidian", { wins: 1 }),

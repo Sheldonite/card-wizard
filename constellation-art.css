@@ -1,0 +1,48 @@
+.cw-dialog.constellation-pack[data-page="pack"] {
+  --celestial-sky: url("assets/constellations/sky.webp");
+}
+
+.constellation-pack .celestial-card-art {
+  background-image: var(--celestial-illustration, var(--celestial-sky));
+  background-size: var(--celestial-art-size, 300% 135%);
+  background-position: var(--celestial-art-position, var(--celestial-atlas-column, 0%) 47%);
+  background-repeat: no-repeat;
+}
+
+/* The three sample cards use just the illustration regions of the approved mockup. */
+.celestial-card:is([data-constellation="star_twins"], [data-constellation="star_serpent"], [data-constellation="star_chalice"]) {
+  --celestial-illustration: url("assets/constellations/reference.webp");
+}
+.celestial-card:is([data-constellation="star_twins"], [data-constellation="star_serpent"], [data-constellation="star_chalice"]) .celestial-card-art {
+  height: 78%;
+  mask-image: linear-gradient(#000 88%, transparent);
+}
+.celestial-card[data-constellation="star_twins"] {
+  --celestial-art-size: 369.2308% 208.554%;
+  --celestial-art-position: 7.3214% 28.7054%;
+}
+.celestial-card[data-constellation="star_serpent"] {
+  --celestial-art-size: 356.3805% 207.7079%;
+  --celestial-art-position: 49.9548% 28.4369%;
+}
+.celestial-card[data-constellation="star_chalice"] {
+  --celestial-art-size: 370.1205% 207.7079%;
+  --celestial-art-position: 92.5067% 28.8136%;
+}
+
+.celestial-card:is([data-constellation="star_candle"], [data-constellation="star_mirrors"], [data-constellation="star_trident"]) {
+  --celestial-illustration: url("assets/constellations/divinations.webp");
+}
+.celestial-card:is([data-constellation="star_hearth"], [data-constellation="star_throne"], [data-constellation="star_comet"]) {
+  --celestial-illustration: url("assets/constellations/kingdoms.webp");
+}
+.celestial-card:is([data-constellation="star_hydra"], [data-constellation="star_palace"], [data-constellation="star_crown"]) {
+  --celestial-illustration: url("assets/constellations/legends.webp");
+  --celestial-art-size: 300% 100%;
+}
+.celestial-card:is([data-constellation="star_mirrors"], [data-constellation="star_throne"], [data-constellation="star_palace"]) {
+  --celestial-atlas-column: 50%;
+}
+.celestial-card:is([data-constellation="star_trident"], [data-constellation="star_comet"], [data-constellation="star_crown"]) {
+  --celestial-atlas-column: 100%;
+}

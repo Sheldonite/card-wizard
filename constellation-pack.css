@@ -1,0 +1,578 @@
+.cw-backdrop:has(> .constellation-pack) {
+  padding: 0;
+  background: #150b20;
+  backdrop-filter: none;
+}
+
+.cw-dialog.constellation-pack[data-page="pack"] {
+  --celestial-cream: #ffe7b0;
+  --celestial-gap: clamp(15px, 3.25vw, 55px);
+  --celestial-height: 65dvh;
+  --celestial-card-ratio: .644;
+  --celestial-tools-height: 31px;
+  --celestial-font: Georgia, "Times New Roman", serif;
+  background:
+    var(--celestial-sky, none) center / cover no-repeat,
+    radial-gradient(ellipse at 15% 82%, #3a174a7a, transparent 30%),
+    radial-gradient(ellipse at 76% 14%, #2d173d73, transparent 34%),
+    #150b20;
+  box-shadow: none;
+  text-align: center;
+}
+
+.constellation-pack > .cw-head {
+  display: block;
+  flex: none;
+  padding: 7px 12px clamp(7px, 1.2dvh, 14px);
+  border: 0;
+  background: transparent;
+}
+
+.constellation-pack > .cw-head > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.constellation-pack .cw-head h2 {
+  order: -1;
+  position: relative;
+  color: var(--celestial-cream);
+  font: 400 clamp(30px, min(4.55vw, 7dvh), 78px)/1.03 var(--celestial-font);
+  letter-spacing: -.012em;
+  text-shadow: 0 0 24px #e49b434d;
+}
+
+.constellation-pack .cw-head h2::before,
+.constellation-pack .cw-head h2::after {
+  content: "✦";
+  position: absolute;
+  top: 50%;
+  width: clamp(30px, 8vw, 150px);
+  color: #ffe8b1;
+  font: 400 clamp(12px, 2.1vw, 34px)/1 var(--celestial-font);
+  background: linear-gradient(90deg, transparent, #f6c999c7 84%, transparent) center / 100% 1px no-repeat;
+  text-align: right;
+  text-shadow: 0 0 11px #ffc17e;
+}
+
+.constellation-pack .cw-head h2::before {
+  right: calc(100% + 2.7vw);
+  transform: translateY(-27%);
+}
+
+.constellation-pack .cw-head h2::after {
+  left: calc(100% + 2.7vw);
+  transform: translateY(-27%) scaleX(-1);
+}
+
+.constellation-pack .cw-kicker {
+  margin: 0;
+  color: #ffe9bf;
+  font: italic 400 clamp(17px, min(2.42vw, 3.6dvh), 42px)/1.13 var(--celestial-font);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.constellation-pack .cw-kicker [data-colored-term],
+.constellation-pack .celestial-card-effect [data-colored-term] {
+  color: inherit;
+  font: inherit;
+}
+
+.constellation-pack > .cw-message:not(:empty) {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  left: 0;
+  margin: 0 auto;
+  width: fit-content;
+  max-width: 95%;
+  padding: 7px 16px;
+  border: 1px solid #f4c48872;
+  border-top: 0;
+  border-radius: 0 0 7px 7px;
+  color: #fff1cb;
+  background: #23152ff5;
+}
+
+.constellation-pack > .cw-body {
+  flex: 1;
+  align-items: stretch;
+  padding: clamp(7px, 1.42dvh, 18px) 0 11px;
+  scrollbar-color: #9876aa transparent;
+}
+
+.constellation-pack:has(.celestial-card:nth-child(4)) > .cw-body {
+  justify-content: center;
+}
+
+.celestial-stage {
+  position: relative;
+  width: 100%;
+}
+
+.celestial-choices {
+  --celestial-choice-count: 3;
+  --celestial-gaps: calc(var(--celestial-choice-count) - 1);
+  --celestial-inline-space: calc(100% - 10vw - var(--celestial-gap) * var(--celestial-gaps));
+  --celestial-card-width: min(calc(var(--celestial-inline-space) / var(--celestial-choice-count)), calc(var(--celestial-height) * var(--celestial-card-ratio)));
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: var(--celestial-gap);
+  padding-block: 1px 22px;
+}
+
+.celestial-card {
+  --celestial-corner-size: clamp(9px, 10cqw, 48px);
+  --celestial-ray-size: calc(var(--celestial-corner-size) * .54);
+  --celestial-ray-inset: calc((var(--celestial-corner-size) - var(--celestial-ray-size)) / 2);
+  --celestial-corner: radial-gradient(circle, transparent 53%, #f2c68f8c 55% 57%, transparent 60%);
+  --celestial-ray: #f8d69bba;
+  --celestial-spark: radial-gradient(circle, #ffe4a7 0 10%, transparent 15%);
+  --celestial-rays: repeating-conic-gradient(from -1.5deg, var(--celestial-ray) 0 3deg, transparent 3deg 45deg);
+  --celestial-top-rays: repeating-conic-gradient(from -1.5deg, var(--celestial-top-ray, var(--celestial-ray)) 0 3deg, transparent 3deg 45deg);
+  --celestial-foot-glow: #633357;
+  position: relative;
+  isolation: isolate;
+  container: celestial-card / inline-size;
+  display: block;
+  flex: 0 0 var(--celestial-card-width);
+  aspect-ratio: var(--celestial-card-ratio);
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #f6d6a2;
+  border-radius: clamp(10px, 1.48vw, 24px);
+  color: var(--celestial-cream);
+  background:
+    radial-gradient(ellipse at 50% 104%, color-mix(in srgb, var(--celestial-foot-glow) 58%, transparent), transparent 36%),
+    linear-gradient(#211430c9, #21143078),
+    var(--celestial-sky) center bottom / cover no-repeat,
+    #211430;
+  box-shadow: 0 8px 22px #07030a80;
+}
+
+.celestial-card:is([data-constellation="star_twins"], [data-constellation="star_serpent"], [data-constellation="star_chalice"]) {
+  --celestial-top-ray: transparent;
+}
+
+.celestial-card[data-constellation="star_twins"] { --celestial-foot-glow: #4c498f; }
+.celestial-card[data-constellation="star_serpent"] { --celestial-foot-glow: #75528a; }
+.celestial-card[data-constellation="star_chalice"] { --celestial-foot-glow: #8e4569; }
+
+.celestial-card[aria-pressed="true"] {
+  z-index: 1;
+  border-color: #fff4ca;
+  box-shadow:
+    0 0 0 2px #ffdf9f,
+    0 0 0 5px #f7a64b91,
+    0 0 11px 6px #ffa853b0,
+    0 0 30px 9px #e5985d57;
+  transform: scale(1.052, 1.009);
+}
+
+.celestial-card:disabled {
+  filter: saturate(.65);
+  opacity: .62;
+  cursor: default;
+}
+
+.constellation-pack .celestial-card:focus-visible {
+  outline: 2px solid #fff1bd;
+  outline-offset: 8px;
+}
+
+.celestial-card-art {
+  position: absolute;
+  z-index: -2;
+  inset: 0 0 auto;
+  height: 83%;
+  background: radial-gradient(ellipse at 48% 38%, #8451b5, #27153e 68%, #1d102d);
+  pointer-events: none;
+}
+
+.celestial-card::before,
+.celestial-card::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+.celestial-card::before {
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 64%, #21143009 73%, #211430a8 88%, #21143054 100%);
+}
+
+.celestial-card::after {
+  inset: 4px;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #ffdd9d7d;
+  background:
+    var(--celestial-spark) left var(--celestial-ray-inset) bottom var(--celestial-ray-inset) / var(--celestial-ray-size) var(--celestial-ray-size) no-repeat,
+    var(--celestial-spark) right var(--celestial-ray-inset) bottom var(--celestial-ray-inset) / var(--celestial-ray-size) var(--celestial-ray-size) no-repeat,
+    var(--celestial-top-rays) left var(--celestial-ray-inset) top var(--celestial-ray-inset) / var(--celestial-ray-size) var(--celestial-ray-size) no-repeat,
+    var(--celestial-top-rays) right var(--celestial-ray-inset) top var(--celestial-ray-inset) / var(--celestial-ray-size) var(--celestial-ray-size) no-repeat,
+    var(--celestial-rays) left var(--celestial-ray-inset) bottom var(--celestial-ray-inset) / var(--celestial-ray-size) var(--celestial-ray-size) no-repeat,
+    var(--celestial-rays) right var(--celestial-ray-inset) bottom var(--celestial-ray-inset) / var(--celestial-ray-size) var(--celestial-ray-size) no-repeat,
+    var(--celestial-corner) left top / var(--celestial-corner-size) var(--celestial-corner-size) no-repeat,
+    var(--celestial-corner) right top / var(--celestial-corner-size) var(--celestial-corner-size) no-repeat,
+    var(--celestial-corner) left bottom / var(--celestial-corner-size) var(--celestial-corner-size) no-repeat,
+    var(--celestial-corner) right bottom / var(--celestial-corner-size) var(--celestial-corner-size) no-repeat;
+}
+
+.celestial-card-name,
+.celestial-card-effect {
+  position: absolute;
+  inset-inline: 5%;
+  color: var(--celestial-cream);
+  text-shadow: 0 1px 5px #170921;
+  white-space: nowrap;
+}
+
+.celestial-card-name {
+  bottom: 16.05%;
+  font: italic 400 clamp(16px, 12.5cqw, 57px)/1.07 var(--celestial-font);
+  letter-spacing: -.01em;
+}
+
+.celestial-card-effect {
+  bottom: 5.75%;
+  font: italic 400 clamp(11px, 8cqw, 36px)/1.05 var(--celestial-font);
+}
+
+.celestial-card:is([data-constellation="star_trident"], [data-constellation="star_throne"], [data-constellation="star_comet"], [data-constellation="star_hydra"]) .celestial-card-effect {
+  font-size: clamp(11px, 7.1cqw, 31px);
+}
+
+.celestial-card-divider {
+  --celestial-divider-flare: clamp(10px, 5.1cqw, 24px);
+  position: absolute;
+  inset-inline: 12%;
+  bottom: 13.4%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: transparent;
+  background:
+    radial-gradient(ellipse, #fff4cc 15%, #f6c16f 46%, transparent 72%) center / var(--celestial-divider-flare) 2px no-repeat,
+    radial-gradient(ellipse, #fff4cc 15%, #f6c16f 45%, transparent 72%) center / 2px var(--celestial-divider-flare) no-repeat,
+    radial-gradient(circle, #ffefbd 0 13%, #ffc66d 26%, transparent 60%) center / var(--celestial-divider-flare) var(--celestial-divider-flare) no-repeat;
+  font: 400 clamp(12px, 6.1cqw, 30px)/1 var(--celestial-font);
+  transform: translateY(50%);
+}
+
+.celestial-card-divider::before,
+.celestial-card-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffd488, #fff0c5);
+}
+
+.celestial-card-divider::after {
+  transform: scaleX(-1);
+}
+
+@container celestial-card (max-width: 148px) {
+  .celestial-card-name { bottom: 19%; }
+  .celestial-card-divider { bottom: 16%; }
+
+  .celestial-card-effect {
+    bottom: 3%;
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+
+.constellation-pack > .cw-footer {
+  position: relative;
+  z-index: 3;
+  display: block;
+  padding: 0 12px clamp(10px, 2.7dvh, 28px);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.celestial-actions {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+}
+
+.constellation-pack .celestial-cast {
+  --cast-cut: polygon(10% 0, 90% 0, 92.5% 4%, 98.5% 27%, 100% 38%, 100% 62%, 98.5% 73%, 92.5% 96%, 90% 100%, 10% 100%, 7.5% 96%, 1.5% 73%, 0 62%, 0 38%, 1.5% 27%, 7.5% 4%);
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  width: clamp(168px, 25.1vw, 422px);
+  height: clamp(44px, 8.75dvh, 98px);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: #ffe5af;
+  background: transparent;
+  box-shadow: none;
+  font: italic 400 clamp(25px, 3.56vw, 58px)/1 var(--celestial-font);
+  letter-spacing: 0;
+  text-shadow: 0 0 14px #ffb57675;
+  filter: drop-shadow(0 0 8px #ed994e61);
+}
+
+.celestial-cast::before,
+.celestial-cast::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  clip-path: var(--cast-cut);
+  background:
+    radial-gradient(ellipse at 52% 102%, #fff3bd, transparent 55%),
+    linear-gradient(170deg, #ffe8b4, #eda364 29%, #fbd591 57%, #fff0be 73%, #e99650);
+}
+
+.celestial-cast::after {
+  z-index: -1;
+  inset: 2px;
+  background:
+    radial-gradient(ellipse 8px 1px at 17% 50%, #fffae4 40%, #ffb463, transparent),
+    radial-gradient(ellipse 1px 8px at 17% 50%, #fffae4 40%, #ffb463, transparent),
+    radial-gradient(ellipse 8px 1px at 83% 50%, #fffae4 40%, #ffb463, transparent),
+    radial-gradient(ellipse 1px 8px at 83% 50%, #fffae4 40%, #ffb463, transparent),
+    radial-gradient(ellipse at 52% 102%, #8b466fa8, transparent 61%),
+    radial-gradient(ellipse at 80% 18%, #552447c9, transparent 57%),
+    linear-gradient(#261632b8, #43214087 58%, #33182bc9),
+    var(--celestial-sky) center 76% / 100% auto no-repeat,
+    #29182c;
+}
+
+.constellation-pack .celestial-cast:hover:enabled,
+.constellation-pack .celestial-cast:focus-visible {
+  color: #fff4cd;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 0 10px #ffb26c9c);
+}
+
+.constellation-pack .celestial-cast:disabled {
+  opacity: .44;
+  cursor: default;
+}
+
+.celestial-tools {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(6px, 1.2vw, 18px);
+  min-height: var(--celestial-tools-height);
+}
+
+.constellation-pack .celestial-tools > .cw-btn,
+.celestial-inventory > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--celestial-tools-height);
+  margin: 0;
+  padding: 3px 9px;
+  border: 1px solid #d8b7da4a;
+  border-radius: 6px;
+  color: #e8d6eb;
+  background: #251830c9;
+  box-shadow: none;
+  font: 500 13px/1.2 var(--celestial-font);
+  cursor: pointer;
+}
+
+.celestial-inventory > summary::-webkit-details-marker { display: none; }
+
+.celestial-inventory > summary::before {
+  content: "▴";
+  display: inline-block;
+  margin-right: 6px;
+}
+
+.celestial-inventory[open] > summary::before { content: "▾"; }
+
+.celestial-inventory-items {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 20px;
+  width: min(700px, calc(100% - 24px));
+  padding: 11px;
+  margin: auto;
+  border: 1px solid #b990c980;
+  border-radius: 9px;
+  background: #1d1029;
+  box-shadow: 0 7px 28px #08030dd9;
+}
+
+.celestial-inventory-items > .cw-purse {
+  grid-column: 1 / -1;
+  margin-inline: auto;
+}
+
+.celestial-reveal { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .celestial-card {
+    transition: transform .18s ease-out, box-shadow .18s ease-out;
+  }
+
+  body:not(.still) .celestial-stage:has(> .celestial-reveal) > .celestial-choices {
+    animation: celestial-faces-in var(--celestial-reveal-time, 680ms) ease-out var(--celestial-reveal-age, 0ms) both;
+  }
+
+  body:not(.still) .celestial-reveal {
+    position: absolute;
+    z-index: 2;
+    inset: -8% 0 0;
+    display: block;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at 50% 44%, #fff8d6c4 0, #d6aafa44 9%, #7549a930 22%, transparent 56%),
+      radial-gradient(ellipse 17% 1px at 50% 44%, #fff2bb, transparent);
+    animation: celestial-starlight var(--celestial-reveal-time, 680ms) ease-out var(--celestial-reveal-age, 0ms) both;
+  }
+
+  .celestial-reveal::before,
+  .celestial-reveal::after {
+    content: "";
+    position: absolute;
+    top: 44%;
+    left: 50%;
+    width: clamp(60px, 10vw, 146px);
+    aspect-ratio: .68;
+    border: 1px solid #ffe4a9;
+    border-radius: 6px;
+    background:
+      repeating-conic-gradient(from 0deg at 50% 50%, transparent 0deg 43deg, #e7b98e 44deg 45deg, transparent 46deg 90deg),
+      radial-gradient(ellipse at center, #ac77ca 3%, #483053 20%, #241731 50%, #130c20);
+  }
+
+  .celestial-reveal::before {
+    --celestial-split: -105%;
+    --celestial-turn: -23deg;
+    clip-path: polygon(0 0, 100% 0, 44% 48%, 55% 100%, 0 100%);
+    animation: celestial-packet-split var(--celestial-reveal-time, 680ms) ease-out var(--celestial-reveal-age, 0ms) both;
+  }
+
+  .celestial-reveal::after {
+    --celestial-split: 5%;
+    --celestial-turn: 23deg;
+    clip-path: polygon(100% 0, 100% 100%, 55% 100%, 44% 48%);
+    animation: celestial-packet-split var(--celestial-reveal-time, 680ms) ease-out var(--celestial-reveal-age, 0ms) both;
+  }
+}
+
+@keyframes celestial-faces-in {
+  0%, 23% { opacity: 0; transform: translateY(11px) scale(.98); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes celestial-starlight {
+  0%, 15% { opacity: 0; transform: scale(.82); }
+  35% { opacity: .86; }
+  85%, 100% { opacity: 0; transform: scale(1.045); }
+}
+
+@keyframes celestial-packet-split {
+  0%, 20% { transform: translate(-50%, -50%); }
+  100% { transform: translate(var(--celestial-split), -62%) rotate(var(--celestial-turn)) scale(.65); }
+}
+
+@media (max-width: 850px) {
+  .cw-dialog.constellation-pack[data-page="pack"] {
+    --celestial-gap: clamp(11px, 2.8vw, 33px);
+  }
+
+  .constellation-pack .cw-head h2::before,
+  .constellation-pack .cw-head h2::after {
+    width: clamp(15px, 6vw, 52px);
+  }
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  .cw-dialog.constellation-pack[data-page="pack"] {
+    --celestial-gap: 21px;
+    --celestial-tools-height: 40px;
+  }
+
+  .constellation-pack > .cw-head {
+    padding-top: 15px;
+  }
+
+  .constellation-pack > .cw-body {
+    justify-content: center;
+    overflow: hidden;
+    padding-block: 0;
+  }
+
+  .celestial-choices {
+    --celestial-card-width: clamp(134px, min(65vw, 39dvh), 315px);
+    justify-content: flex-start;
+    padding: 17px calc((100% - var(--celestial-card-width)) / 2) 21px;
+    overflow: auto hidden;
+    scrollbar-width: thin;
+    scrollbar-color: #946b9d transparent;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-inline: contain;
+  }
+
+  .celestial-card {
+    scroll-snap-align: center;
+  }
+
+  .celestial-card[aria-pressed="true"] {
+    transform: none;
+  }
+
+  .constellation-pack > .cw-footer {
+    padding-bottom: max(9px, env(safe-area-inset-bottom));
+  }
+
+  .constellation-pack .celestial-cast {
+    width: min(230px, 70vw);
+    height: clamp(46px, 8dvh, 63px);
+  }
+
+  .celestial-inventory-items {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+}
+
+@media (max-height: 515px) and (orientation: landscape) {
+  .cw-dialog.constellation-pack[data-page="pack"] {
+    --celestial-height: 57dvh;
+    --celestial-tools-height: 25px;
+  }
+
+  .constellation-pack > .cw-head {
+    padding-block: 3px 2px;
+  }
+
+  .constellation-pack .cw-kicker {
+    font-size: 16px;
+  }
+
+  .constellation-pack > .cw-body {
+    padding-block: 6px 3px;
+  }
+
+  .constellation-pack > .cw-footer {
+    padding-bottom: 5px;
+  }
+
+  .celestial-actions {
+    gap: 2px;
+  }
+}

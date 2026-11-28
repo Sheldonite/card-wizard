@@ -4,6 +4,7 @@
   const colors = {orb:"#8cc9ee", grimoire:"#b6c883", dragon:"#eea581", key:"#e3bc73", potion:"#99dfc3", moth:"#f49aaa", owl:"#efc577", merlin:"#ab89eb"};
   const icons = {orb:"✦", grimoire:"▤", dragon:"▲", key:"◆", potion:"✚", moth:"◇", owl:"◉", merlin:"✷"};
   const cards = {};
+  const retiredSpells = {};
   const upgrades = {};
   const boosters = {};
 
@@ -25,7 +26,7 @@
   spell("basalt_imprint", "Basalt Imprint", "grimoire", "Make 1 card Stone. It always scores +50 Chips and has no rank or suit.", "enhance", "stone", 1);
   spell("sunwash", "Sunwash", "potion", "Make 1 card Gold. Earn $3 if it stays in hand when a blind ends.", "enhance", "gold", 1);
   spell("rabbit_chalk", "Rabbit Chalk", "moth", "Make up to 2 cards Lucky. Each time one scores, roll separately for +20 Mult (1 in 5) and $20 (1 in 15).", "enhance", "lucky", 1, 2);
-  spell("market_favor", "Market Favor", "key", "Gain $6.", "cash", 6);
+  spell("market_favor", "Market Favor", "key", "Gain gold equal to the combined sell value of your Familiars.", "familiarCash", null);
   spell("turnback", "Turnback", "potion", "Choose up to 2 cards. Lower each by one rank. A 2 becomes an Ace.", "rank", -1, 1, 2);
   spell("rank_stencil", "Rank Stencil", "grimoire", "Pick a card to set the rank. Give up to 2 other cards that rank.", "rankCopy", null, 2, 3);
   spell("quarter_turn", "Quarter Turn", "moth", "Pick a card to set the suit. Give up to 3 other cards that suit.", "suitCopy", null, 2, 4);
@@ -40,7 +41,6 @@
   spectral("shimmer_cut", "Shimmer Cut", "moth", "Make 1 card Holographic. It adds +10 Mult when scored.", "edition", "holographic", 1);
   spectral("dawn_fracture", "Dawn Fracture", "dragon", "Make 1 card Polychrome. It gives ×1.5 Mult when scored.", "edition", "polychrome", 1);
   spectral("old_name", "The Old Name", "merlin", "Summon a Legendary Familiar if you have room.", "generate", {pool:"legendary", count:1});
-  spectral("hollow_scroll", "Hollow Scroll", "grimoire", "Make another carried spell Negative, opening one spell slot. Lose $5.", "inventoryEdition", {kind:"spell", edition:"negative"}, 0, 0, {money:-5});
   spectral("midnight_collar", "Midnight Collar", "dragon", "Make one eligible Familiar Negative, opening one Familiar slot. Permanently lose 1 hand size.", "inventoryEdition", {kind:"familiar", edition:"negative"}, 0, 0, {handSize:-1});
   spectral("paper_swarm", "Paper Swarm", "moth", "Add 2 copies of a chosen card to your deck.", "copy", 2, 1);
   spectral("mantle_exchange", "Mantle Exchange", "grimoire", "Swap the enhancements, seals, and editions of 2 cards.", "swapModifiers", null, 2);
@@ -50,6 +50,13 @@
   spectral("threefold_moon", "Threefold Moon", "orb", "Raise Pair, Three of a Kind, and Full House by one level each.", "levelMany", {hands:["Pair", "Three of a Kind", "Full House"], amount:1});
   spectral("silence_bell", "Silence Bell", "key", "Silence the current or upcoming boss's special rule.", "bossDisable", 1);
   spectral("jackpot_comet", "Jackpot Comet", "dragon", "Turn 1 card into a Lucky Ace with a Purple Seal. Lose $5.", "modify", {rank:14, enhancement:"lucky", seal:"purple"}, 1, 1, {money:-5});
+
+  // Keep copies already carried in saved runs playable without offering new copies.
+  define(retiredSpells, "spell", "hollow_scroll", "Hollow Scroll", "grimoire", 5, "Spectral",
+    "Make another carried spell Negative, opening one spell slot. Lose $5.", {
+      effect:"inventoryEdition", value:{kind:"spell", edition:"negative"}, minTargets:0, maxTargets:0,
+      pool:"spectral", downside:{money:-5}
+    });
 
   function voucher(id, name, description, power, requires = null, unlock = null, cost = requires ? 13 : 9) {
     define(upgrades, "voucher", id, name, "key", cost, "Voucher", description,
@@ -301,7 +308,7 @@
   }
 
   const canDirectUse = def => def?.kind === "spell" && def.minTargets === 0;
-  const api = {spells:cards, vouchers:upgrades, packs:boosters, enhancements, seals, editions, stickers, voucherPower,
+  const api = {spells:cards, retiredSpells, vouchers:upgrades, packs:boosters, enhancements, seals, editions, stickers, voucherPower,
     splitVariant, withVariant, variant, stock, packsForShop, voucherOffer, openPack, canDirectUse};
   root.CWMarket = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

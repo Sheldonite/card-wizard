@@ -420,6 +420,25 @@ button.cw-collection-item {color:inherit;text-align:left}
 }
 @keyframes imprint-settle {0%,25% {opacity:1} 100% {opacity:0}}
 @keyframes imprint-sweep {from {transform:translateX(-44%)} to {transform:translateX(44%)}}
+.spell-hand-slot:has(.spell-burn) {z-index:1}
+.spell-burn {
+  position:absolute;left:-8%;right:-8%;height:30%;z-index:7;pointer-events:none;
+  background:
+    radial-gradient(ellipse 17% 45% at 15% 50%,#fff1a1 4%,#ff8028 27%,#bd301780 52%,transparent 76%),
+    radial-gradient(ellipse 18% 57% at 47% 51%,#fff9cc 10%,#ff962c 29%,#d43b226e 58%,transparent 80%),
+    radial-gradient(ellipse 17% 43% at 80% 54%,#fff2a4 6%,#ff6f20 30%,#ad281880 55%,transparent 78%),
+    radial-gradient(ellipse 56% 16% at 50% 59%,#fff3b7 20%,#ff7427 65%,transparent 90%);
+  filter:drop-shadow(0 0 5px #fa461e);
+}
+.spell-burn::after {
+  content:"";position:absolute;inset:-55% 0 35%;
+  background:
+    radial-gradient(circle at 17% 45%,#ffc960 0 1px,transparent 2px),
+    radial-gradient(circle at 34% 73%,#fff3ad 0 1.5px,transparent 2.5px),
+    radial-gradient(circle at 57% 34%,#ff913b 0 1px,transparent 2px),
+    radial-gradient(circle at 74% 67%,#ffd980 0 1.5px,transparent 2.5px),
+    radial-gradient(circle at 89% 50%,#ff832d 0 1px,transparent 2px);
+}
 .still .pack-slot {animation:none}
 .pack-spread {position:relative}
 .pack-wrapper {position:absolute;left:50%;top:50%;pointer-events:none;z-index:3;width:110px;animation:pack-crack var(--duration) ease-out var(--age) both}

@@ -450,6 +450,7 @@
     const priorScroll = reset ? 0 : body.scrollTop;
     const spreadScroll = !reset && body.querySelector('.pack-spread')?.scrollLeft;
     const handScroll = !reset && layer.querySelector('.spell-hand-scroll')?.scrollLeft;
+    const inventoryOpen = !reset && layer.querySelector('.celestial-inventory[open]');
     const focused = !reset && layer.contains(document.activeElement) && document.activeElement.dataset.cw ? {action:document.activeElement.dataset.cw,value:document.activeElement.dataset.value} : null;
     const focusedId = !reset && layer.contains(document.activeElement) && document.activeElement.id;
     const openSections = !reset && (page === 'restart' || page === 'career') ? [...body.querySelectorAll('details[open]')].map(section=>section.id) : [];
@@ -463,6 +464,7 @@
     if (!view) return;
     dialog().dataset.page = page;
     dialog().classList.toggle('casting-pack', Boolean(view.castingPack));
+    dialog().classList.toggle('constellation-pack', Boolean(view.constellationPack));
     layer.classList.toggle('in-parlor',Boolean(options.wantsLobby?.()));
     layer.classList.toggle('at-verdict',page==='won' || page==='lost');
     layer.querySelector('.cw-head').innerHTML = '<div><p class="cw-kicker">' + esc(view.kicker) + '</p><h2 id="cw-panel-title">' + esc(view.title) + '</h2></div>' + (view.headerEnd || '') + (isDismissible() ? '<button type="button" class="cw-x" data-cw="close" aria-label="Close panel">×</button>' : '');
@@ -500,6 +502,7 @@
     global.CWContent?.colorStats?.(body);
     if(page==='payout' && reset && !options.getSettings?.()?.reducedMotion && body.animate) tallySpoils(body);
     layer.querySelector('.cw-footer').innerHTML = view.footer;
+    if (inventoryOpen && view.constellationPack) layer.querySelector('.celestial-inventory').open = true;
     global.CWContent.colorStats(layer.querySelector('.cw-footer'));
     global.CWContent.colorStats(layer.querySelector('.cw-message'));
     if (layer.querySelector('.pack-playing-cards')) refreshSpellHand(s);
@@ -514,6 +517,7 @@
       const restore = [...layer.querySelectorAll('button:not(:disabled)')].find(b => b.dataset.cw === focused.action && b.dataset.value === focused.value);
       (restore || dialog()).focus({preventScroll:true});
     }
+    if (view.constellationPack) centerConstellation(body.querySelector('.celestial-card[aria-pressed="true"]'));
     global.CWWalkthrough?.sync?.({page,run:s});
   }
   function announce(text) { message = text; paint(false); }
@@ -1213,11 +1217,42 @@
       (cards || '<span class="pack-fan-empty" aria-hidden="true">'+icon+'</span>')+'</div></div></section>';
   }
   let lastPack, dealStart;
+  function centerConstellation(card) {
+    const choices=card?.parentElement;
+    if (choices && choices.scrollWidth>choices.clientWidth) {
+      choices.scrollLeft=card.offsetLeft-(choices.clientWidth-card.offsetWidth)/2;
+    }
+  }
+  function constellationPackView(s,speed,elapsed) {
+    const choices=s.pack.choices.flatMap((ref,index)=>ref ? [{index,entry:item(ref),canCast:api().canPick(s,index,[])}] : []);
+    const castable=choices.filter(choice=>choice.canCast);
+    const active=castable.find(choice=>String(choice.index)===detail) || castable[Math.floor(castable.length/2)];
+    detail=active ? String(active.index) : '';
+    const cards=choices.map(({index,entry,canCast})=>
+      '<button class="celestial-card" type="button" data-constellation="'+esc(entry.baseId || entry.id)+'" data-cw="select-constellation" data-value="'+index+'"'+
+        ' aria-pressed="'+(index===active?.index)+'"'+(canCast?'':' disabled')+'><span class="celestial-card-art" aria-hidden="true"></span>'+
+        '<span class="celestial-card-name">'+esc(entry.name)+'</span><span class="celestial-card-divider" aria-hidden="true">✧</span>'+
+        '<span class="celestial-card-effect">'+esc(entry.value)+' · +1 Level</span></button>').join('');
+    const duration=680/speed;
+    const reveal=elapsed<duration ? '<div class="celestial-reveal" aria-hidden="true"></div>' : '';
+    const stage='<div class="celestial-stage" style="--celestial-reveal-time:'+duration+'ms;--celestial-reveal-age:'+(-elapsed)+'ms">'+
+      '<div class="celestial-choices" role="group" aria-label="Constellations" style="--celestial-choice-count:'+Math.max(1,choices.length)+'">'+cards+'</div>'+reveal+'</div>';
+    const cap=api().capacity(s);
+    const inventory='<details class="celestial-inventory"><summary>Inventory</summary><div class="celestial-inventory-items">'+
+      marketPurse(s.money,true)+packInventoryFan(s,'familiars',cap.familiars)+packInventoryFan(s,'consumables',cap.consumables)+'</div></details>';
+    const cast='<button type="button" class="cw-btn celestial-cast" data-cw="cast-constellation" data-value="" aria-label="'+
+      (active?'Cast '+esc(active.entry.name):'Cast')+'"'+(active?'':' disabled')+'>Cast</button>';
+    const footer='<div class="celestial-actions">'+cast+'<div class="celestial-tools">'+inventory+button('close-pack','Skip remaining')+'</div></div>';
+    const remaining=s.pack.remaining;
+    const kicker=remaining===1?'Choose one Constellation':remaining===2?'Choose two Constellations':'Choose '+num(remaining)+' Constellations';
+    return {...result(kicker,s.pack.name,stage,footer),constellationPack:true};
+  }
   function packView(s) {
     if (lastPack !== s.pack) { lastPack=s.pack; dealStart=performance.now(); targets=[]; detail=''; }
-    const spread=s.pack.choices.filter(Boolean).length;
     const speed=options.getSettings?.()?.speed || 1;
     const elapsed=performance.now()-dealStart;
+    if (s.pack.pool==='star') return constellationPackView(s,speed,elapsed);
+    const spread=s.pack.choices.filter(Boolean).length;
     let position=0;
     const cap=api().capacity(s);
     const hand=s.pack.hand || [];
@@ -1334,7 +1369,29 @@
   }
   const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
 
-  async function revealCard(node,card,effect,delay,speed,reduced) {
+  function burnCard(node,speed) {
+    const flame=document.createElement('span');
+    flame.className='spell-burn';
+    flame.setAttribute('aria-hidden','true');
+    node.parentElement.append(flame);
+    const timing={duration:580/speed,fill:'forwards'};
+    node.animate([
+      {clipPath:'inset(0 0 0% 0)',filter:'brightness(1)'},
+      {clipPath:'inset(0 0 8% 0)',filter:'sepia(.65) brightness(.93)',offset:.2},
+      {clipPath:'inset(0 0 45% 0)',filter:'sepia(.9) brightness(.68)',offset:.52},
+      {clipPath:'inset(0 0 100% 0)',filter:'sepia(1) brightness(.36)',offset:.88},
+      {clipPath:'inset(0 0 100% 0)',opacity:0}
+    ],timing);
+    flame.animate([
+      {bottom:'-12%',opacity:0},
+      {bottom:'-4%',opacity:1,offset:.2},
+      {bottom:'33%',opacity:1,offset:.52},
+      {bottom:'88%',opacity:.8,offset:.88},
+      {bottom:'99%',opacity:0}
+    ],timing).onfinish=()=>flame.remove();
+  }
+
+  async function revealCard(node,card,spell,delay,speed,reduced) {
     if (!reduced) {
       if (delay) await wait(delay/speed);
       node.animate([{filter:'brightness(1)'},{filter:'brightness(1.55)'}],{duration:140/speed});
@@ -1342,6 +1399,7 @@
     }
     if (!card) {
       if (reduced) node.style.opacity='.3';
+      else if ((spell.baseId || spell.id)==='unwrite') burnCard(node,speed);
       else node.animate([{opacity:1},{opacity:0,clipPath:'inset(0 0 100% 0)',filter:'sepia(1)'}],
         {duration:440/speed,fill:'forwards'});
       return;
@@ -1356,7 +1414,7 @@
     node.replaceChildren(...face.childNodes);
     const flash=document.createElement('span');
     flash.className='spell-imprint';
-    flash.dataset.ink=card.edition || card.enhancement || card.seal || effect;
+    flash.dataset.ink=card.edition || card.enhancement || card.seal || spell.effect;
     flash.style.setProperty('--imprint-time',(510/speed)+'ms');
     flash.setAttribute('aria-hidden','true');
     node.append(flash);
@@ -1398,8 +1456,15 @@
         if (!results.length) results.push('No new cards');
       }
       for (const key of Object.keys(levels)) if (levels[key]!==s.levels[key]) results.push(key+' · Lv '+s.levels[key]);
-      if (d.effect==='tally') results.push('+'+num(s.tallyPerPlay)+' Chips per play');
-      if (d.effect==='money' || d.effect==='cash') results.push('+'+cash(s.money-balance));
+      if (d.effect==='witchTally') {
+        const upgradedRef=s.familiars.find(ref=>!bag.includes(ref));
+        if (s.deck.length<deckSize) results.push('1 card destroyed');
+        else if (upgradedRef) {
+          const familiar=item(upgradedRef);
+          results.push(familiar.name+' gained '+familiar.editionName);
+        } else results.push('No eligible target for this roll');
+      }
+      if (['money','cash','familiarCash'].includes(d.effect)) results.push('+'+cash(s.money-balance));
       if (d.effect==='bossDisable') results.push('Boss ward active');
       if (d.effect==='copy') results.push('+'+(s.deck.length-deckSize)+' to deck');
       const notice=[d.name,...results].join(' · ');
@@ -1410,7 +1475,7 @@
       const affected=['rankCopy','suitCopy'].includes(d.effect) ? ids.slice(1) : ids;
       await Promise.all(affected.map((id,i)=>{
         const node=byId.get(String(id));
-        if (node) return revealCard(node,s.deck.find(c=>c.id===id),d.effect,i*55,speed,reduced);
+        if (node) return revealCard(node,s.deck.find(c=>c.id===id),d,i*55,speed,reduced);
       }));
       await wait(reduced ? 260 : (affected.length ? 610 : 550)/speed);
     } finally {
@@ -1428,6 +1493,24 @@
     if (casting) return;
     const s=state() || {};
     const index=Number(value);
+    if (page==='pack' && s.pack?.pool==='star') {
+      if (name==='select-constellation') {
+        if (detail===value || !api().canPick(s,index,[])) return;
+        layer.querySelector('.celestial-card[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
+        detail=value;
+        control.setAttribute('aria-pressed','true');
+        layer.querySelector('.celestial-cast').setAttribute('aria-label','Cast '+item(s.pack.choices[index]).name);
+        centerConstellation(control);
+        options.playSound?.('select');
+        return;
+      }
+      if (name==='cast-constellation') {
+        const selected=Number(detail);
+        if (detail==='' || !api().canPick(s,selected,[])) return;
+        const card=layer.querySelector('.celestial-card[aria-pressed="true"]');
+        return resolveCast(s,item(s.pack.choices[selected]),'pick',selected,[],card || control);
+      }
+    }
     if (name==='buy-blocked') {
       options.playSound?.('error');
       options.toast?.(control?.dataset.reason || 'Unavailable');

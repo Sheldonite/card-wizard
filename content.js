@@ -35,7 +35,8 @@
     spell("star_" + id, name, "orb", 3, "Permanently raise " + hand + " by one level this run.", "level", hand);
   }
 
-  spell("witch_tally", "Witch’s Tally", "grimoire", 6, "For this run, every card you play banks +2 Chips on itself. It pays its whole tally when it scores. Cast again to bank 2 more per play.", "tally", 2);
+  spell("witch_tally", "Witch’s Tally", "grimoire", 6, "3 in 4 chance to destroy a random card in your deck. 1 in 4 chance to apply Negative, Polychrome, or Foil to a random Familiar without an edition.",
+    "witchTally", ["negative", "polychrome", "foil"]);
   spell("blue_ink", "Sapphire Ink", "potion", 3, "Give up to 2 cards the Bonus enhancement (+30 Chips when scored).", "enhance", "bonus", 1, 2);
   spell("red_ink", "Crimson Ink", "potion", 3, "Give up to 2 cards the Mult enhancement (+4 Mult when scored).", "enhance", "mult", 1, 2);
   spell("glasswork", "Glasswork", "orb", 3, "Turn 1 card into Glass. It doubles your Mult when scored, then has a 1 in 4 chance to break after the hand.", "enhance", "glass", 1, 1);
@@ -46,7 +47,7 @@
   spell("goldwake", "Goldwake", "orb", 3, "Change up to 3 cards into Diamonds.", "suit", "D", 1, 3);
   spell("ascend", "Ascend", "potion", 3, "Raise up to 2 cards by one rank. An Ace becomes a 2.", "rank", 1, 1, 2);
   spell("mirror_image", "Mirror Image", "orb", 4, "Add a permanent copy of 1 chosen card to your deck.", "copy", 1, 1, 1);
-  spell("unwrite", "Unwrite", "grimoire", 4, "Permanently remove up to 2 chosen cards from your deck.", "remove", null, 1, 2);
+  spell("unwrite", "Disintegrate", "grimoire", 4, "Permanently remove up to 2 chosen cards from your deck.", "remove", null, 1, 2);
   spell("alchemy", "Alchemy", "potion", 4, "Double your money, gaining up to $20.", "money", 20);
 
   function voucher(id, name, art, cost, description, value, power) {
@@ -77,7 +78,7 @@
   Object.assign(packs, market.packs);
 
   function get(id) {
-    return familiars[id] || spells[id] || vouchers[id] || packs[id];
+    return familiars[id] || spells[id] || vouchers[id] || packs[id] || market.retiredSpells[id];
   }
 
   const styleUrls = new Map();
