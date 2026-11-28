@@ -24,64 +24,82 @@
   const shard = '<path fill="#396f86" d="m7 7 15-4 7 6-6 17-12 4-7-11z"/><path fill="#91d7ed" d="m9 9 12-3 4 4-5 13-9 3-4-9z"/><path fill="#ebffdd" d="m10 10 9-2-5 7H9z"/>';
   const coin = '<path fill="#995825" d="m4 10 6-6h12l6 6v12l-6 6H10l-6-6z"/><path fill="#f7b54c" d="m6 11 5-5h10l5 5v9l-5 5H11l-5-5z"/><path fill="none" stroke="#ffe79e" stroke-width="2" d="m10 12 3-3h6l4 4v5l-5 4h-5l-3-4z"/><path fill="#fff0b5" d="m16 10 3 5-3 4-3-4z"/>';
 
+  // Kettle Hag (Drunkard): +1 extra discard each round (blindStart boil & discard steam pulse).
   function kettleHag(fx, facts) {
     const source = fx.source;
-    const card = fx.card;
-    const rim = fx.point(source,0,-9);
-    const charging = facts.event === "discard" && facts.charge?.stat === "retriggers" &&
-      facts.charge.before === 0 && facts.charge.after === 1;
-    if (charging) {
-      fx.sprite(kettle,"kettle-boil",source,source,{size:40,duration:520});
-      if (card) fx.trail(card,rim,{color:"#b1e8b0",arc:24,duration:210});
-      fx.sprite(lid,"kettle-lid",rim,fx.point(rim,4,-9),{size:37,delay:100,duration:250,rotation:12});
-      for (let i=0;i<3;i++) {
-        const side = (i-1)*9;
-        fx.sprite(bubble,"kettle-bubble",fx.point(rim,side/2,0),fx.point(rim,side,-24-i*3),
-          {size:9+i*2,arc:4,delay:135+i*58,duration:260});
-      }
+    const rim = fx.point(source, 0, -9);
+    const blindStart = facts.event === "blindStart" && facts.extraDiscards > 0;
+    const discardPulse = facts.event === "discard" && (facts.extraDiscards > 0 || facts.discards != null);
+    if (!blindStart && !discardPulse) return;
+    if (fx.still) {
+      fx.sprite(kettle, "kettle-boil", source, source, {size:40});
       return;
     }
-    if (facts.event !== "scoredCard" || !facts.retriggers || !card) return;
-    const edge = fx.point(card,-Math.min(26,(card.w || 50)*.34),-9);
-    const steamCard = steamCardFace(fx.cardFace);
-    fx.sprite(kettle,"kettle-release",source,source,{size:36,duration:260});
-    fx.sprite(lid,"kettle-lid",rim,fx.point(rim,-14,-20),{size:38,duration:230,rotation:-36});
-    fx.trail(rim,edge,{color:"#9de7c8",arc:30,width:4,duration:300});
-    fx.sprite(steamCard,"kettle-steam-double",rim,edge,{size:36,arc:30,rotation:-14,duration:300});
-    fx.sprite(steamCard,"kettle-steam-tap",edge,card,{size:36,arc:6,rotation:12,delay:230,duration:180});
-    fx.burst(card,{color:"#c4f5d8",count:5,reach:17,delay:335});
+    fx.sprite(kettle, blindStart ? "kettle-boil" : "kettle-release", source, source, {size:40, duration:460});
+    const card = fx.card || fx.cards?.[0];
+    if (discardPulse && card) fx.trail(card, rim, {color:"#9de7c8", arc:22, duration:210});
+    fx.sprite(lid, "kettle-lid", rim, fx.point(rim, blindStart ? 4 : -10, blindStart ? -9 : -16), {
+      size:36, delay:80, duration:240, rotation:blindStart ? 14 : -28
+    });
+    for (let i = 0; i < 3; i++) {
+      const side = (i - 1) * 9;
+      fx.sprite(bubble, "kettle-bubble", fx.point(rim, side / 2, 0), fx.point(rim, side, -24 - i * 3), {
+        size:9 + i * 2, arc:4, delay:110 + i * 52, duration:250
+      });
+    }
+    fx.burst(rim, {color:"#c4f5d8", count:4, reach:15, delay:250, duration:165});
   }
 
+  // Needle Crow (Ceremonial Dagger): blindStart sacrifice growth + hand Mult payoff.
   function needleCrow(fx, facts) {
-    if (facts.event !== "scoredCard" || !facts.pass || !facts.mult || !fx.card || !fx.mult) return;
-    const card = fx.card, mult = fx.mult;
-    const offset = Math.min(17,(card.w || 48)*.26);
-    const eye = fx.point(card,-offset,2), exit = fx.point(card,offset,-2);
-    fx.sprite(stitchNeedle,"crow-silver-needle",fx.source,eye,{size:32,arc:19,rotation:24,duration:195});
-    fx.trail(fx.source,eye,{color:"#c75270",arc:19,width:3,duration:195});
-    fx.trail(eye,exit,{color:"#ffd3c4",arc:-12,width:3,delay:152,duration:160});
-    fx.sprite(stitchNeedle,"crow-thread-pull",exit,mult,{size:27,arc:25,rotation:32,delay:232,duration:270});
-    fx.trail(exit,mult,{color:"#ed607f",arc:25,width:4,delay:232,duration:270});
-    fx.sprite(stitch,"crow-cross-stitch",mult,mult,{size:26,delay:434,duration:225});
+    const g = facts.growth;
+    if (facts.event === "blindStart" && g?.stat === "mult" && g.after > g.before) {
+      if (fx.still) {
+        fx.sprite(stitch, "crow-cross-stitch", fx.source, fx.source, {size:34});
+        return;
+      }
+      const victim = fx.neighbor || fx.point(fx.source, 34, 0);
+      fx.sprite(stitchNeedle, "crow-silver-needle", victim, fx.source, {size:32, arc:18, rotation:-26, duration:235});
+      fx.trail(victim, fx.source, {color:"#ed607f", arc:18, width:3.5, duration:235});
+      fx.sprite(stitch, "crow-cross-stitch", fx.source, fx.source, {size:28, delay:185, duration:250});
+      fx.burst(fx.source, {color:"#ffd0bd", count:5, reach:16, delay:240, duration:170});
+      return;
+    }
+    if (facts.event !== "hand" || !(facts.mult > 0)) return;
+    const target = fx.mult || fx.source;
+    if (fx.still) {
+      fx.sprite(stitch, "crow-cross-stitch", target, target, {size:34});
+      return;
+    }
+    const mid = fx.point(fx.source, 14, -8);
+    fx.sprite(stitchNeedle, "crow-silver-needle", fx.source, mid, {size:30, arc:14, rotation:20, duration:165});
+    fx.trail(fx.source, target, {color:"#ed607f", arc:24, width:4, delay:105, duration:270});
+    fx.sprite(stitchNeedle, "crow-thread-pull", mid, target, {size:28, arc:24, rotation:30, delay:105, duration:270});
+    fx.sprite(stitch, "crow-cross-stitch", target, target, {size:26, delay:310, duration:225});
   }
 
+  // Amber Magpie (Golden Ticket): +$4 on scoring Gold cards.
   function amberMagpie(fx, facts) {
-    if (facts.event !== "scoredCard" || (!facts.chips && !facts.money) || !fx.card) return;
-    const card = fx.card;
-    const clasp = fx.point(card,0,-12);
-    fx.sprite(beak,"magpie-gold-beak",fx.source,card,{size:34,arc:16,duration:215});
-    fx.sprite(amber,"magpie-amber-bead",card,clasp,{size:25,delay:142,duration:180,rotation:20});
-    fx.burst(clasp,{color:"#ffc06a",count:4,reach:13,delay:266,duration:170});
-    if (facts.chips && fx.chips) {
-      fx.trail(clasp,fx.chips,{color:"#a5dfe7",arc:24,width:3,delay:275,duration:295});
-      fx.sprite(shard,"magpie-blue-shard",clasp,fx.chips,{size:20,arc:24,rotation:-60,delay:275,duration:295});
+    if (facts.event !== "scoredCard" || !(facts.money > 0)) return;
+    const card = fx.card || fx.source;
+    const purse = fx.money || fx.source;
+    const clasp = fx.point(card, 0, -10);
+    if (fx.still) {
+      fx.sprite(coin, "magpie-gilded-coin", card, card, {size:34});
+      return;
     }
-    if (facts.money && fx.money) {
-      fx.trail(clasp,fx.money,{color:"#efb35d",arc:-17,width:3,delay:275,duration:330});
-      fx.sprite(coin,"magpie-gilded-coin",clasp,fx.money,{size:22,arc:-17,rotation:60,delay:275,duration:330});
+    fx.sprite(beak, "magpie-gold-beak", fx.source, card, {size:34, arc:16, duration:205});
+    fx.sprite(amber, "magpie-amber-bead", card, clasp, {size:24, delay:130, duration:175, rotation:20});
+    fx.burst(clasp, {color:"#ffc06a", count:4, reach:13, delay:230, duration:165});
+    const coins = Math.min(3, Math.max(1, Math.ceil(facts.money / 2)));
+    for (let i = 0; i < coins; i++) {
+      const delay = 235 + i * 65;
+      fx.trail(clasp, purse, {color:"#efb35d", arc:-16 - i * 8, width:3, delay, duration:305});
+      fx.sprite(coin, "magpie-gilded-coin", clasp, purse, {size:22, arc:-16 - i * 8, rotation:60, delay, duration:305});
     }
+    fx.burst(purse, {color:"#ffe79e", count:4, reach:12, delay:520, duration:150});
   }
   registry.register("kettle_hag",kettleHag);
   registry.register("needle_crow",needleCrow);
   registry.register("amber_magpie",amberMagpie);
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);

@@ -1,0 +1,818 @@
+/* Card Wizard — Ceremonial Full-Stage Booster Pack Themes (Pure CSS + Inline SVG, Standalone Safe) */
+
+/* ==========================================================================
+   Shared Full-Stage Frame & Ornaments
+   ========================================================================== */
+.cw-dialog[data-page="pack"][data-pack-theme]:not([data-pack-theme=""]) {
+  --stage-font: Georgia, "Times New Roman", serif;
+  --stage-accent: #f3c875;
+  --stage-accent-soft: #f3c87544;
+  --stage-border: #8b745d66;
+  --stage-card-bg: linear-gradient(155deg, #3b2d44, #221a2d);
+  --stage-card-rim: #b29674;
+  --stage-surface-top: #171222c4;
+  --stage-surface-bottom: linear-gradient(#241c30ee, #151120f5);
+  box-shadow: none;
+}
+
+.cw-dialog[data-page="pack"][data-pack-theme]:not([data-pack-theme=""]) > .cw-head {
+  position: relative;
+  z-index: 2;
+  background: var(--stage-surface-top);
+  border-bottom: 1px solid var(--stage-border);
+}
+
+.cw-dialog[data-page="pack"][data-pack-theme]:not([data-pack-theme=""]) > .cw-head .cw-kicker {
+  color: var(--stage-accent);
+  font-family: var(--sans, "Trebuchet MS", Arial, sans-serif);
+  letter-spacing: .16em;
+}
+
+.cw-dialog[data-page="pack"][data-pack-theme]:not([data-pack-theme=""]) > .cw-head h2 {
+  color: #fff2d6;
+  font-family: var(--stage-font);
+  font-weight: 600;
+  letter-spacing: -.018em;
+  text-shadow: 0 2px 18px var(--stage-accent-soft);
+}
+
+.cw-dialog[data-page="pack"][data-pack-theme]:not([data-pack-theme=""]) > .cw-body {
+  position: relative;
+  overflow-x: hidden;
+}
+
+.cw-dialog[data-page="pack"][data-pack-theme]:not([data-pack-theme=""]) > .cw-footer {
+  position: relative;
+  z-index: 2;
+  background: var(--stage-surface-bottom);
+  border-top: 1px solid var(--stage-border);
+}
+
+.cw-dialog[data-page="pack"][data-pack-theme]:not([data-pack-theme=""]) .pack-remaining {
+  border-color: var(--stage-card-rim);
+  color: var(--stage-accent);
+  background: color-mix(in srgb, var(--stage-accent) 12%, #1d1629);
+}
+
+.pack-stage {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.pack-stage-ornament {
+  position: absolute;
+  inset: -12px 0 auto;
+  width: 100%;
+  height: clamp(110px, 24dvh, 210px);
+  z-index: -1;
+  pointer-events: none;
+  opacity: .9;
+}
+
+.pack-stage .pack-slot .cw-offer.pack-stage-offer {
+  position: relative;
+  border: 2px solid var(--stage-card-rim);
+  border-radius: 10px;
+  background: var(--stage-card-bg);
+  box-shadow:
+    inset 0 1px rgba(255, 245, 224, .12),
+    0 5px #100b19,
+    0 14px 28px rgba(7, 4, 15, .58);
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.pack-stage .pack-slot:is(:hover, :focus-within, .chosen) .cw-offer.pack-stage-offer {
+  border-color: var(--stage-accent);
+  box-shadow:
+    inset 0 1px rgba(255, 248, 232, .22),
+    0 0 22px var(--stage-accent-soft),
+    0 7px #0d0815,
+    0 18px 34px rgba(5, 3, 12, .7);
+}
+
+.pack-stage .pack-slot .cw-offer:focus-within {
+  outline: none;
+}
+
+.cw-dialog[data-page="pack"][data-pack-theme] :focus-visible {
+  outline: 2px solid var(--stage-accent);
+  outline-offset: 3px;
+}
+
+/* ==========================================================================
+   1. Familiar Packs — Warm Twilight Gilded-Nest Stage
+   ========================================================================== */
+.cw-backdrop:has(> .cw-dialog[data-pack-theme="familiar"]) {
+  background: #170d1c;
+}
+
+.cw-dialog[data-page="pack"][data-pack-theme="familiar"] {
+  --stage-accent: #f8d58c;
+  --stage-accent-soft: #f5b95b52;
+  --stage-border: #cfa46352;
+  --stage-card-bg: linear-gradient(160deg, #3c2638, #24162a 62%, #1d1223);
+  --stage-card-rim: #b88f5d;
+  --stage-surface-top: #1d1122cc;
+  --stage-surface-bottom: linear-gradient(#2c1b2df0, #19101ff7);
+  background:
+    radial-gradient(ellipse 68% 46% at 50% 82%, #7d472e52, transparent 68%),
+    radial-gradient(ellipse 52% 42% at 18% 22%, #592d4e4f, transparent 64%),
+    radial-gradient(ellipse 54% 40% at 84% 18%, #6340294a, transparent 62%),
+    radial-gradient(circle at 50% 42%, #3a2339 0%, #241428 48%, #140b18 100%);
+}
+
+.pack-stage-familiar .pack-slot {
+  width: clamp(148px, 18.5vw, 226px);
+}
+
+.pack-stage-familiar .pack-familiar-preview {
+  height: clamp(104px, 21dvh, 178px);
+  margin: 2px auto 8px;
+  position: relative;
+  filter: drop-shadow(0 6px 14px rgba(10, 4, 18, .62));
+}
+
+.pack-stage-familiar .pack-slot > .cw-offer.pack-offer-familiar[data-rarity] {
+  border-color: color-mix(in srgb, var(--rarity-color) 62%, #684d5e);
+  background:
+    radial-gradient(ellipse 85% 48% at 50% 18%, color-mix(in srgb, var(--rarity-color) 20%, transparent), transparent 72%),
+    linear-gradient(160deg, #3b2638, #221528 65%, #1b1121);
+}
+
+.pack-stage-familiar .pack-slot:is(:hover, :focus-within, .chosen) > .cw-offer.pack-offer-familiar[data-rarity] {
+  border-color: var(--rarity-color);
+  box-shadow:
+    inset 0 1px rgba(255, 245, 224, .22),
+    0 0 24px color-mix(in srgb, var(--rarity-color) 42%, transparent),
+    0 7px #0e0715,
+    0 18px 34px rgba(7, 3, 14, .7);
+}
+
+.pack-stage-familiar .pack-offer-familiar .cw-item-type {
+  align-self: center;
+  padding: 2px 8px;
+  margin-bottom: 4px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--rarity-color, #d5b4f5) 45%, #584562);
+  background: color-mix(in srgb, var(--rarity-color, #d5b4f5) 14%, #1a1024);
+  font-size: 10px;
+  letter-spacing: .12em;
+}
+
+.pack-stage-familiar .pack-offer-familiar p {
+  color: #efe1d1;
+  font-size: 12.5px;
+  line-height: 1.42;
+  text-align: center;
+}
+
+/* Covenant Pill inside Familiar Pack */
+.pack-covenant-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 3px 0 6px;
+}
+
+.pack-covenant-pill {
+  --covenant-color: #c2a1e8;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--covenant-color) 55%, #55425f);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--covenant-color) 16%, #241830), #1a1224);
+  color: #f6ecd9;
+  font: 600 10.5px/1.3 var(--sans, "Trebuchet MS", Arial, sans-serif);
+  white-space: nowrap;
+}
+
+.pack-covenant-icon {
+  font-style: normal;
+  color: var(--covenant-color);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.pack-covenant-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pack-covenant-count {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #140e1c;
+  color: var(--covenant-color);
+  font: 700 9.5px/1.35 var(--mono, "Cascadia Mono", Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.pack-covenant-pill.will-activate {
+  border-color: color-mix(in srgb, var(--covenant-color) 88%, #fff4d2);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--covenant-color) 42%, transparent);
+}
+
+.pack-covenant-pill.will-activate .pack-covenant-count {
+  background: color-mix(in srgb, var(--covenant-color) 32%, #1a1126);
+  color: #fff6dc;
+}
+
+/* ==========================================================================
+   2. Spectral Packs — Abyssal Violet/Cyan Rift Stage
+   ========================================================================== */
+.cw-backdrop:has(> .cw-dialog[data-pack-theme="spectral"]) {
+  background: #0a0c1b;
+}
+
+.cw-dialog[data-page="pack"][data-pack-theme="spectral"] {
+  --stage-accent: #a6eeff;
+  --stage-accent-soft: #7bd8ff52;
+  --stage-border: #6ea8d64f;
+  --stage-card-bg: linear-gradient(162deg, #1b2240f0, #13122af5 65%, #191130f5);
+  --stage-card-rim: #6c8db8;
+  --stage-surface-top: #0c1022d4;
+  --stage-surface-bottom: linear-gradient(#14172df2, #0a0c1af7);
+  background:
+    radial-gradient(ellipse 36% 74% at 50% 42%, #4a2a8255, transparent 66%),
+    radial-gradient(ellipse 68% 42% at 50% 10%, #1d577c45, transparent 64%),
+    repeating-linear-gradient(90deg, transparent 0 44px, rgba(145, 224, 255, .025) 44px 46px, transparent 46px 96px),
+    radial-gradient(ellipse at 50% 48%, #1e183d 0%, #111127 56%, #080914 100%);
+}
+
+.cw-dialog[data-page="pack"][data-pack-theme="spectral"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse at center, transparent 48%, rgba(6, 5, 16, .68) 100%);
+}
+
+.cw-dialog[data-page="pack"][data-pack-theme="spectral"] .cw-pack-hand.pack-hand-spectral {
+  border-color: #5b7aa8;
+  background: radial-gradient(ellipse at bottom, #26294b, #141529 80%);
+  box-shadow: inset 0 1px rgba(166, 238, 255, .14), 0 0 18px rgba(74, 42, 130, .28);
+}
+
+/* ==========================================================================
+   3. Spell Packs — Arcane Parchment Writing-Desk Stage
+   ========================================================================== */
+.cw-backdrop:has(> .cw-dialog[data-pack-theme="spell"]) {
+  background: #0e1619;
+}
+
+.cw-dialog[data-page="pack"][data-pack-theme="spell"] {
+  --stage-accent: #8cf0cf;
+  --stage-accent-soft: #6adcb84a;
+  --stage-border: #8eb59e4d;
+  --stage-card-bg: linear-gradient(160deg, #213031f2, #1a212bf5 62%, #201c2bf5);
+  --stage-card-rim: #789e92;
+  --stage-surface-top: #111b1fd1;
+  --stage-surface-bottom: linear-gradient(#1a252af2, #10161cf7);
+  background:
+    radial-gradient(ellipse 64% 48% at 50% 34%, #3c544840, transparent 66%),
+    radial-gradient(ellipse 46% 36% at 84% 16%, #8c663238, transparent 62%),
+    repeating-linear-gradient(0deg, transparent 0 28px, rgba(235, 212, 162, .024) 28px 29px),
+    radial-gradient(ellipse at 50% 45%, #233234 0%, #172026 55%, #0e1318 100%);
+}
+
+.cw-dialog[data-page="pack"][data-pack-theme="spell"] .cw-pack-hand.pack-hand-spell {
+  border-color: #6f9484;
+  background: radial-gradient(ellipse at bottom, #273938, #161f24 80%);
+  box-shadow: inset 0 1px rgba(140, 240, 207, .14), 0 0 16px rgba(24, 56, 48, .35);
+}
+
+/* ==========================================================================
+   4. Standard Playing Card Packs — Velvet Traveler's Satchel Stage
+   ========================================================================== */
+.cw-backdrop:has(> .cw-dialog[data-pack-theme="standard"]) {
+  background: #170c14;
+}
+
+.cw-dialog[data-page="pack"][data-pack-theme="standard"] {
+  --stage-accent: #f4d395;
+  --stage-accent-soft: #e6b4654d;
+  --stage-border: #bd946554;
+  --stage-card-bg: linear-gradient(158deg, #3c2130f2, #251624f5 65%, #1d111df5);
+  --stage-card-rim: #b89166;
+  --stage-surface-top: #1d0f19cf;
+  --stage-surface-bottom: linear-gradient(#2c1825f2, #180d16f7);
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 46%, #682b444f, transparent 66%),
+    radial-gradient(ellipse 48% 36% at 16% 80%, #5c362640, transparent 60%),
+    repeating-linear-gradient(135deg, transparent 0 18px, rgba(244, 211, 149, .022) 18px 19px),
+    radial-gradient(ellipse at 50% 44%, #3d1d2d 0%, #24121d 55%, #130911 100%);
+}
+
+.pack-stage-standard .pack-slot {
+  width: clamp(142px, 17.5vw, 214px);
+}
+
+.pack-stage-standard .pack-offer-standard .card-display {
+  height: clamp(114px, 21dvh, 178px);
+  margin-bottom: 8px;
+}
+
+.pack-stage-standard .pack-offer-standard h3 {
+  text-align: center;
+  color: #fcebd0;
+}
+
+.pack-stage-standard .pack-offer-standard p {
+  text-align: center;
+  color: #e4d2d9;
+}
+
+/* Standard Card Deck Context Badge */
+.pack-deck-context {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 5px;
+  margin: 4px 0 7px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid #96725b80;
+  background: #1b0f19cc;
+  color: #ebd9cf;
+  font: 700 11px/1.25 var(--mono, "Cascadia Mono", Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.pack-ctx-suit {
+  color: #d6e4f7;
+}
+
+.pack-ctx-suit.is-red {
+  color: #ff9ea8;
+}
+
+.pack-ctx-sep {
+  color: #9e818c;
+}
+
+.pack-ctx-rank {
+  color: #f6d899;
+}
+
+.pack-ctx-stone {
+  color: #d4c6dc;
+}
+
+/* ==========================================================================
+   Spell & Spectral Metadata Pills (Targeting + Risk / Downside Callouts)
+   ========================================================================== */
+.pack-spell-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 3px 0 6px;
+}
+
+.pack-target-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--stage-accent) 42%, #594b6b);
+  background: color-mix(in srgb, var(--stage-accent) 12%, #191526);
+  color: color-mix(in srgb, var(--stage-accent) 85%, #ffffff);
+  font: 700 10px/1.3 var(--mono, "Cascadia Mono", Consolas, monospace);
+  letter-spacing: .03em;
+  white-space: nowrap;
+}
+
+.pack-target-tag.is-instant {
+  border-color: #d6b67275;
+  color: #ffe3a3;
+}
+
+.pack-risk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid #e68c65;
+  background: linear-gradient(135deg, #4b1f29, #311521);
+  color: #ffd7c2;
+  font: 700 10.5px/1.25 var(--sans, "Trebuchet MS", Arial, sans-serif);
+  letter-spacing: .015em;
+  box-shadow: inset 0 1px rgba(255, 224, 194, .12), 0 1px 4px rgba(10, 3, 12, .5);
+}
+
+.pack-risk-pill.pack-risk-high {
+  border-color: #ff7e92;
+  background: linear-gradient(135deg, #621c30, #3b1224);
+  color: #ffe4e9;
+}
+
+.pack-risk-pill .pack-risk-icon {
+  color: #ffd176;
+}
+
+/* Keep downside dollar tags clean inside the warning pill */
+.pack-risk-pill .stat-money,
+.pack-preview-risk .stat-money {
+  color: inherit;
+  font-weight: 800;
+}
+
+.pack-risk-pill .stat-money::before,
+.pack-preview-risk .stat-money::before {
+  display: none;
+}
+
+/* ==========================================================================
+   Live Spell Target Preview Bar (Docked in .cw-pack-hand)
+   ========================================================================== */
+.pack-stage-hand .spell-hand-heading {
+  grid-column: 1 / -1;
+}
+
+.pack-spell-preview {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px 8px;
+  min-height: 28px;
+  margin: 2px 0 4px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--stage-accent, #8cf0cf) 38%, #4b405a);
+  background: linear-gradient(110deg, #171c27e8, #1d182be8);
+  color: #e9e0ee;
+  font: 600 11.5px/1.3 var(--sans, "Trebuchet MS", Arial, sans-serif);
+}
+
+.pack-spell-preview.is-idle {
+  border-style: dashed;
+  border-color: #6a5e7880;
+  background: #1714229e;
+  color: #beb1ca;
+}
+
+.pack-spell-preview.is-ready {
+  border-color: var(--stage-accent, #8cf0cf);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--stage-accent, #8cf0cf) 26%, transparent);
+}
+
+.pack-spell-preview.is-invalid {
+  border-color: #e56d7f;
+  background: linear-gradient(110deg, #321825ee, #221422ee);
+}
+
+.pack-preview-spell {
+  color: var(--stage-accent, #f3c875);
+  font-family: var(--stage-font, Georgia, serif);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pack-preview-hint {
+  color: #d6cadc;
+}
+
+.pack-preview-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 6px;
+}
+
+.pack-preview-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid #6f6282;
+  background: #231e33;
+  color: #f6eedf;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.pack-preview-chip.is-source {
+  border-color: #f597d0;
+  background: #3d1d39;
+}
+
+.pack-preview-chip.is-invalid {
+  border-color: #f07285;
+  background: #481825;
+  color: #ffd9df;
+}
+
+.pack-preview-card {
+  font-family: var(--mono, "Cascadia Mono", Consolas, monospace);
+  color: #eef5ff;
+}
+
+.pack-preview-card.is-red {
+  color: #ff9ba5;
+}
+
+.pack-preview-swap {
+  color: var(--stage-accent, #a6eeff);
+  font-weight: 700;
+}
+
+.pack-preview-outcome {
+  color: #e6f5eb;
+}
+
+.pack-preview-note {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #2b233a;
+  color: #dfcfed;
+  font: 700 10px/1.3 var(--mono, "Cascadia Mono", Consolas, monospace);
+}
+
+.pack-preview-note.is-warn {
+  background: #541c2c;
+  color: #ffd3da;
+}
+
+.pack-preview-risk {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid #e68c6599;
+  background: #471c28;
+  color: #ffd7c2;
+  font: 700 10px/1.3 var(--sans, "Trebuchet MS", Arial, sans-serif);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Opening Ceremony Reveals (Animated only when motion is allowed)
+   ========================================================================== */
+.pack-stage-reveal {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .pack-stage-reveal {
+    position: absolute;
+    inset: -6% 0;
+    z-index: 4;
+    display: block;
+    pointer-events: none;
+  }
+
+  /* Familiar Egg Cracking-Shell Burst */
+  body:not(.still) .pack-reveal-shell .shell-flash {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: clamp(120px, 24vw, 280px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff5cbde 0%, #f5ba5e80 28%, #c96f4a24 58%, transparent 74%);
+    animation: pack-shell-glow var(--stage-reveal-duration, 650ms) ease-out var(--stage-reveal-age, 0ms) both;
+  }
+
+  body:not(.still) .pack-reveal-shell .shell-half {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: clamp(64px, 9vw, 118px);
+    aspect-ratio: .78;
+    border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%;
+    border: 2px solid #ffe4a9;
+    background:
+      radial-gradient(circle at 38% 32%, #fff3cf, #d8a661 48%, #6d4048 92%);
+    box-shadow: 0 0 18px rgba(246, 198, 108, .48);
+  }
+
+  body:not(.still) .pack-reveal-shell .shell-left {
+    clip-path: polygon(0 0, 56% 0, 44% 28%, 58% 52%, 42% 76%, 54% 100%, 0 100%);
+    animation: pack-shell-split-left var(--stage-reveal-duration, 650ms) cubic-bezier(.18, .72, .28, 1) var(--stage-reveal-age, 0ms) both;
+  }
+
+  body:not(.still) .pack-reveal-shell .shell-right {
+    clip-path: polygon(56% 0, 100% 0, 100% 100%, 54% 100%, 42% 76%, 58% 52%, 44% 28%);
+    animation: pack-shell-split-right var(--stage-reveal-duration, 650ms) cubic-bezier(.18, .72, .28, 1) var(--stage-reveal-age, 0ms) both;
+  }
+
+  /* Spectral Rift Bloom */
+  body:not(.still) .pack-reveal-spectral {
+    background:
+      radial-gradient(ellipse 8% 58% at 50% 48%, #e2fbffde 0%, #83e1ff80 32%, #7444d638 62%, transparent 80%),
+      radial-gradient(ellipse 46% 26% at 50% 48%, #8f63ff44, transparent 70%);
+    animation: pack-rift-bloom var(--stage-reveal-duration, 650ms) ease-out var(--stage-reveal-age, 0ms) both;
+  }
+
+  /* Spell Scroll Unfurl */
+  body:not(.still) .pack-reveal-spell {
+    background:
+      linear-gradient(90deg, transparent 15%, #9cf2d554 44%, #fff3ca99 50%, #9cf2d554 56%, transparent 85%);
+    animation: pack-scroll-unfurl var(--stage-reveal-duration, 650ms) ease-out var(--stage-reveal-age, 0ms) both;
+  }
+
+  /* Standard Satchel Clasp Gleam */
+  body:not(.still) .pack-reveal-standard {
+    background:
+      radial-gradient(ellipse 32% 16% at 50% 48%, #ffeab8c9 0%, #e4ad5c52 44%, transparent 74%);
+    animation: pack-satchel-gleam var(--stage-reveal-duration, 650ms) ease-out var(--stage-reveal-age, 0ms) both;
+  }
+}
+
+@keyframes pack-shell-glow {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.38); }
+  32% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.42); }
+}
+
+@keyframes pack-shell-split-left {
+  0% { opacity: .95; transform: translate(-50%, -50%) scale(.92); }
+  30% { opacity: 1; transform: translate(-64%, -54%) rotate(-10deg); }
+  100% { opacity: 0; transform: translate(-155%, -68%) rotate(-34deg) scale(.62); }
+}
+
+@keyframes pack-shell-split-right {
+  0% { opacity: .95; transform: translate(-50%, -50%) scale(.92); }
+  30% { opacity: 1; transform: translate(-36%, -54%) rotate(10deg); }
+  100% { opacity: 0; transform: translate(55%, -68%) rotate(34deg) scale(.62); }
+}
+
+@keyframes pack-rift-bloom {
+  0% { opacity: 0; transform: scaleX(.18) scaleY(.7); }
+  35% { opacity: .95; transform: scaleX(1.1) scaleY(1.04); }
+  100% { opacity: 0; transform: scaleX(1.65) scaleY(1.12); }
+}
+
+@keyframes pack-scroll-unfurl {
+  0% { opacity: 0; transform: scaleX(.08); }
+  35% { opacity: .92; transform: scaleX(1.02); }
+  100% { opacity: 0; transform: scaleX(1.32); }
+}
+
+@keyframes pack-satchel-gleam {
+  0% { opacity: 0; transform: scale(.45); }
+  40% { opacity: .9; transform: scale(1.08); }
+  100% { opacity: 0; transform: scale(1.38); }
+}
+
+/* ==========================================================================
+   Reduced Motion & Still Mode Compliance
+   ========================================================================== */
+body.still .pack-stage-reveal,
+body.still .pack-stage .pack-slot {
+  animation: none !important;
+}
+
+body.still .pack-stage-reveal {
+  display: none !important;
+}
+
+body.still .pack-stage .cw-offer.pack-stage-offer {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pack-stage-reveal {
+    display: none !important;
+    animation: none !important;
+  }
+  .pack-stage .pack-slot,
+  .pack-stage .cw-offer.pack-stage-offer {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ==========================================================================
+   High Contrast Mode
+   ========================================================================== */
+body.high-contrast .cw-dialog[data-page="pack"][data-pack-theme] {
+  background: #0c0a14;
+}
+
+body.high-contrast .pack-stage .pack-slot .cw-offer.pack-stage-offer {
+  background: #171324;
+  border-width: 2px;
+  border-color: var(--stage-accent, #ffe399);
+  color: #ffffff;
+}
+
+body.high-contrast .pack-stage .pack-slot .cw-offer.pack-stage-offer p {
+  color: #f7f2fa;
+}
+
+body.high-contrast .pack-risk-pill {
+  background: #2f0915;
+  border-width: 2px;
+  border-color: #ff8ca0;
+  color: #ffffff;
+}
+
+body.high-contrast .pack-deck-context,
+body.high-contrast .pack-spell-preview,
+body.high-contrast .pack-covenant-pill {
+  background: #120f1c;
+  border-color: #f3d796;
+  color: #ffffff;
+}
+
+body.high-contrast .pack-ctx-suit {
+  color: #9ed2ff;
+}
+
+body.high-contrast .pack-ctx-suit.is-red {
+  color: #ff99a8;
+}
+
+/* ==========================================================================
+   Responsive Narrow Mobile Viewports (<= 650px & Landscape)
+   ========================================================================== */
+@media (max-width: 650px) {
+  .pack-stage-ornament {
+    height: 92px;
+    opacity: .65;
+  }
+
+  .pack-stage-familiar .pack-slot,
+  .pack-stage-standard .pack-slot {
+    width: clamp(134px, 45%, 184px);
+    --drop: 0px !important;
+    --tilt: 0deg !important;
+  }
+
+  .pack-stage-familiar .pack-familiar-preview,
+  .pack-stage-standard .pack-offer-standard .card-display {
+    height: clamp(86px, 17dvh, 132px);
+  }
+
+  .pack-deck-context {
+    padding: 2px 5px;
+    font-size: 10px;
+  }
+
+  .pack-covenant-pill {
+    font-size: 9.5px;
+    padding: 2px 6px 2px 5px;
+  }
+
+  .pack-spell-preview {
+    padding: 3px 6px;
+    font-size: 10.5px;
+    gap: 3px 5px;
+  }
+
+  .pack-preview-chip {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+
+  .pack-risk-pill,
+  .pack-target-tag {
+    font-size: 9.5px;
+    padding: 1px 5px;
+  }
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  .casting-pack .pack-stage .pack-slot .pack-spell-tags {
+    grid-column: 2 / -1;
+    margin: 2px 0;
+  }
+
+  .casting-pack .pack-stage .pack-slot .cw-offer.pack-stage-offer {
+    border-radius: 8px;
+  }
+}
+
+@media (max-height: 515px) and (orientation: landscape) {
+  .pack-stage-ornament {
+    display: none;
+  }
+
+  .pack-stage-familiar .pack-familiar-preview,
+  .pack-stage-standard .pack-offer-standard .card-display {
+    height: clamp(68px, 20dvh, 112px);
+    margin-bottom: 4px;
+  }
+
+  .pack-spell-preview {
+    min-height: 22px;
+    margin-block: 1px 2px;
+    padding: 2px 6px;
+    font-size: 10px;
+  }
+}

@@ -8,6 +8,12 @@
   const getFamiliars = () =>
     getContent()?.familiars || root.CWFamiliars?.definitions || (nodeRequire && nodeRequire("./familiars.js").definitions) || {};
 
+  function getAllSpells(marketApi) {
+    const content = getContent();
+    const market = getMarket();
+    return { ...(content?.spells || {}), ...(market?.spells || {}), ...(marketApi?.spells || {}) };
+  }
+
   const COVENANT_ORDER = [
     "night_owls",
     "hearth_cats",
@@ -25,7 +31,10 @@
       color: "#8cc9ee",
       perk: "+25 Chips per hand",
       required: 2,
-      bonus: Object.freeze({ chips: 25 })
+      bonus: Object.freeze({ chips: 25 }),
+      tier2Required: 4,
+      tier2Perk: "×1.5 Mult per hand",
+      tier2Bonus: Object.freeze({ xmult: 1.5 })
     }),
     hearth_cats: Object.freeze({
       id: "hearth_cats",
@@ -34,7 +43,10 @@
       color: "#f49aaa",
       perk: "-$1 shop reroll (min $0)",
       required: 2,
-      bonus: Object.freeze({ rerollDiscount: 1 })
+      bonus: Object.freeze({ rerollDiscount: 1 }),
+      tier2Required: 4,
+      tier2Perk: "-$2 total reroll & 2× Cat's Favor sale odds",
+      tier2Bonus: Object.freeze({ rerollDiscount: 2, catSaleMultiplier: 2 })
     }),
     lantern_keepers: Object.freeze({
       id: "lantern_keepers",
@@ -43,7 +55,10 @@
       color: "#f3c875",
       perk: "+4 Mult per hand",
       required: 2,
-      bonus: Object.freeze({ mult: 4 })
+      bonus: Object.freeze({ mult: 4 }),
+      tier2Required: 4,
+      tier2Perk: "×1.5 Mult on opening & final hand",
+      tier2Bonus: Object.freeze({ edgeXmult: 1.5 })
     }),
     moon_botanists: Object.freeze({
       id: "moon_botanists",
@@ -52,7 +67,10 @@
       color: "#86dabd",
       perk: "+$2 payout on blind clear",
       required: 2,
-      bonus: Object.freeze({ payout: 2 })
+      bonus: Object.freeze({ payout: 2 }),
+      tier2Required: 4,
+      tier2Perk: "+$5 payout & ×1.4 Mult when 2+ enhanced cards score",
+      tier2Bonus: Object.freeze({ payout: 5, enhancedXmult: 1.4 })
     }),
     tome_wardens: Object.freeze({
       id: "tome_wardens",
@@ -61,7 +79,10 @@
       color: "#c2a1e8",
       perk: "+15 Chips & +2 Mult per hand",
       required: 2,
-      bonus: Object.freeze({ chips: 15, mult: 2 })
+      bonus: Object.freeze({ chips: 15, mult: 2 }),
+      tier2Required: 4,
+      tier2Perk: "×1.25 Mult per hand & +$2 when casting a Spell",
+      tier2Bonus: Object.freeze({ xmult: 1.25, castCash: 2 })
     }),
     gilded_guild: Object.freeze({
       id: "gilded_guild",
@@ -70,7 +91,10 @@
       color: "#e7c489",
       perk: "+$3 payout on blind clear",
       required: 2,
-      bonus: Object.freeze({ payout: 3 })
+      bonus: Object.freeze({ payout: 3 }),
+      tier2Required: 4,
+      tier2Perk: "+$6 payout & +$3 interest cap",
+      tier2Bonus: Object.freeze({ payout: 6, interestCap: 3 })
     })
   });
 
@@ -141,6 +165,112 @@
     ["tome_wardens", /\b(merlin|grimoire|folio|book|ink|inkwell|scribe|quill|reader|mage|warden|coven|printer|oracle|paper|parchment|tutor|tome|lich)\b/i],
     ["gilded_guild", /\b(gilded|gold|golden|coin|broker|bounty|vault|amber|ledger|chamberlain|ivory|crown|pearl|ruby|copper|alabaster|citrine|jasper|porcelain)\b/i]
   ];
+
+  // 10 Curated Deterministic Alchemical Spell Recipes
+  const SUIT_SPELLS = Object.freeze(["heartfire", "thorncall", "duskwater", "goldwake"]);
+
+  const RECIPES = Object.freeze([
+    Object.freeze({
+      id: "alchemical_glass",
+      name: "Tempered Glass",
+      matchType: "pair",
+      ingredients: Object.freeze(["blue_ink", "red_ink"]),
+      result: "glasswork",
+      kind: "spell",
+      formula: "Sapphire Ink + Crimson Ink",
+      clue: "Fuse two colored enhancement inks."
+    }),
+    Object.freeze({
+      id: "prismatic_blend",
+      name: "Prismatic Blend",
+      matchType: "distinct_any_two",
+      ingredients: SUIT_SPELLS,
+      result: "prism_dye",
+      kind: "spell",
+      formula: "Any 2 distinct Suit spells",
+      clue: "Combine two different suit-changing spells."
+    }),
+    Object.freeze({
+      id: "gilded_steel",
+      name: "Gilded Stamp",
+      matchType: "pair",
+      ingredients: Object.freeze(["iron_skin", "sunwash"]),
+      result: "coin_stamp",
+      kind: "spectral",
+      formula: "Iron Skin + Sunwash",
+      clue: "Temper Steel magic with molten Gold."
+    }),
+    Object.freeze({
+      id: "eternal_stone",
+      name: "Runed Cornerstone",
+      matchType: "pair",
+      ingredients: Object.freeze(["basalt_imprint", "iron_skin"]),
+      result: "cornerstone",
+      kind: "spectral",
+      formula: "Basalt Imprint + Iron Skin",
+      clue: "Bind heavy Stone with forged Steel."
+    }),
+    Object.freeze({
+      id: "lucky_star",
+      name: "Comet's Favor",
+      matchType: "pair",
+      ingredients: Object.freeze(["rabbit_chalk", "alchemy"]),
+      result: "jackpot_comet",
+      kind: "spectral",
+      formula: "Rabbit Chalk + Alchemy",
+      clue: "Pair good fortune with gold-doubling transmutation."
+    }),
+    Object.freeze({
+      id: "rank_alchemy",
+      name: "Balanced Stencil",
+      matchType: "pair",
+      ingredients: Object.freeze(["ascend", "turnback"]),
+      result: "rank_stencil",
+      kind: "spell",
+      formula: "Ascend + Turnback",
+      clue: "Merge raising and lowering rank magics."
+    }),
+    Object.freeze({
+      id: "astral_convergence",
+      name: "Astral Convergence",
+      matchType: "constellation_pair",
+      ingredients: Object.freeze([]),
+      result: "threefold_moon",
+      kind: "spectral",
+      formula: "Any 2 Constellations",
+      clue: "Align any two Constellations in the cauldron."
+    }),
+    Object.freeze({
+      id: "shattered_mirror",
+      name: "Shattered Reflection",
+      matchType: "pair",
+      ingredients: Object.freeze(["mirror_image", "unwrite"]),
+      result: "mantle_exchange",
+      kind: "spectral",
+      formula: "Mirror Image + Disintegrate",
+      clue: "Shatter a copying spell with destruction."
+    }),
+    Object.freeze({
+      id: "spectral_foil",
+      name: "Silvered Mirror",
+      matchType: "pair",
+      ingredients: Object.freeze(["blue_ink", "mirror_image"]),
+      result: "silver_beam",
+      kind: "spectral",
+      formula: "Sapphire Ink + Mirror Image",
+      clue: "Coat a reflection in sapphire chips ink."
+    }),
+    Object.freeze({
+      id: "crimson_hologram",
+      name: "Crimson Shimmer",
+      matchType: "pair",
+      ingredients: Object.freeze(["red_ink", "mirror_image"]),
+      result: "shimmer_cut",
+      kind: "spectral",
+      formula: "Crimson Ink + Mirror Image",
+      clue: "Coat a reflection in crimson mult ink."
+    })
+  ]);
 
   const CURSE_ORDER = ["moonlit_tax", "swift_cast", "gilded_edge", "glass_nerves"];
 
@@ -258,15 +388,45 @@
     return parsed.instance || parsed.id;
   }
 
-  function publicCovenant(cov) {
-    return cov ? { id: cov.id, name: cov.name, icon: cov.icon, color: cov.color, perk: cov.perk } : null;
+  function isKnownNonFamiliar(defOrId, id) {
+    if (typeof defOrId === "object" && defOrId && defOrId.kind && defOrId.kind !== "familiar") return true;
+    if (id.startsWith("card_")) return true;
+    const content = getContent();
+    if (content) {
+      if (Object.hasOwn(content.spells || {}, id)) return true;
+      if (Object.hasOwn(content.vouchers || {}, id)) return true;
+      if (Object.hasOwn(content.packs || {}, id)) return true;
+    }
+    const market = getMarket();
+    if (market) {
+      if (Object.hasOwn(market.spells || {}, id)) return true;
+      if (Object.hasOwn(market.retiredSpells || {}, id)) return true;
+      if (Object.hasOwn(market.vouchers || {}, id)) return true;
+      if (Object.hasOwn(market.packs || {}, id)) return true;
+    }
+    return false;
   }
 
-  // 1. Familiar Covenants
+  function publicCovenant(cov) {
+    if (!cov) return null;
+    return {
+      id: cov.id,
+      name: cov.name,
+      icon: cov.icon,
+      color: cov.color,
+      perk: cov.perk,
+      required: cov.required,
+      tier2Perk: cov.tier2Perk,
+      tier2Required: cov.tier2Required
+    };
+  }
+
+  // 1. Familiar Covenants (Tier 1: 2/2, Tier 2: 4/4)
   function covenantOf(defOrId) {
     if (!defOrId) return null;
     const id = baseIdOf(defOrId);
     if (!id) return null;
+    if (isKnownNonFamiliar(defOrId, id)) return null;
     if (Object.hasOwn(FAMILIAR_COVENANTS, id)) {
       return publicCovenant(COVENANTS[FAMILIAR_COVENANTS[id]]);
     }
@@ -300,20 +460,30 @@
       if (!members || !members.size) continue;
       const def = COVENANTS[covId];
       const count = members.size;
+      const tier2Active = count >= def.tier2Required;
+      const active = count >= def.required;
+      const tier = tier2Active ? 2 : active ? 1 : 0;
+      const nextRequired = tier === 0 ? def.required : tier === 1 ? def.tier2Required : null;
       list.push({
         id: def.id,
         name: def.name,
         icon: def.icon,
         color: def.color,
         perk: def.perk,
+        tier2Perk: def.tier2Perk,
         count,
         required: def.required,
-        active: count >= def.required,
+        tier2Required: def.tier2Required,
+        tier,
+        nextRequired,
+        active,
+        tier2Active,
         members: [...members],
-        bonus: { ...def.bonus }
+        bonus: { ...def.bonus },
+        tier2Bonus: { ...def.tier2Bonus }
       });
     }
-    list.sort((a, b) => Number(b.active) - Number(a.active) || b.count - a.count || COVENANT_ORDER.indexOf(a.id) - COVENANT_ORDER.indexOf(b.id));
+    list.sort((a, b) => b.tier - a.tier || b.count - a.count || COVENANT_ORDER.indexOf(a.id) - COVENANT_ORDER.indexOf(b.id));
     return list;
   }
 
@@ -341,18 +511,211 @@
     return { chips, mult, labels };
   }
 
+  function scoreXmult(run, context = {}) {
+    if (!isActive(run)) return { xmult: 1, labels: [] };
+    const ctx = context && typeof context === "object" ? context : {};
+
+    let isEdgeHand = false;
+    if (typeof ctx.isEdgeHand === "boolean") {
+      isEdgeHand = ctx.isEdgeHand;
+    } else if (ctx.lastHand === true || ctx.handsRemaining === 1 || ctx.playedCount === 0) {
+      isEdgeHand = true;
+    } else if (ctx.playedCount === undefined && ctx.lastHand === undefined && ctx.handsRemaining === undefined) {
+      isEdgeHand = run.playedCount === 0 || run.hands === 1;
+    }
+
+    let enhancedScored = 0;
+    if (Number.isFinite(ctx.enhancedScoredCount)) {
+      enhancedScored = ctx.enhancedScoredCount;
+    } else if (Number.isFinite(ctx.enhancedCount)) {
+      enhancedScored = ctx.enhancedCount;
+    } else if (Array.isArray(ctx.scored)) {
+      enhancedScored = ctx.scored.filter(c => c && c.enhancement && !c.debuffed).length;
+    } else if (Array.isArray(ctx.scoredCards)) {
+      enhancedScored = ctx.scoredCards.filter(c => c && c.enhancement && !c.debuffed).length;
+    }
+
+    let xmult = 1;
+    const labels = [];
+    for (const cov of activeCovenants(run)) {
+      if (!cov.tier2Active) continue;
+      const t2 = cov.tier2Bonus || {};
+      if (t2.xmult && t2.xmult > 1) {
+        xmult *= t2.xmult;
+        labels.push(cov.name + " II (×" + t2.xmult + " Mult)");
+      }
+      if (t2.edgeXmult && t2.edgeXmult > 1 && isEdgeHand) {
+        xmult *= t2.edgeXmult;
+        labels.push(cov.name + " II (×" + t2.edgeXmult + " Mult)");
+      }
+      if (t2.enhancedXmult && t2.enhancedXmult > 1 && enhancedScored >= 2) {
+        xmult *= t2.enhancedXmult;
+        labels.push(cov.name + " II (×" + t2.enhancedXmult + " Mult)");
+      }
+    }
+
+    return {
+      xmult: xmult === 1 ? 1 : Number(xmult.toFixed(4)),
+      labels
+    };
+  }
+
   function rerollDiscount(run) {
     if (!isActive(run)) return 0;
-    return activeCovenants(run).reduce((sum, cov) => sum + (cov.bonus.rerollDiscount || 0), 0);
+    return activeCovenants(run).reduce((sum, cov) => {
+      const val = cov.tier2Active && cov.tier2Bonus?.rerollDiscount != null
+        ? cov.tier2Bonus.rerollDiscount
+        : (cov.bonus.rerollDiscount || 0);
+      return sum + val;
+    }, 0);
   }
 
   function payoutBonus(run) {
     if (!isActive(run)) return 0;
-    return activeCovenants(run).reduce((sum, cov) => sum + (cov.bonus.payout || 0), 0);
+    return activeCovenants(run).reduce((sum, cov) => {
+      const val = cov.tier2Active && cov.tier2Bonus?.payout != null
+        ? cov.tier2Bonus.payout
+        : (cov.bonus.payout || 0);
+      return sum + val;
+    }, 0);
   }
 
-  // 2. Spell Brewing (Alchemical Combine)
+  function interestCapBonus(run) {
+    if (!isActive(run)) return 0;
+    return activeCovenants(run).reduce((sum, cov) => {
+      return sum + (cov.tier2Active ? (cov.tier2Bonus?.interestCap || 0) : 0);
+    }, 0);
+  }
+
+  function catSaleMultiplier(run) {
+    if (!isActive(run)) return 1;
+    return activeCovenants(run).reduce((mult, cov) => {
+      const factor = cov.tier2Active ? (cov.tier2Bonus?.catSaleMultiplier || 1) : 1;
+      return mult * factor;
+    }, 1);
+  }
+
+  function onSpellCast(run) {
+    if (!isActive(run)) return { moneyDelta: 0, label: "" };
+    let earned = 0;
+    const names = [];
+    for (const cov of activeCovenants(run)) {
+      if (!cov.tier2Active || !cov.tier2Bonus?.castCash) continue;
+      earned += cov.tier2Bonus.castCash;
+      names.push(cov.name + " II (+$" + cov.tier2Bonus.castCash + ")");
+    }
+    if (earned > 0) {
+      run.money = (Number(run.money) || 0) + earned;
+      if (run.stats && typeof run.stats === "object") {
+        run.stats.moneyEarned = (Number(run.stats.moneyEarned) || 0) + earned;
+      }
+    }
+    return {
+      moneyDelta: earned,
+      label: names.join(" · ")
+    };
+  }
+
+  // 2. Spell Brewing (Alchemical Combine & 10 Deterministic Recipes)
   const SECRET_HANDS = new Set(["Five of a Kind", "Flush House", "Flush Five"]);
+
+  function isConstellationId(id, marketApi) {
+    if (!id) return false;
+    const allSpells = getAllSpells(marketApi);
+    const def = allSpells[id];
+    if (def) return def.rarity === "Constellation" || def.effect === "level";
+    return id.startsWith("star_");
+  }
+
+  function spellDefOf(ref, marketApi) {
+    const id = baseIdOf(ref);
+    if (!id) return null;
+    const allSpells = getAllSpells(marketApi);
+    return allSpells[id] || getContent()?.get?.(id) || null;
+  }
+
+  function matchRecipe(refA, refB, marketApi) {
+    const idA = baseIdOf(refA);
+    const idB = baseIdOf(refB);
+    if (!idA || !idB) return null;
+
+    for (const recipe of RECIPES) {
+      let matched = false;
+      if (recipe.matchType === "pair") {
+        const [r0, r1] = recipe.ingredients;
+        matched = (idA === r0 && idB === r1) || (idA === r1 && idB === r0);
+      } else if (recipe.matchType === "distinct_any_two") {
+        matched = idA !== idB && recipe.ingredients.includes(idA) && recipe.ingredients.includes(idB);
+      } else if (recipe.matchType === "constellation_pair") {
+        matched = isConstellationId(idA, marketApi) && isConstellationId(idB, marketApi);
+      }
+      if (matched) {
+        const resultDef = spellDefOf(recipe.result, marketApi);
+        return {
+          ...recipe,
+          ingredients: [...recipe.ingredients],
+          resultName: resultDef?.name || recipe.result,
+          resultRarity: resultDef?.rarity || (recipe.kind === "spectral" ? "Spectral" : "Spell"),
+          resultDescription: resultDef?.description || ""
+        };
+      }
+    }
+    return null;
+  }
+
+  function collectDiscoveredSet(source, extra) {
+    const set = new Set();
+    const ingest = value => {
+      if (!value) return;
+      if (value instanceof Set) {
+        for (const item of value) set.add(String(item));
+      } else if (Array.isArray(value)) {
+        for (const item of value) set.add(String(item));
+      } else if (typeof value === "object") {
+        if (Array.isArray(value.discovered)) {
+          for (const item of value.discovered) set.add(String(item));
+        }
+        if (Array.isArray(value.grimoireRecipes)) {
+          for (const id of value.grimoireRecipes) {
+            set.add(String(id));
+            set.add("recipe_" + id);
+          }
+        }
+      }
+    };
+    ingest(source);
+    ingest(extra);
+    return set;
+  }
+
+  function isRecipeDiscovered(discoveredSet, recipeId) {
+    return discoveredSet.has("recipe_" + recipeId) || discoveredSet.has(recipeId);
+  }
+
+  function getRecipeBook(discovered) {
+    const discoveredSet = collectDiscoveredSet(discovered);
+    const allSpells = getAllSpells();
+    return RECIPES.map(recipe => {
+      const resultDef = allSpells[recipe.result] || null;
+      const found = isRecipeDiscovered(discoveredSet, recipe.id);
+      return {
+        id: recipe.id,
+        name: recipe.name,
+        result: recipe.result,
+        resultName: resultDef?.name || recipe.result,
+        resultRarity: resultDef?.rarity || (recipe.kind === "spectral" ? "Spectral" : "Spell"),
+        resultDescription: resultDef?.description || "",
+        kind: recipe.kind,
+        matchType: recipe.matchType,
+        ingredients: [...recipe.ingredients],
+        formula: recipe.formula,
+        clue: recipe.clue,
+        hint: found ? recipe.formula : recipe.clue,
+        discovered: found,
+        discoveryKey: "recipe_" + recipe.id
+      };
+    });
+  }
 
   function canBrew(run, indexA, indexB) {
     if (!isActive(run)) return false;
@@ -380,9 +743,7 @@
           .sort((a, b) => String(a.id).localeCompare(String(b.id)));
       }
     }
-    const content = getContent();
-    const market = getMarket();
-    const allSpells = { ...(content?.spells || {}), ...(marketApi?.spells || market?.spells || {}) };
+    const allSpells = getAllSpells(marketApi);
     const held = new Set((run.consumables || []).map(baseIdOf));
     const matchesFamily = def => {
       if (!def || def.id === "old_name") return false;
@@ -404,7 +765,7 @@
   }
 
   function brewSpells(run, indexA = 0, indexB = 1, marketApi) {
-    const empty = { ok: false, createdId: null, baseId: null, kind: null, removedIds: [], label: "" };
+    const empty = { ok: false, createdId: null, baseId: null, kind: null, removedIds: [], recipeId: null, recipeName: null, label: "" };
     if (!canBrew(run, indexA, indexB)) return empty;
 
     const ante = run.ante ?? 1;
@@ -421,6 +782,41 @@
       delete run.jokerMemory[memoryKey(removedIds[1])];
     }
 
+    // Check deterministic Alchemical Recipes first!
+    const recipe = matchRecipe(removedIds[0], removedIds[1], marketApi);
+    if (recipe) {
+      const resultDef = spellDefOf(recipe.result, marketApi);
+      const baseId = recipe.result;
+      const createdRef = uniqueConsumableRef(run, baseId);
+      run.consumables.push(createdRef);
+      run.grimoireBrewedAnte = ante;
+      run.grimoireBrewCount = brewCount;
+      if (!Array.isArray(run.grimoireRecipes)) run.grimoireRecipes = [];
+      if (!run.grimoireRecipes.includes(recipe.id)) run.grimoireRecipes.push(recipe.id);
+      if (Array.isArray(run.discovered)) {
+        if (!run.discovered.includes(baseId)) run.discovered.push(baseId);
+        const recipeKey = "recipe_" + recipe.id;
+        if (!run.discovered.includes(recipeKey)) run.discovered.push(recipeKey);
+      }
+      const kind = resultDef?.rarity === "Spectral"
+        ? "spectral"
+        : resultDef?.rarity === "Constellation"
+          ? "constellation"
+          : (recipe.kind || "spell");
+      const spellName = resultDef?.name || recipe.resultName || baseId;
+      return {
+        ok: true,
+        createdId: createdRef,
+        baseId,
+        kind,
+        removedIds,
+        recipeId: recipe.id,
+        recipeName: recipe.name,
+        label: "Brewed " + spellName + " (" + recipe.name + ")"
+      };
+    }
+
+    // Wild Brew: deterministic 60% Spectral / 40% Constellation roll.
     const rngState = { rng: hash((run.seed || "grimoire") + ":brew:" + ante + ":" + brewCount) };
     const rollFn = typeof marketApi?.random === "function" ? () => marketApi.random(run) : () => nextRandom(rngState);
     const wantSpectral = rollFn() < 0.6;
@@ -458,6 +854,8 @@
       baseId: chosen.id,
       kind: resolvedKind,
       removedIds,
+      recipeId: null,
+      recipeName: null,
       label: "Brewed " + spellName + " (" + kindLabel + ")"
     };
   }
@@ -580,25 +978,113 @@
     if (!entries.length) return "";
     const badges = entries.map(cov => {
       const memberNames = cov.members.map(familiarName).join(", ");
-      const status = cov.active ? "Active" : "Need " + (cov.required - cov.count) + " more";
-      const tip = cov.active
-        ? cov.name + " · Active (" + cov.count + "/" + cov.required + ")\n" + cov.perk + "\nMembers: " + memberNames
-        : cov.name + " (" + cov.count + "/" + cov.required + ")\nEquip " + (cov.required - cov.count) + " more for: " + cov.perk + "\nOwned: " + memberNames;
-      const title = cov.name + " (" + cov.count + "/" + cov.required + ", " + status + ") — " + cov.perk + " · " + memberNames;
+      const displayTarget = cov.count <= cov.required ? cov.required : cov.tier2Required;
+      const classes = cov.tier2Active
+        ? "grimoire-covenant is-active is-tier2"
+        : cov.active
+          ? "grimoire-covenant is-active"
+          : "grimoire-covenant is-near";
+      let tip;
+      let title;
+      if (cov.tier2Active) {
+        tip = cov.name + " · Tier II (" + cov.count + "/" + cov.tier2Required + ")\n" +
+          "Tier I: " + cov.perk + "\n" +
+          "Tier II: " + cov.tier2Perk + "\n" +
+          "Members: " + memberNames;
+        title = cov.name + " Tier II (" + cov.count + "/" + cov.tier2Required + ") — " + cov.perk + " · " + cov.tier2Perk + " · " + memberNames;
+      } else if (cov.active) {
+        const needed = cov.tier2Required - cov.count;
+        tip = cov.name + " · Active (" + cov.count + "/" + displayTarget + ")\n" +
+          cov.perk + "\n" +
+          "Next Tier II (" + cov.tier2Required + "/" + cov.tier2Required + ", need " + needed + " more): " + cov.tier2Perk + "\n" +
+          "Members: " + memberNames;
+        title = cov.name + " (" + cov.count + "/" + displayTarget + ", Active) — " + cov.perk + " · Tier II at " + cov.tier2Required + ": " + cov.tier2Perk + " · " + memberNames;
+      } else {
+        const needed = cov.required - cov.count;
+        tip = cov.name + " (" + cov.count + "/" + cov.required + ")\n" +
+          "Equip " + needed + " more for: " + cov.perk + "\n" +
+          "Tier II (" + cov.tier2Required + "/" + cov.tier2Required + "): " + cov.tier2Perk + "\n" +
+          "Owned: " + memberNames;
+        title = cov.name + " (" + cov.count + "/" + cov.required + ", Need " + needed + " more) — " + cov.perk + " · " + memberNames;
+      }
+      const tierBadge = cov.tier2Active ? '<span class="grimoire-covenant-tier" aria-label="Tier 2">II</span>' : "";
       return (
-        '<span class="grimoire-covenant ' + (cov.active ? "is-active" : "is-near") + '"' +
+        '<span class="' + classes + '"' +
         ' data-covenant="' + esc(cov.id) + '"' +
+        ' data-tier="' + cov.tier + '"' +
         ' style="--covenant-color:' + esc(cov.color) + '"' +
         ' tabindex="0"' +
         ' title="' + esc(title) + '"' +
-        tipAttr(tip) + '>' +
+        tipAttr(tip) + ">" +
         '<i class="grimoire-covenant-icon" aria-hidden="true">' + esc(cov.icon) + "</i>" +
         '<span class="grimoire-covenant-name">' + esc(cov.name) + "</span>" +
-        '<b class="grimoire-covenant-count">' + cov.count + "/" + cov.required + "</b>" +
+        tierBadge +
+        '<b class="grimoire-covenant-count">' + cov.count + "/" + displayTarget + "</b>" +
         "</span>"
       );
     }).join("");
     return '<div class="grimoire-covenant-bar" role="region" aria-label="Familiar Covenants">' + badges + "</div>";
+  }
+
+  function renderShopCovenantBadge(run, familiarRef) {
+    if (!isActive(run) || !familiarRef) return "";
+    const baseId = baseIdOf(familiarRef);
+    if (!baseId) return "";
+    const cov = covenantOf(familiarRef);
+    if (!cov) return "";
+
+    const ownedMembers = new Set();
+    if (Array.isArray(run.familiars)) {
+      for (const ref of run.familiars) {
+        const id = baseIdOf(ref);
+        if (id && covenantOf(id)?.id === cov.id) ownedMembers.add(id);
+      }
+    }
+
+    const currentCount = ownedMembers.size;
+    const alreadyOwned = ownedMembers.has(baseId);
+    const nextCount = alreadyOwned ? currentCount : currentCount + 1;
+    const willHitTier1 = !alreadyOwned && nextCount === cov.required;
+    const willHitTier2 = !alreadyOwned && nextCount === cov.tier2Required;
+    const willActivate = willHitTier1 || willHitTier2;
+
+    const classes = ["grimoire-shop-covenant"];
+    if (willActivate) classes.push("will-activate");
+    if (willHitTier2) classes.push("will-tier2");
+    if (alreadyOwned) classes.push("is-owned");
+
+    let progressText;
+    let tip;
+    if (alreadyOwned) {
+      const denom = currentCount <= cov.required ? cov.required : cov.tier2Required;
+      progressText = currentCount + "/" + denom;
+      tip = cov.name + " Covenant (" + progressText + ")\nAlready owned — duplicate copies do not advance Covenant count.\nTier I (" + cov.required + "): " + cov.perk + "\nTier II (" + cov.tier2Required + "): " + cov.tier2Perk;
+    } else if (willHitTier1) {
+      progressText = "→ " + cov.required + "/" + cov.required + "!";
+      tip = cov.name + " Covenant · Activates Tier I!\nDrafting this familiar completes " + cov.required + "/" + cov.required + ": " + cov.perk;
+    } else if (willHitTier2) {
+      progressText = "→ " + cov.tier2Required + "/" + cov.tier2Required + "!";
+      tip = cov.name + " Covenant · Activates Tier II!\nDrafting this familiar completes " + cov.tier2Required + "/" + cov.tier2Required + ": " + cov.tier2Perk;
+    } else if (currentCount < cov.required) {
+      progressText = currentCount + "/" + cov.required;
+      tip = cov.name + " Covenant (" + currentCount + "/" + cov.required + ")\nTier I (" + cov.required + "): " + cov.perk + "\nTier II (" + cov.tier2Required + "): " + cov.tier2Perk;
+    } else {
+      progressText = currentCount + "/" + cov.tier2Required;
+      tip = cov.name + " Covenant (" + currentCount + "/" + cov.tier2Required + ")\nTier I Active: " + cov.perk + "\nTier II (" + cov.tier2Required + "): " + cov.tier2Perk;
+    }
+
+    const title = cov.name + " (" + progressText + ") — " + (willHitTier2 ? cov.tier2Perk : cov.perk);
+    return (
+      '<span class="' + classes.join(" ") + '"' +
+      ' data-covenant="' + esc(cov.id) + '"' +
+      ' style="--covenant-color:' + esc(cov.color) + '"' +
+      ' title="' + esc(title) + '"' +
+      tipAttr(tip) + ">" +
+        '<i class="grimoire-covenant-icon" aria-hidden="true">' + esc(cov.icon) + "</i>" +
+        '<span class="grimoire-shop-covenant-name">' + esc(cov.name) + "</span>" +
+        '<b class="grimoire-shop-covenant-progress">' + esc(progressText) + "</b>" +
+      "</span>"
+    );
   }
 
   function renderCurseToggle(run, blindIndex, armed) {
@@ -645,12 +1131,12 @@
     const label = spent ? "Brewed" : "Brew Spells";
     const tag = spent ? "Used" : "1/Ante";
     const tip = ready
-      ? "Alchemical Brew\nFuse 2 held spells into 1 random Spectral (60%) or Constellation (40%).\nUsable once per Ante."
+      ? "Alchemical Spell Cauldron\nFuse 2 held spells via deterministic Alchemical Recipes, or Wild Brew a Spectral (60%) / Constellation (40%).\nUsable once per Ante."
       : spent
         ? "Alchemical Brew · Used\nAlready brewed in Ante " + ante + ". Refreshes next Ante."
-        : "Alchemical Brew\nHold at least 2 spells (" + held + "/2) to fuse them into a Spectral or Constellation.\nUsable once per Ante.";
+        : "Alchemical Brew\nHold at least 2 spells (" + held + "/2) to fuse them into a recipe result, Spectral, or Constellation.\nUsable once per Ante.";
     const ariaLabel = ready
-      ? "Brew Spells: fuse 2 held spells into a Spectral or Constellation"
+      ? "Brew Spells: open the Alchemical Cauldron to fuse 2 held spells"
       : spent
         ? "Brew Spells already used in Ante " + ante
         : "Brew Spells unavailable: hold at least 2 spells";
@@ -672,6 +1158,127 @@
     );
   }
 
+  function renderCauldronModal(run, selectedIndices, extraDiscovered) {
+    if (!isActive(run)) return "";
+    const consumables = Array.isArray(run.consumables) ? run.consumables : [];
+    const ante = run.ante ?? 1;
+    const spent = run.grimoireBrewedAnte === ante;
+    const discoveredSet = collectDiscoveredSet(run, extraDiscovered);
+
+    let picked = [];
+    if (Array.isArray(selectedIndices)) {
+      for (const raw of selectedIndices) {
+        const idx = Number(raw);
+        if (Number.isInteger(idx) && idx >= 0 && idx < consumables.length && !picked.includes(idx)) {
+          picked.push(idx);
+          if (picked.length === 2) break;
+        }
+      }
+    } else if (consumables.length >= 2) {
+      picked = [0, 1];
+    }
+
+    const discoveredCount = RECIPES.filter(r => isRecipeDiscovered(discoveredSet, r.id)).length;
+
+    const slotsHtml = consumables.length
+      ? consumables.map((ref, idx) => {
+          const def = spellDefOf(ref) || { id: baseIdOf(ref), name: baseIdOf(ref), rarity: "Spell", icon: "✦", color: "#c2a1e8", description: "" };
+          const parsed = splitRef(ref);
+          const pickPos = picked.indexOf(idx);
+          const isSelected = pickPos >= 0;
+          const accent = /^#[a-f\d]{3,8}$/i.test(def.color || "") ? def.color : "#c2a1e8";
+          const editionTag = parsed.edition ? " · " + parsed.edition.charAt(0).toUpperCase() + parsed.edition.slice(1) : "";
+          const tip = def.name + " (" + (def.rarity || "Spell") + editionTag + ")\n" + (def.description || "");
+          return (
+            '<button type="button" class="grimoire-cauldron-slot' + (isSelected ? " is-selected" : "") + '"' +
+            ' data-cw="cauldron-pick" data-value="' + idx + '"' +
+            ' aria-pressed="' + String(isSelected) + '"' +
+            ' style="--spell-color:' + esc(accent) + '"' +
+            ' title="' + esc(def.name + " — " + (def.description || "")) + '"' +
+            tipAttr(tip) + ">" +
+              (isSelected ? '<span class="grimoire-cauldron-order" aria-hidden="true">' + (pickPos + 1) + "</span>" : "") +
+              '<i class="grimoire-cauldron-slot-icon" aria-hidden="true">' + esc(def.icon || "✦") + "</i>" +
+              '<span class="grimoire-cauldron-slot-name">' + esc(def.name) + "</span>" +
+              '<small class="grimoire-cauldron-slot-rarity">' + esc((def.rarity || "Spell") + editionTag) + "</small>" +
+            "</button>"
+          );
+        }).join("")
+      : '<p class="grimoire-cauldron-empty">Hold at least 2 consumables to brew in the Cauldron.</p>';
+
+    const matched = picked.length === 2 ? matchRecipe(consumables[picked[0]], consumables[picked[1]]) : null;
+    const matchedDiscovered = Boolean(matched && isRecipeDiscovered(discoveredSet, matched.id));
+    const canExecute = picked.length === 2 && canBrew(run, picked[0], picked[1]);
+
+    let previewClass = "is-idle";
+    let previewTitle = "";
+    let previewBody = "";
+    let brewButtonLabel = "Brew Spells";
+
+    if (spent) {
+      previewClass = "is-spent";
+      previewTitle = "Cauldron Cooling · Ante " + ante;
+      previewBody = "You already brewed once this Ante. The Cauldron refreshes on the next Ante.";
+      brewButtonLabel = "Already Brewed";
+    } else if (consumables.length < 2) {
+      previewClass = "is-idle";
+      previewTitle = "Need 2 Held Spells";
+      previewBody = "Acquire at least 2 consumables to fuse them in the Spell Cauldron.";
+      brewButtonLabel = "Need 2 Spells";
+    } else if (picked.length < 2) {
+      const remaining = 2 - picked.length;
+      previewClass = "is-idle";
+      previewTitle = "Choose " + remaining + " More Ingredient" + (remaining === 1 ? "" : "s");
+      previewBody = "Select 2 consumables above to preview whether they form an Alchemical Recipe or a Wild Brew.";
+      brewButtonLabel = "Select 2 Spells";
+    } else if (matched && matchedDiscovered) {
+      previewClass = "is-recipe is-discovered";
+      previewTitle = "✦ " + matched.name + " → " + matched.resultName + " (" + matched.resultRarity + ")";
+      previewBody = matched.resultDescription || matched.formula;
+      brewButtonLabel = "Brew " + matched.resultName;
+    } else if (matched) {
+      previewClass = "is-recipe is-mystery";
+      previewTitle = "✦ Hidden Alchemical Recipe!";
+      previewBody = "These ingredients resonate with a secret deterministic transmutation. Brew to discover it!";
+      brewButtonLabel = "Brew Hidden Recipe";
+    } else {
+      previewClass = "is-wild";
+      previewTitle = "Wild Brew · 60% Spectral / 40% Constellation";
+      previewBody = "No fixed recipe matched. Fusing creates a deterministic Spectral or Constellation spell.";
+      brewButtonLabel = "Wild Brew";
+    }
+
+    const pairValue = picked.length === 2 ? picked[0] + "," + picked[1] : "";
+    const ariaBrew = canExecute
+      ? brewButtonLabel + " using selected spells"
+      : brewButtonLabel + " (unavailable)";
+
+    return (
+      '<section class="grimoire-cauldron" role="region" aria-label="Alchemical Spell Cauldron">' +
+        '<header class="grimoire-cauldron-head">' +
+          '<div class="grimoire-cauldron-title-group">' +
+            '<h3 class="grimoire-cauldron-title">Alchemical Spell Cauldron</h3>' +
+            '<p class="grimoire-cauldron-sub">Select 2 held consumables to fuse (1/Ante).</p>' +
+          "</div>" +
+          '<span class="grimoire-cauldron-counter" title="Alchemical recipes discovered">Recipes ' + discoveredCount + "/" + RECIPES.length + "</span>" +
+        "</header>" +
+        '<div class="grimoire-cauldron-slots" role="group" aria-label="Held consumables">' + slotsHtml + "</div>" +
+        '<div class="grimoire-cauldron-preview ' + previewClass + '" aria-live="polite">' +
+          '<strong class="grimoire-cauldron-preview-title">' + esc(previewTitle) + "</strong>" +
+          '<p class="grimoire-cauldron-preview-body">' + esc(previewBody) + "</p>" +
+        "</div>" +
+        '<div class="grimoire-cauldron-actions">' +
+          '<button type="button" class="grimoire-cauldron-brew cw-btn cw-primary"' +
+          ' data-cw="cauldron-brew" data-value="' + esc(pairValue) + '"' +
+          (picked.length === 2 ? ' data-index-a="' + picked[0] + '" data-index-b="' + picked[1] + '"' : "") +
+          (canExecute ? "" : " disabled") +
+          ' aria-label="' + esc(ariaBrew) + '">' +
+            esc(brewButtonLabel) +
+          "</button>" +
+        "</div>" +
+      "</section>"
+    );
+  }
+
   function renderActiveCurseBadge(run) {
     if (!isActive(run) || !run.activeCurse || !Object.hasOwn(CURSES, run.activeCurse)) return "";
     const curse = CURSES[run.activeCurse];
@@ -687,15 +1294,22 @@
   const api = {
     COVENANTS,
     CURSES,
+    RECIPES,
     FAMILIAR_COVENANTS,
     isActive,
     covenantOf,
     covenantProgress,
     activeCovenants,
     scoreBonus,
+    scoreXmult,
     rerollDiscount,
     payoutBonus,
+    interestCapBonus,
+    catSaleMultiplier,
+    onSpellCast,
     canBrew,
+    matchRecipe,
+    getRecipeBook,
     brewSpells,
     blindCurse,
     applyBlindStart,
@@ -704,8 +1318,10 @@
     onBlindClear,
     clearActiveCurse,
     renderCovenantBar,
+    renderShopCovenantBadge,
     renderCurseToggle,
     renderBrewButton,
+    renderCauldronModal,
     renderActiveCurseBadge
   };
 

@@ -404,6 +404,20 @@ test('CWRunHistory.renderHistoryHTML matches Career .cw-profile-row, includes re
   });
   CWRunHistory.recordRun('p1', xssRun, { won: false, storage });
 
+  // Standard (non-Grimoire) run for replay-seed attribute verification
+  const classicRun = makeRun({
+    runId: 'html-classic',
+    seed: 'CLASSIC-77',
+    grimoireMode: false,
+    deckId: 'arcane',
+    stakeId: 'ember',
+    phase: 'won',
+    victory: true,
+    ante: 8,
+    round: 21
+  });
+  CWRunHistory.recordRun('p1', classicRun, { won: true, storage });
+
   const html = CWRunHistory.renderHistoryHTML('p1', { decks: game.DECKS, stakes: game.STAKES, storage });
 
   assert.ok(html.includes('class="cw-profile-row'));
@@ -414,7 +428,12 @@ test('CWRunHistory.renderHistoryHTML matches Career .cw-profile-row, includes re
   assert.ok(html.includes('31,400'));
   assert.ok(
     html.includes(
-      '<button type="button" class="cw-btn cw-replay-seed" data-cw="replay-seed" data-value="DAILY-20261119" data-deck="mosaic" data-stake="copper">Replay seed</button>'
+      '<button type="button" class="cw-btn cw-replay-seed" data-cw="replay-seed" data-value="DAILY-20261119" data-deck="mosaic" data-stake="copper" data-grimoire="true">Replay seed</button>'
+    )
+  );
+  assert.ok(
+    html.includes(
+      '<button type="button" class="cw-btn cw-replay-seed" data-cw="replay-seed" data-value="CLASSIC-77" data-deck="arcane" data-stake="ember">Replay seed</button>'
     )
   );
   // Challenge entry should not have a replay-seed button
@@ -424,6 +443,135 @@ test('CWRunHistory.renderHistoryHTML matches Career .cw-profile-row, includes re
   assert.ok(!html.includes('<img src=x'));
   assert.ok(html.includes('&lt;script&gt;evil()&lt;/script&gt;'));
   assert.ok(html.includes('&quot;&gt;&lt;img'));
+});
+
+test('Grimoire Daily config, tracker status, share card, and history replay work alongside standard daily', () => {
+  const storage = mockStorage();
+  const tracker = CWDaily.createTracker(storage);
+
+  // grimoireDailyConfig & dailyConfig(..., { grimoireMode: true }) match and produce DAILY-G-YYYYMMDD seeds.
+  const grimA = CWDaily.grimoireDailyConfig('2026-11-19', game);
+  const grimB = CWDaily.dailyConfig('2026-11-19', game, { grimoireMode: true });
+  const std = CWDaily.dailyConfig('2026-11-19', game);
+
+  assert.equal(grimA.seed, 'DAILY-G-20261119');
+  assert.equal(grimA.grimoireMode, true);
+  assert.equal(std.grimoireMode, false);
+  assert.equal(grimA.deckId, grimB.deckId);
+  assert.equal(grimA.title, grimB.title);
+  assert.equal(grimA.stakeId, 'ember');
+  assert.ok(CWDaily.CURATED_DECKS.includes(grimA.deckId));
+  assert.ok(grimA.subtitle.includes('2026-11-19'));
+
+  // Weekend Grimoire Daily uses copper stake.
+  const grimSat = CWDaily.grimoireDailyConfig('2026-11-21', game);
+  assert.equal(grimSat.seed, 'DAILY-G-20261121');
+  assert.equal(grimSat.stakeId, 'copper');
+  assert.equal(grimSat.isWeekend, true);
+  assert.equal(grimSat.grimoireMode, true);
+
+  // Engine accepts Grimoire Daily deterministically.
+  const gRun = game.newRun(grimA.seed, grimA.deckId, { stakeId: grimA.stakeId, grimoireMode: true });
+  assert.equal(gRun.seed, 'DAILY-G-20261119');
+  assert.equal(gRun.grimoireMode, true);
+
+  // Recording a Grimoire Daily does not falsely complete Standard Daily, and tracks grimoireCompleted/grimoireWon.
+  const sGrim1 = tracker.recordDailyRun({
+    runId: 'g1',
+    seed: 'DAILY-G-20261119',
+    grimoireMode: true,
+    phase: 'lost',
+    victory: false,
+    ante: 5,
+    stats: { bestScore: 6400, bestHand: 'Flush' }
+  }, '2026-11-19');
+  assert.equal(sGrim1.completed, false);
+  assert.equal(sGrim1.won, false);
+  assert.equal(sGrim1.grimoireCompleted, true);
+  assert.equal(sGrim1.grimoireWon, false);
+  assert.equal(sGrim1.grimoireBestScore, 6400);
+  assert.equal(sGrim1.grimoireStreak, 1);
+
+  // Winning Grimoire Daily on the same day upgrades grimoireWon and preserves Standard Daily independence.
+  const sGrim2 = tracker.recordDailyRun({
+    runId: 'g2',
+    seed: 'DAILY-G-20261119',
+    grimoireMode: true,
+    phase: 'won',
+    victory: true,
+    ante: 8,
+    stats: { bestScore: 42000, bestHand: 'Full House' }
+  }, '2026-11-19');
+  assert.equal(sGrim2.grimoireCompleted, true);
+  assert.equal(sGrim2.grimoireWon, true);
+  assert.equal(sGrim2.grimoireBestScore, 42000);
+  assert.equal(sGrim2.grimoireAttempts, 2);
+  assert.equal(sGrim2.completed, false);
+
+  // Recording Standard Daily on the same day preserves Grimoire Daily status!
+  const sStd = tracker.recordDailyRun({
+    runId: 's1',
+    seed: 'DAILY-20261119',
+    grimoireMode: false,
+    phase: 'won',
+    victory: true,
+    ante: 8,
+    stats: { bestScore: 15000, bestHand: 'Straight' }
+  }, '2026-11-19');
+  assert.equal(sStd.completed, true);
+  assert.equal(sStd.won, true);
+  assert.equal(sStd.bestScore, 15000);
+  assert.equal(sStd.grimoireCompleted, true);
+  assert.equal(sStd.grimoireWon, true);
+  assert.equal(sStd.grimoireBestScore, 42000);
+
+  // Consecutive Grimoire Daily streak across days.
+  const sNext = tracker.recordDailyRun({
+    runId: 'g3',
+    seed: 'DAILY-G-20261120',
+    grimoireMode: true,
+    phase: 'won',
+    victory: true,
+    ante: 8,
+    stats: { bestScore: 51000 }
+  });
+  assert.equal(sNext.dateKey, '2026-11-20');
+  assert.equal(sNext.grimoireStreak, 2);
+  assert.equal(sNext.grimoireBestStreak, 2);
+
+  // Share card & Run History recognize DAILY-G- seeds cleanly.
+  const share = CWDaily.formatShareCard({
+    seed: 'DAILY-G-20261119',
+    deckId: grimA.deckId,
+    stakeId: grimA.stakeId,
+    phase: 'won',
+    victory: true,
+    ante: 8,
+    round: 24,
+    familiars: ['merlin'],
+    stats: { bestScore: 42000, bestHand: 'Full House' }
+  }, { decks: game.DECKS, stakes: game.STAKES });
+  assert.ok(share.includes('Daily 2026-11-19'));
+  assert.ok(share.includes('Grimoire'));
+  assert.ok(share.includes('DAILY-G-20261119'));
+
+  const histStorage = mockStorage();
+  const saved = CWRunHistory.recordRun('p-grim', {
+    runId: 'grim-daily-1',
+    seed: 'DAILY-G-20261119',
+    deckId: 'oracle',
+    stakeId: 'ember',
+    phase: 'won',
+    victory: true,
+    ante: 8,
+    round: 22
+  }, { won: true, storage: histStorage });
+  assert.equal(saved.grimoireMode, true);
+  assert.equal(saved.dailyKey, '2026-11-19');
+  const histHtml = CWRunHistory.renderHistoryHTML('p-grim', { decks: game.DECKS, stakes: game.STAKES, storage: histStorage });
+  assert.ok(histHtml.includes('Daily 2026-11-19'));
+  assert.ok(histHtml.includes('Grimoire'));
+  assert.ok(histHtml.includes('data-grimoire="true"'));
 });
 
 test('CWWalkthrough progresses through play -> shop -> reorder, persists state, and supports dismiss/restart', () => {

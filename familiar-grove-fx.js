@@ -15,37 +15,25 @@
   };
   const lanterns = Object.keys(suits);
 
-  function label(mark, amount) {
-    return '<g transform="translate(3,-2) scale(.82)">' + mark + '</g><rect x="1" y="21" width="30" height="10" rx="4" fill="#292839" stroke="#ebd5a9"/><text x="16" y="29" text-anchor="middle" fill="#fff5d9" font-family="Arial,sans-serif" font-weight="bold" font-size="9">+' + Number(amount) + '</text>';
+  function label(mark, text) {
+    const caption = typeof text === "number" ? "+" + text : String(text);
+    return '<g transform="translate(3,-2) scale(.82)">' + mark + '</g><rect x="1" y="21" width="30" height="10" rx="4" fill="#292839" stroke="#ebd5a9"/><text x="16" y="29" text-anchor="middle" fill="#fff5d9" font-family="Arial,sans-serif" font-weight="bold" font-size="8">' + caption + '</text>';
   }
 
+  // Moss Badger (Hiker): each scoring card permanently gains +5 Chips.
   function badger(fx, facts) {
-    if (facts.event !== "scoredCard" || !(facts.chips > 0) || !fx.chips) return;
+    if (facts.event !== "scoredCard" || !facts.tally) return;
     const scorer = fx.card || fx.source;
+    const delta = facts.tally.delta || 5;
     if (fx.still) {
-      fx.sprite(label(rankStone, facts.chips), "grove-matched-rank", scorer, scorer, {size:39});
+      fx.sprite(label(rankStone, delta), "grove-matched-rank", scorer, scorer, {size:39});
       return;
     }
-    const partners = (fx.cards || []).filter(Boolean);
-    fx.sprite(moss, "grove-badger-claw", scorer, scorer, {size:33, duration:250});
-    if (!fx.card || !partners.length) {
-      fx.sprite(rankStone, "grove-badger-payout", scorer, fx.chips, {size:24, arc:22, duration:330});
-      return;
-    }
-    const group = [fx.card, ...partners].sort((a,b) => a.x - b.x || a.y - b.y);
-    // Build one bridge for this rank. Later scorers and repeats use it without
-    // drawing another set of vines between every possible pair.
-    if (fx.newGroup !== false && !facts.pass) {
-      const start = group[0];
-      const end = group[group.length - 1];
-      fx.trail(start, end, {color:"#628e57", width:5, arc:16, duration:370});
-      fx.trail(start, end, {color:"#c8dc95", width:1.8, arc:20, delay:25, duration:315});
-      fx.sprite(moss, "grove-bridge-foot", end, end, {size:26, delay:100, duration:235});
-    }
-    const index = group.indexOf(fx.card);
-    const next = group[index + 1] || group[index - 1];
-    fx.sprite(rankStone, "grove-badger-crossing", scorer, next, {size:22, arc:16, duration:180});
-    fx.sprite(rankStone, "grove-badger-payout", next, fx.chips, {size:24, arc:22, delay:145, duration:280});
+    fx.trail(fx.source, scorer, {color:"#628e57", width:4.5, arc:16, duration:260});
+    fx.trail(fx.source, scorer, {color:"#c8dc95", width:1.8, arc:20, delay:25, duration:240});
+    fx.sprite(moss, "grove-badger-claw", fx.source, scorer, {size:32, arc:16, duration:240});
+    fx.sprite(rankStone, "grove-badger-payout", scorer, scorer, {size:25, delay:165, duration:265});
+    fx.burst(scorer, {color:"#9ce8e3", count:4, reach:15, delay:225, duration:170});
   }
 
   function reedWindow(rank) {
@@ -53,61 +41,51 @@
     return '<path d="M5 26V7l9-4 13 3v20l-10 3z" fill="#677744" stroke="#394738" stroke-width="1.8"/><path d="m9 23-1-14 7-3 9 2-1 15-6 3z" fill="#e1d98b"/><path d="m5 9 5 1m12 12 6-1" stroke="#af514d" stroke-width="2.3"/><text x="16" y="21" font-size="14" font-family="Georgia,serif" font-weight="bold" text-anchor="middle" fill="#3d4b33">' + rankLabel + '</text>';
   }
 
+  // Lattice Toad (Four Fingers): 4-card Straight or Flush formed.
   function toadProc(fx, facts) {
-    if (facts.event !== "hand" || !(facts.mult > 0) || !fx.mult) return;
+    if (facts.event !== "hand" || facts.passiveRule !== "fourFingers") return;
     if (fx.still) {
-      fx.sprite(label(toad, facts.mult), "grove-toad-stamp", fx.source, fx.source, {size:40});
+      fx.sprite(label(toad, "4-Card"), "grove-toad-stamp", fx.source, fx.source, {size:40});
       return;
     }
-    const ranks = new Set();
-    const limit = Math.min(4, Math.floor(facts.mult / 3));
     fx.sprite(toad, "grove-lattice-toad", fx.source, fx.source, {size:34, duration:390});
-    for (const [i, entry] of (facts.contributors || []).entries()) {
-      if (ranks.size >= limit) break;
-      if (!Number.isInteger(entry.rank) || entry.rank < 2 || entry.rank > 14 || ranks.has(entry.rank)) continue;
-      const side = ranks.size;
-      ranks.add(entry.rank);
-      const slot = fx.point(fx.source, [-17,17,-17,17][side], [-13,-13,12,12][side]);
-      const origin = fx.cards?.[i];
-      if (origin) fx.trail(origin, slot, {color:"#c5d880", arc:16, delay:side*18, width:2, duration:180});
-      fx.sprite(reedWindow(entry.rank), "grove-lit-reed", slot, slot, {size:22, delay:35+side*18, duration:245});
-    }
-    fx.trail(fx.source, fx.mult, {color:"#fa837e", arc:-18, width:3, delay:175, duration:305});
-    fx.sprite(reedCord, "grove-plucked-cord", fx.source, fx.mult, {size:27, arc:-18, delay:175, duration:305});
+    const entries = (facts.contributors || []).slice(0, 4);
+    entries.forEach((entry, side) => {
+      const slot = fx.point(fx.source, [-17, 17, -17, 17][side], [-13, -13, 12, 12][side]);
+      const origin = fx.cards?.[side];
+      if (origin) fx.trail(origin, slot, {color:"#c5d880", arc:16, delay:side * 22, width:2, duration:180});
+      if (Number.isInteger(entry.rank) && entry.rank >= 2 && entry.rank <= 14) {
+        fx.sprite(reedWindow(entry.rank), "grove-lit-reed", slot, slot, {size:22, delay:35 + side * 22, duration:245});
+      }
+    });
+    const dest = fx.chips || fx.mult || fx.cards?.[0] || fx.source;
+    fx.trail(fx.source, dest, {color:"#fa837e", arc:-18, width:3, delay:160, duration:285});
+    fx.sprite(reedCord, "grove-plucked-cord", fx.source, dest, {size:27, arc:-18, delay:160, duration:290});
   }
 
   function lantern(suit) {
-    const [shape, glow] = suits[suit];
+    const [shape, glow] = suits[suit] || suits.S;
     return '<path d="M13 5V3h6v2m-11 2h16l4 12-7 9H11l-7-9z" fill="#34364f" stroke="#ddbf85" stroke-width="1.6" stroke-linejoin="round"/><path d="' + shape + '" fill="' + glow + '"/>';
   }
 
+  // Veil Firefly (Pareidolia): non-face card counts as a face card for face-card familiars.
   function firefly(fx, facts) {
-    if (facts.event !== "hand" || !(facts.chips > 0) || !fx.chips) return;
+    if (facts.event !== "scoredCard" || facts.passiveRule !== "pareidolia") return;
+    const card = fx.card || fx.cards?.[0] || fx.source;
     if (fx.still) {
-      fx.sprite(label(fly, facts.chips), "grove-firefly-stamp", fx.source, fx.source, {size:40});
+      fx.sprite(label(fly, "Face"), "grove-firefly-stamp", card, card, {size:40});
       return;
     }
-    fx.sprite(fly, "grove-firefly", fx.source, fx.chips, {size:34, arc:26, delay:125, duration:340});
-    fx.trail(fx.source, fx.chips, {color:"#f3e795", arc:26, delay:125, width:3, duration:340});
-    const lit = new Set();
-    const limit = Math.min(4, Math.floor((facts.chips - 20) / 10));
-    for (const [i, entry] of (facts.contributors || []).entries()) {
-      const suitIndex = lanterns.indexOf(entry.suit);
-      if (lit.size >= limit) break;
-      if (suitIndex < 0 || lit.has(entry.suit)) continue;
-      lit.add(entry.suit);
-      const slot = fx.point(fx.source, (suitIndex - 1.5) * 14, -16 + Math.abs(suitIndex - 1.5) * 3);
-      const origin = fx.cards?.[i];
-      const color = suits[entry.suit][1];
-      const delay = i * 20;
-      if (origin) fx.trail(origin, slot, {color, width:2, arc:15, delay, duration:175});
-      const mark = lantern(entry.suit);
-      fx.sprite(mark, "grove-suit-lantern", slot, slot, {size:19, delay:45+delay, duration:240});
-      fx.sprite(mark, "grove-suit-lantern-payout", slot, fx.chips, {size:17, arc:12+3*suitIndex, delay:175+delay, duration:280});
-    }
+    const suit = facts.contributors?.[0]?.suit;
+    const suitKey = lanterns.includes(suit) ? suit : "S";
+    const glowColor = suits[suitKey][1];
+    fx.trail(fx.source, card, {color:"#f3e795", arc:22, width:3, duration:270});
+    fx.sprite(fly, "grove-firefly", fx.source, card, {size:32, arc:22, duration:275});
+    fx.sprite(lantern(suitKey), "grove-suit-lantern", card, card, {size:22, delay:155, duration:260});
+    fx.burst(card, {color:glowColor, count:4, reach:15, delay:220, duration:165});
   }
 
   registry.register("moss_badger", badger);
   registry.register("lattice_toad", toadProc);
   registry.register("veil_firefly", firefly);
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);

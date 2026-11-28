@@ -55,6 +55,21 @@
     "Eclipse Trial"
   ]);
 
+  const GRIMOIRE_TRIAL_TITLES = Object.freeze([
+    "Grimoire Conclave",
+    "Covenant Vigil",
+    "Cauldron Gambit",
+    "Cursed Folio",
+    "Alchemical Trial",
+    "Arcane Pact",
+    "Moonlit Brew",
+    "Elder Grimoire",
+    "Hex & Covenant",
+    "Sigil Reckoning",
+    "Astral Cauldron",
+    "Forbidden Page"
+  ]);
+
   const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
   function formatNumber(value) {
@@ -184,10 +199,17 @@
 
   function extractDailyKeyFromSeed(seed) {
     if (typeof seed !== "string") return null;
-    const match = /^DAILY-(\d{4})(\d{2})(\d{2})$/i.exec(seed.trim());
+    const match = /^DAILY-(?:G-)?(\d{4})(\d{2})(\d{2})$/i.exec(seed.trim());
     if (!match) return null;
     const key = `${match[1]}-${match[2]}-${match[3]}`;
     return parseDateKey(key) ? key : null;
+  }
+
+  function isGrimoireDailySeed(seed) {
+    if (typeof seed !== "string") return false;
+    const match = /^DAILY-G-(\d{4})(\d{2})(\d{2})$/i.exec(seed.trim());
+    if (!match) return false;
+    return Boolean(parseDateKey(`${match[1]}-${match[2]}-${match[3]}`));
   }
 
   function mergeDecks(catalog) {
@@ -237,21 +259,36 @@
     return titleCaseId(baseId);
   }
 
-  function dailyConfig(dateKey, catalog) {
+  function dailyConfig(dateKey, catalog, options = {}) {
+    let catArg = catalog;
+    let opts = options;
+    if (
+      options === undefined &&
+      catalog &&
+      typeof catalog === "object" &&
+      Object.hasOwn(catalog, "grimoireMode") &&
+      !catalog.decks &&
+      !catalog.DECKS
+    ) {
+      opts = catalog;
+      catArg = undefined;
+    }
+    const grimoireMode = Boolean(opts && opts.grimoireMode);
     const key = normalizeDateKey(dateKey);
     const parsed = parseDateKey(key);
     const compact = key.replace(/-/g, "");
-    const seed = "DAILY-" + compact;
+    const seed = (grimoireMode ? "DAILY-G-" : "DAILY-") + compact;
     const deckHash = hash32(seed + ":deck");
     const titleHash = hash32(seed + ":title");
     const deckId = CURATED_DECKS[deckHash % CURATED_DECKS.length];
     const isWeekend = parsed.dayOfWeek === 0 || parsed.dayOfWeek === 6;
     const stakeId = isWeekend ? "copper" : "ember";
-    const decks = mergeDecks(catalog);
-    const stakes = mergeStakes(catalog);
+    const decks = mergeDecks(catArg);
+    const stakes = mergeStakes(catArg);
     const deck = own(decks, deckId) || { name: titleCaseId(deckId) };
     const stake = own(stakes, stakeId) || { name: titleCaseId(stakeId) };
-    const title = TRIAL_TITLES[titleHash % TRIAL_TITLES.length];
+    const titles = grimoireMode ? GRIMOIRE_TRIAL_TITLES : TRIAL_TITLES;
+    const title = titles[titleHash % titles.length];
     const subtitle = `${title} · ${key}`;
 
     return {
@@ -262,6 +299,7 @@
       stakeId,
       stakeName: stake.name || titleCaseId(stakeId),
       isWeekend,
+      grimoireMode,
       title,
       subtitle,
       deck,
@@ -269,10 +307,14 @@
     };
   }
 
+  function grimoireDailyConfig(dateKey, catalog) {
+    return dailyConfig(dateKey, catalog, { grimoireMode: true });
+  }
+
   function loadDailyData(storage) {
     const raw = readJSON(storage, DAILY_STORAGE_KEY);
     if (!raw || raw.version !== 1 || !raw.days || typeof raw.days !== "object" || Array.isArray(raw.days)) {
-      return { version: 1, days: {}, bestStreak: 0 };
+      return { version: 1, days: {}, bestStreak: 0, grimoireBestStreak: 0 };
     }
     const days = {};
     for (const [k, v] of Object.entries(raw.days)) {
@@ -281,7 +323,8 @@
       }
     }
     const bestStreak = Number.isFinite(raw.bestStreak) && raw.bestStreak > 0 ? Math.floor(raw.bestStreak) : 0;
-    return { version: 1, days, bestStreak };
+    const grimoireBestStreak = Number.isFinite(raw.grimoireBestStreak) && raw.grimoireBestStreak > 0 ? Math.floor(raw.grimoireBestStreak) : 0;
+    return { version: 1, days, bestStreak, grimoireBestStreak };
   }
 
   function computeStreaks(completedDates, referenceKey, storedBest) {
@@ -321,9 +364,14 @@
     const completedDates = Object.keys(data.days)
       .filter(k => Boolean(data.days[k]?.completed))
       .sort();
+    const grimoireCompletedDates = Object.keys(data.days)
+      .filter(k => Boolean(data.days[k]?.grimoireCompleted))
+      .sort();
     const { currentStreak, bestStreak } = computeStreaks(completedDates, key, data.bestStreak);
+    const grimoireStreaks = computeStreaks(grimoireCompletedDates, key, data.grimoireBestStreak);
     const todayEntry = own(data.days, key) || null;
     const totalWins = completedDates.filter(k => Boolean(data.days[k]?.won)).length;
+    const totalGrimoireWins = grimoireCompletedDates.filter(k => Boolean(data.days[k]?.grimoireWon)).length;
 
     return {
       dateKey: key,
@@ -340,6 +388,17 @@
       completedDates,
       totalCompleted: completedDates.length,
       totalWins,
+      grimoireCompleted: Boolean(todayEntry?.grimoireCompleted),
+      grimoireWon: Boolean(todayEntry?.grimoireWon),
+      grimoireBestScore: Number(todayEntry?.grimoireBestScore) || 0,
+      grimoireBestAnte: Number(todayEntry?.grimoireBestAnte) || 0,
+      grimoireBestHand: String(todayEntry?.grimoireBestHand || ""),
+      grimoireAttempts: Number(todayEntry?.grimoireAttempts) || 0,
+      grimoireStreak: grimoireStreaks.currentStreak,
+      grimoireBestStreak: grimoireStreaks.bestStreak,
+      grimoireCompletedDates,
+      totalGrimoireCompleted: grimoireCompletedDates.length,
+      totalGrimoireWins,
       today: todayEntry ? { ...todayEntry } : null
     };
   }
@@ -360,33 +419,64 @@
     const bestAnte = Math.max(0, Number(run?.ante ?? 0) || 0);
     const bestHand = String(run?.stats?.bestHand ?? run?.bestHand ?? run?.lastScore?.name ?? "");
     const runId = run?.runId ? String(run.runId) : "";
-    const cfg = dailyConfig(key);
-
+    const isGrimoire = Boolean(run?.grimoireMode || isGrimoireDailySeed(run?.seed));
     const prev = own(data.days, key);
-    const prevRunIds = Array.isArray(prev?.runIds) ? prev.runIds.slice(-19) : [];
-    const duplicateRun = Boolean(runId && prevRunIds.includes(runId));
-    const nextRunIds = runId && !duplicateRun ? [...prevRunIds, runId] : prevRunIds;
 
-    const improvedScore = !prev || bestScore >= (Number(prev.bestScore) || 0);
-    data.days[key] = {
-      dateKey: key,
-      completed: true,
-      won: Boolean(prev?.won || won),
-      bestScore: Math.max(Number(prev?.bestScore) || 0, bestScore),
-      bestAnte: Math.max(Number(prev?.bestAnte) || 0, bestAnte),
-      bestHand: improvedScore ? (bestHand || prev?.bestHand || "") : (prev?.bestHand || ""),
-      attempts: (Number(prev?.attempts) || 0) + (duplicateRun ? 0 : 1),
-      seed: String(run?.seed || cfg.seed),
-      deckId: String(run?.deckId || cfg.deckId),
-      stakeId: String(run?.stakeId || cfg.stakeId),
-      runIds: nextRunIds
-    };
+    if (isGrimoire) {
+      const cfg = grimoireDailyConfig(key);
+      const prevGrimIds = Array.isArray(prev?.grimoireRunIds) ? prev.grimoireRunIds.slice(-19) : [];
+      const duplicateRun = Boolean(runId && prevGrimIds.includes(runId));
+      const nextGrimIds = runId && !duplicateRun ? [...prevGrimIds, runId] : prevGrimIds;
+      const improvedScore = !prev || !prev.grimoireCompleted || bestScore >= (Number(prev.grimoireBestScore) || 0);
 
-    const completedDates = Object.keys(data.days)
-      .filter(k => Boolean(data.days[k]?.completed))
-      .sort();
-    const { bestStreak } = computeStreaks(completedDates, key, data.bestStreak);
-    data.bestStreak = bestStreak;
+      data.days[key] = {
+        ...(prev || { dateKey: key, completed: false, won: false, bestScore: 0, bestAnte: 0, bestHand: "", attempts: 0 }),
+        dateKey: key,
+        grimoireCompleted: true,
+        grimoireWon: Boolean(prev?.grimoireWon || won),
+        grimoireBestScore: Math.max(Number(prev?.grimoireBestScore) || 0, bestScore),
+        grimoireBestAnte: Math.max(Number(prev?.grimoireBestAnte) || 0, bestAnte),
+        grimoireBestHand: improvedScore ? (bestHand || prev?.grimoireBestHand || "") : (prev?.grimoireBestHand || ""),
+        grimoireAttempts: (Number(prev?.grimoireAttempts) || 0) + (duplicateRun ? 0 : 1),
+        grimoireSeed: String(run?.seed || cfg.seed),
+        grimoireDeckId: String(run?.deckId || cfg.deckId),
+        grimoireStakeId: String(run?.stakeId || cfg.stakeId),
+        grimoireRunIds: nextGrimIds
+      };
+
+      const grimoireCompletedDates = Object.keys(data.days)
+        .filter(k => Boolean(data.days[k]?.grimoireCompleted))
+        .sort();
+      const { bestStreak: grimBest } = computeStreaks(grimoireCompletedDates, key, data.grimoireBestStreak);
+      data.grimoireBestStreak = grimBest;
+    } else {
+      const cfg = dailyConfig(key);
+      const prevRunIds = Array.isArray(prev?.runIds) ? prev.runIds.slice(-19) : [];
+      const duplicateRun = Boolean(runId && prevRunIds.includes(runId));
+      const nextRunIds = runId && !duplicateRun ? [...prevRunIds, runId] : prevRunIds;
+      const improvedScore = !prev || !prev.completed || bestScore >= (Number(prev.bestScore) || 0);
+
+      data.days[key] = {
+        ...(prev || {}),
+        dateKey: key,
+        completed: true,
+        won: Boolean(prev?.won || won),
+        bestScore: Math.max(Number(prev?.bestScore) || 0, bestScore),
+        bestAnte: Math.max(Number(prev?.bestAnte) || 0, bestAnte),
+        bestHand: improvedScore ? (bestHand || prev?.bestHand || "") : (prev?.bestHand || ""),
+        attempts: (Number(prev?.attempts) || 0) + (duplicateRun ? 0 : 1),
+        seed: String(run?.seed || cfg.seed),
+        deckId: String(run?.deckId || cfg.deckId),
+        stakeId: String(run?.stakeId || cfg.stakeId),
+        runIds: nextRunIds
+      };
+
+      const completedDates = Object.keys(data.days)
+        .filter(k => Boolean(data.days[k]?.completed))
+        .sort();
+      const { bestStreak } = computeStreaks(completedDates, key, data.bestStreak);
+      data.bestStreak = bestStreak;
+    }
 
     writeJSON(storage, DAILY_STORAGE_KEY, data);
     return getDailyStatus(key, storage);
@@ -423,6 +513,7 @@
     const stakes = mergeStakes({ stakes: options.stakes });
 
     const dailyKey = r.dailyKey || extractDailyKeyFromSeed(r.seed);
+    const isGrimoire = Boolean(r.grimoireMode || isGrimoireDailySeed(r.seed));
     const won = Boolean(r.won ?? r.victory ?? r.phase === "won");
     const anteLimit = Math.max(1, Number(r.rules?.anteLimit) || 8);
     const ante = Math.max(1, Number(r.ante) || 1);
@@ -437,7 +528,7 @@
         root.CWCatalog?.challenges?.[r.challengeId]?.name;
       modeTags.push(challengeName ? `Challenge · ${challengeName}` : "Challenge");
     }
-    if (r.grimoireMode) {
+    if (isGrimoire) {
       modeTags.push("Grimoire");
     } else if (!dailyKey && !r.challengeId) {
       modeTags.push("Classic");
@@ -555,6 +646,7 @@
     const dailyKey = run.dailyKey
       ? String(run.dailyKey)
       : extractDailyKeyFromSeed(seed);
+    const grimoireMode = Boolean(run.grimoireMode || isGrimoireDailySeed(seed));
     const familiars = (Array.isArray(run.familiars) ? run.familiars : [])
       .map(ref => resolveItemName(ref, opts.itemName))
       .filter(Boolean);
@@ -570,7 +662,7 @@
       bestScore,
       bestHand,
       seed,
-      grimoireMode: Boolean(run.grimoireMode),
+      grimoireMode,
       dailyKey: dailyKey || null,
       familiars
     };
@@ -635,12 +727,13 @@
       const stakeName = stakes[entry.stakeId]?.name || titleCaseId(entry.stakeId || "ember");
       const outcomeClass = entry.won ? "cw-history-won" : "cw-history-lost";
       const outcomeLabel = entry.won ? "✓ Won" : "✕ Lost";
+      const isGrimoire = Boolean(entry.grimoireMode || isGrimoireDailySeed(entry.seed));
 
       const badges = [];
-      if (entry.dailyKey) badges.push("Daily " + entry.dailyKey);
-      if (entry.grimoireMode) badges.push("Grimoire");
+      if (entry.dailyKey) badges.push({ label: "Daily " + entry.dailyKey, cls: "cw-history-tag" });
+      if (isGrimoire) badges.push({ label: "Grimoire", cls: "cw-history-tag cw-history-tag-grimoire" });
       const badgeHTML = badges.length
-        ? ' <span class="cw-history-tags">' + badges.map(b => '<span class="cw-history-tag">' + esc(b) + "</span>").join("") + "</span>"
+        ? ' <span class="cw-history-tags">' + badges.map(b => '<span class="' + b.cls + '">' + esc(b.label) + "</span>").join("") + "</span>"
         : "";
 
       const metaParts = [
@@ -660,10 +753,11 @@
         : "";
 
       const canReplaySeed = Boolean(entry.seed && !entry.challengeId);
+      const grimoireAttr = isGrimoire ? ' data-grimoire="true"' : "";
       const replayButton = canReplaySeed
         ? '<button type="button" class="cw-btn cw-replay-seed" data-cw="replay-seed" data-value="' +
           esc(entry.seed) + '" data-deck="' + esc(entry.deckId) + '" data-stake="' + esc(entry.stakeId) +
-          '">Replay seed</button>'
+          '"' + grimoireAttr + '>Replay seed</button>'
         : "";
 
       return '<div class="cw-profile-row cw-history-row ' + outcomeClass + '">' +
@@ -700,6 +794,7 @@
     CURATED_DECKS,
     todayKey,
     dailyConfig,
+    grimoireDailyConfig,
     getDailyStatus,
     recordDailyRun,
     formatShareCard,
@@ -730,6 +825,7 @@
       CURATED_DECKS,
       todayKey,
       dailyConfig,
+      grimoireDailyConfig,
       getDailyStatus,
       recordDailyRun,
       formatShareCard,

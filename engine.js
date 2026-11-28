@@ -301,6 +301,14 @@
       }
     }
     dispatch(s,"blindStart");
+    if (s.discards > 0 && !(boss(s) && s.bossId === "famine")) {
+      for (let i = 0; i < s.familiars.length; i++) {
+        const ref = s.familiars[i];
+        if (jokerOf(ref) === "Drunkard" && activeFamiliar(s,i)) {
+          enqueueFamiliarEvent(s,{event:"blindStart",familiarId:ref,extraDiscards:1,discards:s.discards});
+        }
+      }
+    }
     refill(s);
     dispatch(s,"firstDraw");
     if (s.blind === 2) discover(s,"boss_" + s.bossId);
@@ -366,7 +374,10 @@
     (s.freeBossRerolls || s.bossRerollsUsed < power(s,"bossRerolls")) && affordable(s,bossRerollPrice(s));
   function rerollBoss(s) {
     if (!canRerollBoss(s)) return false;
-    s.money -= bossRerollPrice(s);
+    const cost = bossRerollPrice(s);
+    const before = s.money;
+    s.money -= cost;
+    if (cost > 0 && s.money < 0 && s.money < before) emitCreditDebt(s,"rerollBoss",before,s.money);
     if (s.freeBossRerolls) s.freeBossRerolls--;
     else s.bossRerollsUsed++;
     s.bossId = drawBoss(s,s.bossId);
@@ -378,7 +389,10 @@
     (s.bossWard || (s.bossDisablesUsed || 0) < power(s,"bossDisables")) && affordable(s,bossDisablePrice(s));
   function disableBoss(s) {
     if (!canDisableBoss(s)) return false;
-    s.money -= bossDisablePrice(s);
+    const cost = bossDisablePrice(s);
+    const before = s.money;
+    s.money -= cost;
+    if (cost > 0 && s.money < 0 && s.money < before) emitCreditDebt(s,"disableBoss",before,s.money);
     if (s.bossWard) s.bossWard--;
     else s.bossDisablesUsed = (s.bossDisablesUsed || 0) + 1;
     dispelBoss(s);
@@ -558,30 +572,187 @@
         }
       }};
   }
+  const growthStatOf = jokerName => {
+    if (["Runner","Square Joker","Wee Joker","Castle"].includes(jokerName)) return "chips";
+    if (["Madness","Hologram","Vampire","Obelisk","Constellation","Glass Joker","Lucky Cat","Campfire","Canio","Hit the Road","Yorick"].includes(jokerName)) return "xmult";
+    if (["Ceremonial Dagger","Flash Card","Red Card","Spare Trousers","Ride the Bus","Green Joker"].includes(jokerName)) return "mult";
+    return null;
+  };
+  const growthLabel = growth => growth.stat === "xmult"
+    ? "Banked ×" + Number(growth.after.toFixed(2))
+    : "Banked +" + growth.after + (growth.stat === "chips" ? " Chips" : " Mult");
+  const cardContributor = c => ({cardId:c.id,rank:c.rank,suit:c.suit});
+  let scoreFactSink = null;
+  function emitCreditDebt(s,event,before,after,itemId) {
+    const creditRef = s.familiars.find((ref,i)=>jokerOf(ref) === "Credit Card" && activeFamiliar(s,i));
+    if (!creditRef) return;
+    const borrowed = Math.max(0,Math.min(0,before) - after);
+    if (borrowed <= 0) return;
+    countUse(s,creditRef);
+    enqueueFamiliarEvent(s,{
+      event,familiarId:creditRef,
+      debt:{before,after,borrowed},
+      ...(itemId && {itemId})
+    });
+  }
+  function emitFamiliarFact(s,fact,stepText,at) {
+    if (!familiarEvents.has(s)) familiarEvents.set(s,[]);
+    const list = familiarEvents.get(s);
+    if (at && Number.isInteger(at.ev) && at.ev <= list.length) list.splice(at.ev,0,fact);
+    else list.push(fact);
+    if (scoreFactSink && stepText) scoreFactSink(fact,item(fact.familiarId)?.name || "",stepText,at?.step);
+  }
   function callJoker(s,ref,event,context,receive,owner = resolvedOwner(s,ref)) {
     if (!owner) return;
-    const handler = jokerRules.rules[jokerOf(owner)]?.[event];
+    const jName = jokerOf(owner);
+    const handler = jokerRules.rules[jName]?.[event];
     if (!handler) return;
     const memory = context.soldMemory || memoryOf(s,owner);
+    const copied = ref !== owner;
+    const gStat = growthStatOf(jName);
+    const prevBonus = memory.bonus || 0;
+    const prevYorick = jName === "Yorick" ? 1 + Math.floor((memory.discarded || 0) / 23) : 0;
+    const levelBefore = context.name ? s.levels[context.name] : null;
+    const removed = [];
+    const stripped = [];
+    const destroyed = [];
+    const tallies = [];
     const create = pool => {
       const created = [];
       if (!generate(s,pool,created)) return false;
       countUse(s,ref);
-      enqueueFamiliarEvent(s,{event,familiarId:ref,created});
+      const fact = {
+        event,familiarId:ref,created,
+        ...(context.card && {cardId:context.card.id}),
+        ...(context.pass != null && {pass:context.pass}),
+        ...(copied && {copiedFrom:owner})
+      };
+      emitFamiliarFact(s,fact,"Created " + (item(created[0]?.id)?.name || "Spell"));
       return true;
     };
-    const result = handler({...context,create,memory,ref,owner,copied:ref !== owner});
+    const addCardTracked = (card,zone) => {
+      const evIdx = familiarEvents.get(s)?.length || 0;
+      const stepIdx = scoreFactSink?.count?.();
+      const copy = context.addCard(card,zone);
+      if (copy) {
+        countUse(s,ref);
+        const cardAdded = {
+          cardId:copy.id,zone:zone || (s.phase === "play" ? "hand" : "deck"),
+          ...(copy.enhancement && {enhancement:copy.enhancement}),
+          ...(copy.seal && {seal:copy.seal})
+        };
+        const isClone = jName === "DNA";
+        const fact = {
+          event,familiarId:ref,cardAdded,
+          ...(isClone && {
+            cardId:card.id,
+            cloned:{cardId:copy.id,sourceCardId:card.id,rank:copy.rank,suit:copy.suit}
+          }),
+          ...(copied && {copiedFrom:owner})
+        };
+        const label = isClone ? "Cloned " + cardLabel(copy) : "Added " + (copy.enhancement === "stone" ? "Stone Card" : cardLabel(copy));
+        emitFamiliarFact(s,fact,label,{ev:evIdx,step:stepIdx});
+      }
+      return copy;
+    };
+    const updateCardTracked = (card,patch) => {
+      const prevTally = card?.tallyChips || 0;
+      const hadEnh = Boolean(card?.enhancement);
+      context.updateCard(card,patch);
+      if (patch && patch.tallyChips != null && patch.tallyChips > prevTally) {
+        tallies.push({cardId:card.id,before:prevTally,after:patch.tallyChips,delta:patch.tallyChips - prevTally});
+      }
+      if (hadEnh && patch && patch.enhancement === null) stripped.push(card);
+    };
+    const removeTracked = target => {
+      const ok = context.remove(target);
+      if (ok) removed.push(target);
+      return ok;
+    };
+    const destroyTracked = cards => {
+      for (const c of cards || []) destroyed.push(c);
+      return context.destroyCards(cards);
+    };
+    const result = handler({
+      ...context,create,memory,ref,owner,copied,
+      addCard:addCardTracked,updateCard:updateCardTracked,remove:removeTracked,destroyCards:destroyTracked
+    });
+    for (const tally of tallies) {
+      countUse(s,ref);
+      const fact = {
+        event,familiarId:ref,cardId:tally.cardId,pass:context.pass || 0,tally,
+        ...(copied && {copiedFrom:owner})
+      };
+      emitFamiliarFact(s,fact,"+" + tally.delta + " Perm Chips");
+    }
+    if (levelBefore != null && s.levels[context.name] > levelBefore) {
+      countUse(s,ref);
+      const fact = {
+        event,familiarId:ref,
+        levelUp:{hand:context.name,before:levelBefore,after:s.levels[context.name]},
+        ...(context.cards?.length && {contributors:context.cards.map(cardContributor)}),
+        ...(copied && {copiedFrom:owner})
+      };
+      emitFamiliarFact(s,fact,context.name + " Lv." + s.levels[context.name]);
+    }
+    if (gStat) {
+      let before, after;
+      if (jName === "Yorick") {
+        before = prevYorick;
+        after = 1 + Math.floor((memory.discarded || 0) / 23);
+      } else if (gStat === "xmult") {
+        before = Number((1 + prevBonus).toFixed(2));
+        after = Number((1 + (memory.bonus || 0)).toFixed(2));
+      } else {
+        before = prevBonus;
+        after = memory.bonus || 0;
+      }
+      if (after > before) {
+        countUse(s,ref);
+        const growth = {stat:gStat,before,after};
+        let contribCards = null;
+        if (jName === "Vampire" && stripped.length) contribCards = stripped;
+        else if (jName === "Hit the Road" && context.cards) contribCards = context.cards.filter(c=>jokerRules.rankOf(c) === 11);
+        else if (jName === "Castle" && context.cards) contribCards = context.cards.filter(c=>context.suited(c,s.jokerTargets?.castle));
+        else if (jName === "Glass Joker" && context.cards) contribCards = context.cards.filter(c=>c.enhancement === "glass");
+        else if (jName === "Canio" && context.cards) contribCards = context.cards.filter(c=>context.face(c));
+        else if (context.cards?.length) contribCards = context.cards;
+        const fact = {
+          event,familiarId:ref,growth,
+          ...(jName === "Hit the Road" && {charge:{...growth}}),
+          ...(removed[0] && {victimId:removed[0]}),
+          ...(context.card && {cardId:context.card.id}),
+          ...(context.pass != null && {pass:context.pass}),
+          ...(contribCards?.length && {contributors:contribCards.map(cardContributor)}),
+          ...(copied && {copiedFrom:owner})
+        };
+        emitFamiliarFact(s,fact,growthLabel(growth));
+      }
+    }
     if (result && typeof result === "object" && ("chips" in result || "mult" in result || "xmult" in result ||
-        "money" in result || "retriggers" in result)) receive(result,ref,owner);
+        "money" in result || "retriggers" in result)) receive(result,ref,owner,destroyed);
   }
   function dispatch(s,event,extra = {}) {
     const ctx = eventContext(s,extra);
-    for (const ref of [...s.familiars]) callJoker(s,ref,event,ctx,(effect,id)=>{
+    for (const ref of [...s.familiars]) callJoker(s,ref,event,ctx,(effect,id,owner,destroyed)=>{
       if (effect.money) {
         if (event === "cashBonus") s.earnedBonus += effect.money;
         else earn(s,effect.money);
         countUse(s,id);
-        enqueueFamiliarEvent(s,{event,familiarId:id,money:effect.money});
+        const jName = jokerOf(owner);
+        let contribCards = null;
+        if (event === "discard" && extra.cards) {
+          if (jName === "Mail-In Rebate") contribCards = extra.cards.filter(c=>jokerRules.rankOf(c) === s.jokerTargets?.rank);
+          else if (jName === "Faceless Joker") contribCards = extra.cards.filter(c=>isFace(s,c));
+          else contribCards = extra.cards;
+        }
+        const fact = {
+          event,familiarId:id,money:effect.money,
+          ...(contribCards?.length && {contributors:contribCards.map(cardContributor)}),
+          ...(destroyed?.length && {destroyed:destroyed.map(c=>c.id)}),
+          ...(owner !== id && {copiedFrom:owner})
+        };
+        emitFamiliarFact(s,fact,"+$" + effect.money);
       }
     });
   }
@@ -983,14 +1154,42 @@
         steps,broken:[]};
     }
     const balance = s.money;
+    const pendingSteps = [];
+    const prevSink = scoreFactSink;
+    let liveSteps = null;
+    let chips = baseChips;
+    let mult = baseMult;
+    const fired = new Set();
+    function makeFactStep(fact,label,text) {
+      if (fact.familiarId) fired.add(fact.familiarId);
+      const {event,familiarId,cardId,pass = 0,copiedFrom} = fact;
+      const step = {label,event,...(familiarId && {familiarId}),...(cardId && {cardId}),pass,...(copiedFrom && {copiedFrom}),text,chips,mult};
+      Object.defineProperty(step,"fact",{value:{...fact}});
+      return step;
+    }
+    const sink = (fact,label,text,atIndex) => {
+      if (!liveSteps) {
+        const entry = {fact,label,text};
+        if (Number.isInteger(atIndex) && atIndex <= pendingSteps.length) pendingSteps.splice(atIndex,0,entry);
+        else pendingSteps.push(entry);
+        return;
+      }
+      const step = makeFactStep(fact,label,text);
+      if (Number.isInteger(atIndex) && atIndex <= liveSteps.length) liveSteps.splice(atIndex,0,step);
+      else liveSteps.push(step);
+    };
+    sink.count = () => liveSteps ? liveSteps.length : pendingSteps.length;
+    scoreFactSink = sink;
+    try {
     dispatch(s,"before",handEffects);
     const level = s.levels[name];
-    let chips = HANDS[name].chips + (level-1)*HANDS[name].chipStep;
-    let mult = HANDS[name].mult + (level-1)*HANDS[name].multStep;
+    chips = HANDS[name].chips + (level-1)*HANDS[name].chipStep;
+    mult = HANDS[name].mult + (level-1)*HANDS[name].multStep;
     let money = s.money - balance;
     const steps = [{label:name,text:chips+" chips x "+mult,chips,mult}];
+    liveSteps = steps;
+    for (const entry of pendingSteps) steps.push(makeFactStep(entry.fact,entry.label,entry.text));
     const suppressed = {};
-    const fired = new Set();
     function apply(effect,label,fact = {}) {
       const labels = [];
       if (effect.chips) { chips+=effect.chips; labels.push("+"+effect.chips+" Chips"); }
@@ -1006,9 +1205,27 @@
       steps.push(step);
     }
     if (skippedRank) {
-      const ref = s.familiars.find(r=>jokerOf(r) === "Shortcut");
-      apply({},item(ref).name,{event:"straight",familiarId:ref,skippedRank,contributors:scored.map(c=>({cardId:c.id}))});
+      const ref = s.familiars.find((r,i)=>jokerOf(r) === "Shortcut" && activeFamiliar(s,i));
+      if (ref) apply({},item(ref).name,{event:"straight",familiarId:ref,skippedRank,contributors:scored.map(c=>({cardId:c.id}))});
     }
+    const fourFingersRef = s.familiars.find((r,i)=>jokerOf(r) === "Four Fingers" && activeFamiliar(s,i));
+    if (fourFingersRef) {
+      const plain = evaluate(cards,hasJoker(s,"Shortcut"),false,hasJoker(s,"Smeared Joker"),c=>!debuffed(s,c));
+      if (plain.name !== name || plain.scoring.length !== hand.scoring.length) {
+        const ffFact = {
+          event:"hand",familiarId:fourFingersRef,pass:0,passiveRule:"fourFingers",
+          handName:name,contributors:hand.scoring.map(cardContributor)
+        };
+        emitFamiliarFact(s,ffFact,"4-Card " + name);
+      }
+    }
+    const pareidoliaRef = s.familiars.find((r,i)=>jokerOf(r) === "Pareidolia" && activeFamiliar(s,i));
+    const faceCardJokers = new Set(["Scary Face","Smiley Face","Photograph","Sock and Buskin","Midas Mask","Business Card"]);
+    const activeFaceJokers = pareidoliaRef
+      ? s.familiars.filter((r,i)=>activeFamiliar(s,i) && faceCardJokers.has(jokerOf(resolvedOwner(s,r)))).map(r=>jokerOf(resolvedOwner(s,r)))
+      : [];
+    const onlyPhotoFace = activeFaceJokers.length > 0 && activeFaceJokers.every(j=>j === "Photograph");
+    const firstActiveScoringId = active[0]?.id;
     // DNA's copy is held immediately and can itself trigger held-card effects.
     handEffects.held = s.hand.filter(c=>!ids.includes(c.id));
     handEffects.lowest = handEffects.held.filter(c=>jokerRules.rankOf(c)).reduce((low,c)=>
@@ -1045,6 +1262,14 @@
               steps.push({label:"Gilded Edge",...fact,text:"+$"+gilded.earned,chips,mult});
             }
           }
+          const naturalFace = card.enhancement !== "stone" && card.rank >= 11 && card.rank <= 13;
+          if (pass === 0 && activeFaceJokers.length && !naturalFace && (!onlyPhotoFace || card.id === firstActiveScoringId)) {
+            const pFact = {
+              event:"scoredCard",cardId:card.id,pass:0,familiarId:pareidoliaRef,
+              passiveRule:"pareidolia",contributors:[cardContributor(card)]
+            };
+            emitFamiliarFact(s,pFact,"Counts as Face");
+          }
         }
         for (const ref of s.familiars) {
           const effective = !isHeld && enhancement !== card.enhancement ? {...card,enhancement} : card;
@@ -1066,8 +1291,9 @@
       callJoker(s,ref,"hand",ctx,(effect,id,owner)=>apply(effect,item(id).name,
         {event:"hand",familiarId:id,pass:0,...(owner!==id && {copiedFrom:owner})}));
       if (item(ref).rarity === "Uncommon") for (const other of s.familiars) {
-        if (jokerOf(resolvedOwner(s,other)) === "Baseball Card")
-          apply({xmult:1.5},item(other).name,{event:"hand",familiarId:other,pass:0});
+        const bOwner = resolvedOwner(s,other);
+        if (jokerOf(bOwner) === "Baseball Card")
+          apply({xmult:1.5},item(other).name,{event:"hand",familiarId:other,pass:0,...(bOwner!==other && {copiedFrom:bOwner})});
       }
       if (finish && edition === "polychrome") apply(finish,finish.name,editionFact);
     }
@@ -1093,6 +1319,9 @@
     destroyCards(s,broken);
     return {name,level,baseChips,baseMult,chips,mult,total:Math.floor(chips*mult),money,scoring:active.map(c=>c.id),suppressed,steps,
       broken:cards.filter(c=>!s.deck.some(card=>card.id===c.id)).map(c=>c.id)};
+    } finally {
+      scoreFactSink = prevSink;
+    }
   }
 
   function clearBlind(s,result,heldCards) {
@@ -1191,6 +1420,15 @@
     const hand = classify(s,cards);
     familiarUnlocks.discarded(s,cards,hand);
     dispatch(s,"discard",{cards,name:hand.name});
+    for (let i = 0; i < s.familiars.length; i++) {
+      const ref = s.familiars[i];
+      if (jokerOf(ref) === "Drunkard" && activeFamiliar(s,i)) {
+        enqueueFamiliarEvent(s,{
+          event:"discard",familiarId:ref,extraDiscards:1,discards:s.discards,
+          contributors:cards.map(cardContributor)
+        });
+      }
+    }
     for (const card of cards) if (card.seal === "purple" && !debuffed(s,card)) generate(s,"spell");
     s.discardPile.push(...cards.filter(c=>s.deck.some(card=>card.id === c.id)));
     s.hand = s.hand.filter(c=>!ids.includes(c.id));
@@ -1267,6 +1505,17 @@
         const amount = stat === "xmult" ? "x"+Number((1+memory.bonus).toFixed(2)) : "+"+memory.bonus;
         def = {...def,stackAmount:amount,stackStat:stat,description:def.description+" ("+amount+" "+(stat==="chips"?"Chips":"Mult")+")"};
       }
+      const liveCharges = {
+        "Hit the Road":{stat:"xmult",value:Number((1 + (memory.bonus || 0)).toFixed(2))},
+        "Flash Card":{stat:"mult",value:memory.bonus || 0},
+        "Ceremonial Dagger":{stat:"mult",value:memory.bonus || 0},
+        "Burnt Joker":{stat:"levelUp",value:s.phase === "play" && s.discardCount === 0 ? 1 : 0},
+        "Drunkard":{stat:"discards",value:s.phase === "play" ? s.discards : 0},
+        "Chaos the Clown":{stat:"freeReroll",value:memory.rerollShop === s.shopsVisited ? 0 : 1},
+        "DNA":{stat:"cloned",value:s.phase === "play" && s.playedCount === 0 ? 1 : 0},
+        "Marble Joker":{stat:"stone",value:s.deck.filter(card=>card.enhancement === "stone").length}
+      };
+      if (liveCharges[key]) def = {...def,charge:liveCharges[key]};
       if (bossSilences(s,index)) {
         def = {...def,bossMuted:true,description:"Silenced by " + boss(s).name + ". " + def.description};
       }
@@ -1411,11 +1660,17 @@
   function reroll(s) {
     const cost = rerollPrice(s);
     if (s.phase !== "shop" || s.pack || !affordable(s,cost) || s.rules.noReroll) return false;
+    const before = s.money;
     s.money -= cost;
-    const free = chaosReroll(s);
+    const free = !s.freeReroll && chaosReroll(s);
     if (s.freeReroll) s.freeReroll--;
-    else if (free) memoryOf(s,free).rerollShop = s.shopsVisited;
+    else if (free) {
+      memoryOf(s,free).rerollShop = s.shopsVisited;
+      countUse(s,free);
+      enqueueFamiliarEvent(s,{event:"reroll",familiarId:free,freeReroll:true});
+    }
     else s.rerolls++;
+    if (cost > 0 && s.money < 0 && s.money < before) emitCreditDebt(s,"reroll",before,s.money);
     s.offers.fill(null,0,s.shopOfferCount);
     s.offers.splice(0,s.shopOfferCount,...stock(s));
     const firstShopReroll = !s.shopRerolled;
@@ -1513,7 +1768,10 @@
     return true;
   }
   function purchase(s,index,def) {
-    s.money -= price(s,def.id);
+    const cost = price(s,def.id);
+    const before = s.money;
+    s.money -= cost;
+    if (cost > 0 && s.money < 0 && s.money < before) emitCreditDebt(s,"buy",before,s.money,def.id);
     s.offers[index] = null;
     s.stats.purchases++;
   }
@@ -1743,7 +2001,7 @@
   }
 
   const api = {HANDS,DECKS,STAKES,CHALLENGES,SUITS,BOSSES,TAGS,startingFamiliars,newRun,restore,blindInfo,handSize,startBlind,skipBlind,debuffed,
-    evaluate,preview,matchingFamiliars,selectionWarning,play,discard,cashOut,endless,leaveShop,item,ownedItem,price,sellPrice,rerollPrice,reroll,drainFamiliarEvents,
+    resolvedOwner,evaluate,preview,matchingFamiliars,selectionWarning,play,discard,cashOut,endless,leaveShop,item,ownedItem,price,sellPrice,rerollPrice,reroll,drainFamiliarEvents,
     capacity,funds,affordable,canBuy,buy,canBuyAndUse,buyAndUse,canPick,pick,closePack,claimRewardPack,canSell,sell,sellConsumable,reorder,
     canTarget,canUse,use,canRerollBoss,rerollBoss,bossRerollPrice,canDisableBoss,disableBoss};
   root.CW = api;

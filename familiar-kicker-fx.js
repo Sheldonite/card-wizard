@@ -19,58 +19,55 @@
     const badge = '<g transform="translate(5 -1) scale(.7)">'+glyph+'</g><rect x="'+(16-width/2)+'" y="21" width="'+width+'" height="10" rx="3" fill="#251e32" stroke="#c8a998" stroke-width=".8"/>'+line;
     fx.sprite(badge,"kicker-still-tally",fx.source,fx.source,{size:47});
   }
+  // Alabaster Finch (Mail-In Rebate): +$5 per discarded card of target rank.
   function alabasterFinch(fx, facts) {
-    if (facts.event !== "scoredCard" || !Number.isFinite(facts.chips) || facts.chips <= 0) return;
-    const hasRuby = Number.isFinite(facts.mult) && facts.mult > 0;
-    const bird = hasRuby ? finch + ruby : finch;
-    if (fx.still) return stillTally(fx,bird,"+"+facts.chips+" Chips",hasRuby ? " +"+facts.mult+" Mult" : "");
+    if (facts.event !== "discard" || !(facts.money > 0)) return;
+    const bird = finch + ruby;
+    if (fx.still) return stillTally(fx, bird, "+$" + facts.money);
     const card = fx.card || fx.cards?.[0] || fx.source;
-    const perch = fx.point(card,0,-12);
-    const slab = fx.point(perch,0,12);
-    fx.sprite(bird,"alabaster-flight",fx.source,perch,{size:38,arc:21,duration:210});
-    fx.sprite(pedestal,"alabaster-footing",slab,fx.point(slab,3,0),{size:39,rotation:5,delay:155,duration:210});
-    fx.sprite(bird,"alabaster-alight",perch,fx.point(perch,-3,1),{size:38,rotation:-9,delay:148,duration:240});
-    if (fx.chips) {
-      fx.trail(slab,fx.chips,{color:"#b7dfea",width:3,arc:17,delay:218,duration:265});
-      fx.sprite(fragments,"alabaster-chip-flakes",slab,fx.chips,{size:22,arc:17,rotation:26,delay:218,duration:265});
+    const purse = fx.money || fx.source;
+    const perch = fx.point(card, 0, -12);
+    const slab = fx.point(perch, 0, 12);
+    fx.sprite(bird, "alabaster-flight", fx.source, perch, {size:38, arc:21, duration:205});
+    fx.sprite(pedestal, "alabaster-footing", slab, fx.point(slab, 3, 0), {size:36, rotation:5, delay:145, duration:205});
+    fx.sprite(bird, "alabaster-alight", perch, fx.point(perch, -3, 1), {size:38, rotation:-9, delay:140, duration:230});
+    const waves = Math.min(3, Math.max(1, Math.round(facts.money / 5)));
+    for (let i = 0; i < waves; i++) {
+      const delay = 200 + i * 70;
+      fx.trail(slab, purse, {color:"#ffd36e", width:3, arc:17 + i * 8, delay, duration:270});
+      fx.sprite(fragments, "alabaster-chip-flakes", slab, purse, {size:22, arc:17 + i * 8, rotation:26, delay, duration:275});
     }
-    if (hasRuby && fx.mult) {
-      const eye = fx.point(perch,9,-9);
-      fx.trail(eye,fx.mult,{color:"#e34267",width:6,delay:263,duration:240});
-      fx.trail(eye,fx.mult,{color:"#ffe3bd",width:1.5,delay:276,duration:222});
-      fx.burst(fx.mult,{color:"#ffc4c9",count:4,reach:13,delay:451,duration:160});
-    }
+    fx.burst(purse, {color:"#ffe39e", count:5, reach:14, delay:430, duration:165});
   }
 
+  // Dustfin (Hack): retrigger scoring 2s, 3s, 4s, and 5s.
   function dustfin(fx, facts) {
-    if (!facts.returnCard || !fx.card) return;
-    const slot = fx.handSlot || fx.card;
-    fx.sprite(scoop,"dustfin-shell-scoop",fx.card,slot,{size:33,arc:14,duration:370});
-    fx.trail(fx.card,slot,{color:"#8fd6d8",arc:14,duration:370});
-    fx.sprite(shellDust,"dustfin-return",slot,slot,{size:24,delay:280,duration:220});
+    if (facts.event !== "scoredCard" || !(facts.retriggers > 0)) return;
+    const card = fx.card || fx.source;
+    if (fx.still) return stillTally(fx, scoop, "Repeat");
+    const sweep = fx.point(card, -14, -8);
+    fx.trail(fx.source, sweep, {color:"#8fd6d8", width:3, arc:18, duration:200});
+    fx.sprite(scoop, "dustfin-shell-scoop", fx.source, card, {size:34, arc:16, rotation:-18, duration:310});
+    fx.sprite(shellDust, "dustfin-return", card, card, {size:26, delay:205, duration:230});
+    fx.burst(card, {color:"#b6f2fa", count:5, reach:16, delay:265, duration:170});
   }
 
+  // Glimmer Orca (8 Ball): scoring 8 has a 1-in-4 chance to create a Spell.
   function glimmerOrca(fx, facts) {
-    if (facts.event !== "hand" || !Number.isFinite(facts.mult) || facts.mult <= 0) return;
-    if (fx.still) return stillTally(fx,orca,"+"+facts.mult+" Mult");
-    const cards = fx.cards || [];
-    let previous = fx.source;
-    for (const [i,card] of cards.entries()) {
-      if (!card) continue;
-      const delay = 104*i;
-      const below = fx.point(card,0,Math.min(18,(card.h || 45)/3));
-      fx.trail(previous,below,{color:"#aea0ce",width:2+i,arc:-14-i*2,delay,duration:170});
-      fx.sprite(orca,"orca-dive",previous,below,{size:30+i*2,arc:-14-i*2,delay,duration:170});
-      fx.sprite(wake,"orca-wake",below,fx.point(below,-5,0),{size:17+i*5,delay:delay+101,duration:200});
-      previous = below;
-    }
-    const mult = fx.mult || fx.source;
-    const delay = cards.length*104;
-    fx.sprite(orca,"orca-breach",previous,mult,{size:32+cards.length*2,arc:30,rotation:-14,delay,duration:295});
-    fx.sprite(wake,"orca-breaking-crest",previous,mult,{size:21+cards.length*4,arc:20,rotation:9,delay:delay+39,duration:292});
-    fx.burst(mult,{color:"#edcee9",count:3+cards.length,reach:16+cards.length*2,delay:delay+285,duration:155});
+    if (facts.event !== "scoredCard" || !facts.created?.length) return;
+    if (fx.still) return stillTally(fx, orca, "+Spell");
+    const card = fx.card || fx.source;
+    const slot = fx.consumable || fx.source;
+    const below = fx.point(card, 0, Math.min(18, (card.h || 45) / 3));
+    fx.trail(fx.source, below, {color:"#aea0ce", width:3, arc:-14, duration:180});
+    fx.sprite(orca, "orca-dive", fx.source, below, {size:32, arc:-14, duration:180});
+    fx.sprite(wake, "orca-wake", below, fx.point(below, -5, 0), {size:20, delay:105, duration:195});
+    fx.trail(below, slot, {color:"#d7b8ec", width:3.5, arc:30, delay:155, duration:295});
+    fx.sprite(orca, "orca-breach", below, slot, {size:34, arc:30, rotation:-14, delay:155, duration:295});
+    fx.sprite(wake, "orca-breaking-crest", below, slot, {size:24, arc:20, rotation:9, delay:190, duration:285});
+    fx.burst(slot, {color:"#edcee9", count:5, reach:17, delay:420, duration:165});
   }
   registry.register("alabaster_finch",alabasterFinch);
   registry.register("dustfin",dustfin);
   registry.register("glimmer_orca",glimmerOrca);
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);

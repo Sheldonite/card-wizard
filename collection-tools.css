@@ -1,0 +1,194 @@
+/* Card Wizard — Collection Search Toolbar, Rarity & Covenant Filter Chips, and Sandbox Button */
+
+.cw-collection-toolbar {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid #4f425d;
+  border-radius: 8px;
+  background: linear-gradient(155deg, rgba(46, 38, 60, 0.82), rgba(31, 26, 42, 0.88));
+}
+
+.cw-collection-search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cw-collection-search-wrap {
+  position: relative;
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.cw-collection-search {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 32px 7px 11px;
+  border: 1px solid #6e5d80;
+  border-radius: 6px;
+  background: #191624;
+  color: var(--cw-ink, #f4ead7);
+  font: inherit;
+  font-size: 13px;
+}
+
+.cw-collection-search::placeholder {
+  color: #9b8fa6;
+}
+
+.cw-collection-search:focus-visible {
+  outline: 2px solid var(--cw-gold, #f3c875);
+  outline-offset: 2px;
+  border-color: var(--cw-gold, #f3c875);
+}
+
+.cw-collection-clear {
+  position: absolute;
+  right: 5px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #c8bbd0;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.cw-collection-clear:hover {
+  background: #3d324c;
+  color: #fff4df;
+}
+
+.cw-collection-count {
+  color: var(--cw-gold, #f3c875);
+  font: 700 11px/1.2 var(--mono, monospace);
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+
+.cw-collection-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.cw-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 9px;
+  border: 1px solid #5c4e6b;
+  border-radius: 999px;
+  background: #282234;
+  color: #d0c4d7;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  transition: background .12s ease, border-color .12s ease, color .12s ease;
+}
+
+.cw-filter-chip:hover {
+  background: #3a3049;
+  border-color: #9e87b5;
+  color: #f7eefb;
+}
+
+.cw-filter-chip[aria-pressed="true"] {
+  border-color: var(--covenant-color, var(--cw-gold, #f3c875));
+  background: color-mix(in srgb, var(--covenant-color, #f3c875) 20%, #2d243a);
+  color: #fff5e3;
+}
+
+.cw-filter-chip[data-rarity="Common"] { --covenant-color: #8cc9ee; }
+.cw-filter-chip[data-rarity="Uncommon"] { --covenant-color: #86dabd; }
+.cw-filter-chip[data-rarity="Rare"] { --covenant-color: #ee97a0; }
+.cw-filter-chip[data-rarity="Legendary"] { --covenant-color: #f3c875; }
+
+.cw-covenant-chip i {
+  font-style: normal;
+  color: var(--covenant-color, #d8c2ee);
+}
+
+.cw-collection-covenant-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--covenant-color, #c2a1e8) 46%, transparent);
+  background: color-mix(in srgb, var(--covenant-color, #c2a1e8) 14%, #241e30);
+  color: var(--covenant-color, #e3d4f4);
+  font: 700 10px/1.3 var(--sans, sans-serif);
+}
+
+.cw-collection-covenant-pill i {
+  font-style: normal;
+}
+
+.cw-sandbox-btn {
+  margin-left: auto;
+  align-self: center;
+  flex-shrink: 0;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid #967b56;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #4b3d30, #372c24);
+  color: #f8e2b5;
+  font: 700 11px/1 var(--mono, monospace);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.1), 0 2px 0 #17121b;
+}
+
+.cw-sandbox-btn:hover {
+  border-color: #f3cf87;
+  background: linear-gradient(180deg, #624e3a, #47372a);
+  color: #fff6dc;
+}
+
+.cw-sandbox-btn:active {
+  transform: translateY(1px);
+}
+
+.high-contrast .cw-collection-search,
+.high-contrast .cw-filter-chip[aria-pressed="true"] {
+  border-width: 2px;
+}
+
+@media (max-width: 580px) {
+  .cw-collection-toolbar {
+    padding: 8px 10px;
+  }
+  .cw-filter-chip {
+    min-height: 32px;
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+  .cw-sandbox-btn {
+    min-height: 34px;
+    padding: 5px 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-filter-chip,
+  .cw-sandbox-btn {
+    transition: none;
+  }
+}
+
+body.still .cw-filter-chip,
+body.still .cw-sandbox-btn {
+  transition: none;
+}
