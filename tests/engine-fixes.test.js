@@ -94,6 +94,55 @@ test("Split Scroll checks consumable capacity for owned, shop, pack, and negativ
   assert.equal(game.canUse(s, 2), false, "cannot use owned Negative Split Scroll when non-negative slots are full");
 });
 
+test("Witch’s Tally can destroy a discarded card and preserves the last playable card", () => {
+  const s = setup("Canio");
+  game.startBlind(s);
+  const playable = s.hand[0];
+  const discarded = {...s.hand[1], rank:13};
+  s.deck = [playable, discarded];
+  s.hand = [playable];
+  s.draw = [];
+  s.discardPile = [discarded];
+  s.consumables = ["witch_tally"];
+  s.tallyPerPlay = 2;
+  s.rng = 2; // A roll of .734 selects destruction.
+
+  assert.equal(game.use(s,0),true);
+  assert.deepEqual(s.deck,[playable]);
+  assert.deepEqual(s.hand,[playable]);
+  assert.deepEqual(s.discardPile,[]);
+  assert.equal(game.ownedItem(s,"familiars",0).stackAmount,"x2","Canio counts the destroyed face card");
+  assert.equal(s.tallyPerPlay,2,"existing saved tallies keep their value");
+});
+
+test("Witch’s Tally can give each eligible Familiar edition and preserves existing editions", () => {
+  const edited = market.withVariant(ids.Canio,"holographic");
+  const target = market.withVariant(ids.Rocket,null,"eternal","i1");
+  for (const [rng,edition] of [[4,"negative"],[20,"polychrome"],[30,"foil"]]) {
+    const s = setup(edited,target);
+    s.phase = "shop";
+    s.consumables = ["witch_tally"];
+    s.rng = rng;
+    const deckSize = s.deck.length;
+    const capacity = game.capacity(s).familiars;
+
+    assert.equal(game.use(s,0),true);
+    assert.equal(s.deck.length,deckSize);
+    assert.deepEqual(s.familiars,[edited,market.withVariant(ids.Rocket,edition,"eternal","i1")]);
+    assert.equal(game.capacity(s).familiars,capacity + Number(edition === "negative"));
+    assert.ok(s.discovered.includes("edition_" + edition));
+  }
+
+  const s = setup(edited);
+  s.phase = "shop";
+  s.consumables = ["witch_tally"];
+  s.rng = 4; // The edition outcome fizzles when every Familiar has an edition.
+  const deckSize = s.deck.length;
+  assert.equal(game.use(s,0),true);
+  assert.equal(s.deck.length,deckSize);
+  assert.deepEqual(s.familiars,[edited]);
+});
+
 test("blocked hands skip handCounts, seenHands, tallyPerPlay, and after dispatch, while recording Matador step and event", () => {
   const s = setup("Sixth Sense", "Matador");
   s.blind = 2;
@@ -297,6 +346,45 @@ test("restore migrates legacy familiarMemory into jokerMemory", () => {
   assert.equal(restored.familiarMemory, undefined);
   assert.equal(restored.jokerMemory.wayfinder.age, 5);
   assert.equal(game.ownedItem(restored, "familiars", 0).debuffed, true);
+});
+
+test("Market Favor pays the current combined Familiar sell value", () => {
+  const rental = market.withVariant(ids.Joker, "foil", "rental");
+  const s = setup("Egg", rental);
+  s.phase = "shop";
+  s.jokerMemory[ids.Egg] = { sellBonus: 4 };
+  s.consumables = ["market_favor"];
+
+  const balance = s.money;
+  assert.equal(game.use(s, 0), true);
+  assert.equal(s.money - balance, 7);
+  assert.deepEqual(s.familiars, [ids.Egg, rental]);
+
+  s.familiars = [];
+  s.consumables = ["market_favor"];
+  assert.equal(game.use(s, 0), true);
+  assert.equal(s.money, balance + 7);
+});
+
+test("retired Hollow Scroll is removed from catalog and restored offers, but owned copies still cast", () => {
+  assert.equal(content.spells.hollow_scroll, undefined);
+  assert.equal(market.spells.hollow_scroll, undefined);
+
+  const s = setup();
+  const negativeScroll = market.withVariant("hollow_scroll", "negative");
+  s.phase = "shop";
+  s.consumables = ["hollow_scroll", "market_favor"];
+  s.offers = [negativeScroll];
+  s.pack = { id: "veil_casket", pool: "spectral", choices: ["hollow_scroll"], remaining: 1, hand: [] };
+  game.restore(s);
+
+  for (const ref of [...s.offers, ...s.pack.choices]) {
+    assert.equal(game.item(ref).rarity, "Spectral");
+    assert.notEqual(market.splitVariant(ref).id, "hollow_scroll");
+  }
+  assert.equal(game.item(s.offers[0]).edition, "negative");
+  assert.equal(game.use(s, 0), true);
+  assert.deepEqual(s.consumables, [market.withVariant("market_favor", "negative")]);
 });
 
 test("balance hooks: famine minAnte, ante1Scale, steeper endless curve, and spectral downsides", () => {
