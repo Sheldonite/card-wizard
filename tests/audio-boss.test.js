@@ -6,13 +6,14 @@ const vm = require('node:vm');
 
 const soundSource = fs.readFileSync(path.join(__dirname, '..', 'sound.js'), 'utf8');
 
-function createSoundHarness({ disableAudioElement = false } = {}) {
+function createSoundHarness({ disableAudioElement = false, initialContextState = 'running', deferResume = false } = {}) {
   const audioInstances = [];
   const oscillators = [];
   const noiseSources = [];
   const contexts = [];
   const docListeners = new Map();
   const pageListeners = new Map();
+  let now = 0;
 
   function listen(listeners, type, fn) {
     if (!listeners.has(type)) listeners.set(type, []);
@@ -34,11 +35,16 @@ function createSoundHarness({ disableAudioElement = false } = {}) {
       this.error = null;
       this.playCalls = 0;
       this.pauseCalls = 0;
+      this.blockNextPlay = false;
       audioInstances.push(this);
     }
     play() {
-      this.paused = false;
       this.playCalls++;
+      if (this.blockNextPlay) {
+        this.blockNextPlay = false;
+        return Promise.reject({ name: 'NotAllowedError' });
+      }
+      this.paused = false;
       return Promise.resolve();
     }
     pause() {
@@ -61,12 +67,13 @@ function createSoundHarness({ disableAudioElement = false } = {}) {
 
   class FakeAudioContext {
     constructor() {
-      this.state = 'running';
+      this.state = initialContextState;
       this.currentTime = 1;
       this.sampleRate = 44100;
       this.destination = { connect() {} };
       this.onstatechange = null;
       this.resumeCalls = 0;
+      this.pendingResumes = [];
       this.suspendCalls = 0;
       contexts.push(this);
     }
@@ -112,6 +119,14 @@ function createSoundHarness({ disableAudioElement = false } = {}) {
     }
     resume() {
       this.resumeCalls++;
+      if (deferResume) {
+        return new Promise(resolve => {
+          this.pendingResumes.push(() => {
+            this.state = 'running';
+            resolve();
+          });
+        });
+      }
       this.state = 'running';
       return Promise.resolve();
     }
@@ -133,7 +148,7 @@ function createSoundHarness({ disableAudioElement = false } = {}) {
   const sandbox = {
     window: null,
     document,
-    performance: { now: () => 0 },
+    performance: { now: () => now },
     requestAnimationFrame: () => 1,
     cancelAnimationFrame: () => {},
     setInterval(fn, ms) {
@@ -171,6 +186,7 @@ function createSoundHarness({ disableAudioElement = false } = {}) {
     noiseSources,
     contexts,
     timers,
+    advanceTime(ms) { now += ms; },
     findPlayer(fragment) {
       return audioInstances.find(a => a.src.includes(fragment));
     },
@@ -225,8 +241,6 @@ test('boss track restarts at 0:00 for a different boss but resumes for the same 
   h.triggerVisibility(true);
   assert.equal(boss.paused, true);
   h.triggerVisibility(false);
-  assert.equal(boss.paused, true, 'visibility alone does not reactivate audio');
-  h.gesture('pointerup');
   assert.equal(boss.currentTime, 27.25, 'tab visibility resume must keep currentTime');
   assert.equal(boss.paused, false);
 
@@ -249,8 +263,10 @@ test('boss track restarts at 0:00 for a different boss but resumes for the same 
   assert.equal(boss.currentTime, 33, 'keyless setScene("boss") remains backward-compatible');
 });
 
-test('pagehide and visibility suspend audio once and resume on the next trusted gesture', async () => {
+test('pagehide and visibility suspend audio once, then pageshow restores previously unlocked audio', async () => {
   const h = createSoundHarness();
+  h.triggerVisibility(false);
+  h.triggerPage('pageshow');
   h.gesture('touchend', { isTrusted: false });
   assert.equal(h.contexts.length, 0);
   h.gesture('touchend');
@@ -275,17 +291,90 @@ test('pagehide and visibility suspend audio once and resume on the next trusted 
   h.gesture('touchend');
   assert.equal(context.resumeCalls, 0, 'a hidden page cannot resume before pageshow');
   h.triggerPage('pageshow');
-  h.gesture('touchend', { isTrusted: false });
-  h.gesture('pointerup', { isPrimary: false });
-  assert.equal(context.resumeCalls, 0);
-  h.gesture('pointerup');
-  h.gesture('touchend');
   await Promise.resolve();
   assert.equal(context.resumeCalls, 1);
   assert.equal(track.playCalls, 2);
   assert.equal(track.paused, false);
   assert.equal(track.currentTime, 12);
   assert.equal(track.volume, .115);
+});
+
+test('the first mouse action plays after a delayed initial context resume', async () => {
+  const h = createSoundHarness({ initialContextState: 'suspended', deferResume: true });
+  h.gesture('pointerdown', { pointerType: 'touch' });
+  h.gesture('pointerdown', { pointerType: 'mouse', button: 2 });
+  h.gesture('keydown', { key: 'Escape' });
+  h.gesture('pointerup', { isPrimary: false });
+  assert.equal(h.contexts.length, 0);
+  h.gesture('pointerdown', { pointerType: 'mouse' });
+  const context = h.contexts[0];
+  h.gesture('pointerup', { pointerType: 'mouse' });
+  assert.equal(context.resumeCalls, 1);
+
+  h.sound.event('select', 0);
+  h.sound.event('error');
+  assert.equal(h.oscillators.length, 0);
+  context.pendingResumes.shift()();
+  await Promise.resolve();
+  context.onstatechange();
+  assert.equal(h.oscillators.length, 1);
+  assert.equal(h.noiseSources.length, 1, 'the queued selection sound includes a brush');
+});
+
+test('touch retries a pending automatic resume and plays the triggering action once', async () => {
+  const h = createSoundHarness({ deferResume: true });
+  h.gesture('touchend');
+  const context = h.contexts[0];
+  h.triggerVisibility(true);
+  h.triggerVisibility(false);
+  assert.equal(context.resumeCalls, 1);
+
+  h.sound.event('deal');
+  h.gesture('pointerdown', { pointerType: 'touch' });
+  assert.equal(context.resumeCalls, 1);
+  h.gesture('pointerup', { pointerType: 'touch' });
+  h.gesture('touchend');
+  assert.equal(context.resumeCalls, 2);
+  h.sound.event('error');
+  assert.equal(h.oscillators.length, 0);
+
+  for (const resume of context.pendingResumes) resume();
+  await Promise.resolve();
+  context.onstatechange();
+  assert.deepEqual(h.oscillators.map(osc => osc.type), ['triangle']);
+});
+
+test('recorded music retries on a trusted gesture if the browser rejects automatic playback', async () => {
+  const h = createSoundHarness();
+  h.gesture('keydown');
+  const track = h.findPlayer('table.mp3');
+  await Promise.resolve();
+  h.triggerVisibility(true);
+  track.blockNextPlay = true;
+  h.triggerVisibility(false);
+  await Promise.resolve();
+  assert.equal(track.paused, true);
+  assert.equal(track.playCalls, 2);
+
+  h.gesture('pointerdown', { pointerType: 'mouse' });
+  assert.equal(track.paused, false);
+  assert.equal(track.playCalls, 3);
+});
+
+test('a queued action sound is dropped when it expires or the player mutes or leaves', async () => {
+  for (const invalidate of [
+    h => h.advanceTime(1000),
+    h => { h.sound.setMuted(true); h.sound.setMuted(false); },
+    h => { h.triggerVisibility(true); h.triggerVisibility(false); }
+  ]) {
+    const h = createSoundHarness({ initialContextState: 'suspended', deferResume: true });
+    h.gesture('keydown');
+    h.sound.event('select', 0);
+    invalidate(h);
+    for (const resume of h.contexts[0].pendingResumes) resume();
+    await Promise.resolve();
+    assert.equal(h.oscillators.length, 0);
+  }
 });
 
 test('muted preferences survive a keyboard resume and the synth has one clock', async () => {

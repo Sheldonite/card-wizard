@@ -510,11 +510,14 @@
       grimBrew.hidden=!html;
     }
     const blindDetails=document.querySelector('.blind-details');
-    const bossRule=run.blind===2 ? info.description : '';
+    const bossRule=run.blind===2 && !run.bossDisabled ? info.description : '';
+    const bossTip=bossRule && window.CWBossAtmosphere?.themeFor?.(run.bossId)?.tip;
     const curseRule=grimCurse?.firstElementChild?.dataset.cardTip;
+    const curseName=curseRule && window.CWGrimoire?.CURSES?.[run.activeCurse]?.name;
     blindDetails.hidden=!bossRule && !curseRule;
-    blindDetails.textContent=bossRule ? (curseRule ? 'Blind effects' : 'Boss rule') : 'Curse';
-    blindDetails.dataset.cardTip=['Blind effects',bossRule,curseRule].filter(Boolean).join('\n');
+    $('blind-details-summary').textContent=bossRule || (curseName ? 'Curse · '+curseName : 'Cursed wager');
+    blindDetails.setAttribute('aria-label',bossRule ? 'Boss rule for '+info.name : 'Active cursed wager');
+    blindDetails.dataset.cardTip=(bossRule ? [info.name,bossRule,bossTip,curseRule] : [curseRule]).filter(Boolean).join('\n');
     const counts={S:0,H:0,C:0,D:0};
     for(const card of run.draw) if(card.enhancement!=='stone') counts[card.suit]++;
     $('deck-suits').innerHTML=Object.entries(counts).map(([suit,n])=>

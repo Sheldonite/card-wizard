@@ -102,7 +102,7 @@
     let container = null;
     let activeStepId = null;
     let spotlightEl = null;
-    const narrowTable = root.matchMedia?.("(max-width: 760px)");
+    const compactTable = root.matchMedia?.("(max-width: 760px), (orientation: landscape) and (max-width: 1050px) and (max-height: 500px)");
 
     function ensureLoaded() {
       if (!state) state = readState(storage);
@@ -265,9 +265,9 @@
       }
 
       const step = STEP_MAP[stepId];
-      const page = typeof lastContext?.page === "string" ? lastContext.page : "";
-      const inlineHost = stepId === "play" && narrowTable?.matches && document.getElementById("cast-zone");
-      const marketHost = page === "shop" && narrowTable?.matches && document.querySelector('.cw-dialog[data-page="shop"] .cw-body');
+      const page = lastContext.page || lastContext.run?.phase;
+      const inlineHost = stepId === "play" && compactTable?.matches && document.getElementById("cast-zone");
+      const marketHost = page === "shop" && compactTable?.matches && document.querySelector('.cw-dialog[data-page="shop"] .cw-body');
       const host = inlineHost || marketHost || document.body;
       if (el.parentElement !== host) {
         if (marketHost) marketHost.prepend(el);
@@ -290,7 +290,7 @@
         state = null;
       }
       ensureLoaded();
-      if (!initialized && hasDOM()) narrowTable?.addEventListener("change", render);
+      if (!initialized && hasDOM()) compactTable?.addEventListener("change", render);
       initialized = true;
       if (hasDOM()) ensureBanner();
       return api;
