@@ -56,9 +56,11 @@
   let nextTime = 0;
   const voices = new Set();
   let lastRapidEffect = -1;
-  let waitingForGesture = true;
+  let unlocked = false;
   let pageHidden = false;
   let contextRequest = null;
+  let pendingEffect = null;
+  const effectResumeWindowMs = 500;
   let player = null;
   const players = new Map();
   const pendingRestart = new Set();
@@ -67,7 +69,8 @@
   let curtain = false, curtainLevel = 1, fadeFrame = 0;
   const unavailable = new Set();
   const frequency = midi => 440 * 2 ** ((midi - 69) / 12);
-  const foregroundAudio = () => !waitingForGesture && !pageHidden && !document.hidden;
+  const foregroundAudio = () => unlocked && !pageHidden && !document.hidden;
+  const contextRunning = () => context?.state === 'running' && contextRequest?.running !== false;
 
   function routeVolume(node, volume) {
     if (!node) return;
@@ -193,7 +196,7 @@
   }
 
   function schedule() {
-    if (!context || context.state !== 'running' || !foregroundAudio() || muted || !musicEnabled || !musicVolume || !needsSynth()) return;
+    if (!contextRunning() || !foregroundAudio() || muted || !musicEnabled || !musicVolume || !needsSynth()) return;
     const now = context.currentTime;
     if (nextTime < now - .025) nextTime = now + .045;
     while (nextTime < now + .16) {
@@ -204,7 +207,7 @@
 
   function syncClock() {
     if (!context) return;
-    const useSynth = context.state === 'running' && foregroundAudio() && !muted && musicEnabled && musicVolume && curtainLevel > 0 && needsSynth();
+    const useSynth = contextRunning() && foregroundAudio() && !muted && musicEnabled && musicVolume && curtainLevel > 0 && needsSynth();
     routeVolume(musicBus, useSynth ? .43 * musicVolume * curtainLevel : 0);
     if (!useSynth) {
       stopClock();
@@ -283,24 +286,32 @@
     syncClock();
   }
 
-  function setContextRunning(running) {
-    if (!context || context.state === 'closed' || contextRequest?.running === running) return;
+  function setContextRunning(running, fromGesture = false) {
+    if (!context || context.state === 'closed') return;
+    if (contextRequest?.running === running && (!fromGesture || contextRequest.fromGesture)) return;
     if (!contextRequest && context.state === (running ? 'running' : 'suspended')) return;
 
-    const request = { running };
+    const request = { running, fromGesture };
     contextRequest = request;
     const finish = () => {
       if (contextRequest !== request) return;
       contextRequest = null;
-      syncClock();
+      if (!contextRunning()) pendingEffect = null;
+      syncContext();
     };
-    // Keep the native resume() call within the trusted gesture, even while suspend() is settling.
+    // A foreground resume can stay pending until the browser receives a trusted gesture.
+    // Invoke the gesture's resume() directly, even when an earlier request is pending.
     (running ? context.resume() : context.suspend()).then(finish, finish);
   }
 
   function unlock() {
     if (document.hidden || pageHidden) return;
-    waitingForGesture = false;
+    unlocked = true;
+    resumeAudio(true);
+  }
+
+  function resumeAudio(fromGesture = false) {
+    if (!foregroundAudio()) return;
     playbackBlocked = false;
     syncMusic();
     if (!context) {
@@ -330,10 +341,15 @@
       noiseBuffer = context.createBuffer(1, Math.ceil(context.sampleRate * .65), context.sampleRate);
       const samples = noiseBuffer.getChannelData(0);
       for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-      context.onstatechange = syncClock;
+      context.onstatechange = syncContext;
     }
-    setContextRunning(true);
+    setContextRunning(true, fromGesture);
+    syncContext();
+  }
+
+  function syncContext() {
     syncClock();
+    if (contextRunning()) flushPendingEffect();
   }
 
   function setCurtain(ending) {
@@ -378,6 +394,7 @@
     if (sameScene && !shouldRestart) return;
 
     if (scene === 'boss' && !shouldRestart) bossTick = tick;
+    pendingEffect = null;
     pauseTrack();
     stopClock();
     player = null;
@@ -413,6 +430,7 @@
   function setMuted(value) {
     if (Boolean(value) === muted) return;
     muted = Boolean(value);
+    if (muted) pendingEffect = null;
     routeVolume(master, muted ? 0 : .8);
     syncMusic();
   }
@@ -431,12 +449,33 @@
     }
     if (nextEffects !== effectVolume) {
       effectVolume = nextEffects;
+      if (!effectVolume) pendingEffect = null;
       routeVolume(effectsBus, .76 * effectVolume);
     }
   }
 
+  function flushPendingEffect() {
+    const effect = pendingEffect;
+    pendingEffect = null;
+    if (effect && foregroundAudio() && !muted && effectVolume && performance.now() - effect.at <= effectResumeWindowMs) {
+      playEffect(effect.name, effect.step);
+    }
+  }
+
   function event(name, step = 0) {
-    if (!context || context.state !== 'running' || !foregroundAudio() || muted || !effectVolume) return;
+    if (!context || !foregroundAudio() || muted || !effectVolume) return;
+    if (!contextRunning()) {
+      const at = performance.now();
+      if (contextRequest?.running && contextRequest.fromGesture && (!pendingEffect || at - pendingEffect.at > effectResumeWindowMs)) {
+        pendingEffect = { name, step, at };
+      }
+      return;
+    }
+    flushPendingEffect();
+    playEffect(name, step);
+  }
+
+  function playEffect(name, step) {
     const now = context.currentTime + .006;
     const fx = effectsBus;
     if (name === 'select' || name === 'deselect' || name === 'deal') {
@@ -710,8 +749,9 @@
   }
 
   function suspendForLifecycle() {
-    if (waitingForGesture) return;
-    waitingForGesture = true;
+    if (!unlocked) return;
+    pendingEffect = null;
+    lastRapidEffect = -1;
     pauseTrack();
     stopClock();
     for (const voice of voices) voice.stop();
@@ -720,16 +760,19 @@
   }
 
   function resumeFromGesture(event) {
-    if (!event.isTrusted || event.isPrimary === false || event.repeat ||
-        (event.type === 'pointerup' && event.button !== 0) || event.touches?.length) return;
-    if (waitingForGesture || playbackBlocked || (context && context.state !== 'running' && !contextRequest)) unlock();
+    if (!event.isTrusted || event.isPrimary === false || event.repeat || event.key === 'Escape' || event.touches?.length) return;
+    if (event.type.startsWith('pointer') && event.button !== 0) return;
+    // Mouse activation happens on press, while touch and pen activate on release.
+    if (event.type === 'pointerdown' && event.pointerType !== 'mouse') return;
+    if (!unlocked || playbackBlocked || (context && context.state !== 'closed' && !contextRunning())) unlock();
   }
 
-  for (const type of ['pointerup', 'touchend', 'keydown']) {
+  for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
     document.addEventListener(type, resumeFromGesture, { capture: true, passive: true });
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) suspendForLifecycle();
+    else resumeAudio();
   });
   window.addEventListener('pagehide', () => {
     pageHidden = true;
@@ -737,6 +780,7 @@
   });
   window.addEventListener('pageshow', () => {
     pageHidden = false;
+    resumeAudio();
   });
 
   window.CWSound = { unlock, setMuted, setMusic, setVolumes, setScene, restartScene, setCurtain, event };
