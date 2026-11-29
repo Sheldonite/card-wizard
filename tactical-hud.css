@@ -316,6 +316,17 @@
   background: #591629f2;
   color: #ffe3e9;
 }
+button.cw-roost-badge {
+  min-height:20px;
+  padding-inline:1px;
+  font:800 clamp(8px,.7vw,10px)/1.2 var(--mono,monospace);
+  pointer-events:auto;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+.familiar-slot {position:relative}
+.companion-slots .familiar-slot > .cw-roost-badge {top:0}
+button.cw-roost-badge:focus-visible {outline:2px solid #ffe6a2;outline-offset:1px}
 
 .companion-card {
   position: relative;

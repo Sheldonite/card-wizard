@@ -306,6 +306,7 @@ test("renderShopCovenantBadge displays live draft state, activation alerts, and 
   // 0/2 owned: neutral pill.
   const b0 = grimoire.renderShopCovenantBadge(s, "night_owl");
   assert.match(b0, /class="grimoire-shop-covenant"/);
+  assert.match(b0, /<button type="button"[^>]*data-cw-inspect aria-haspopup="dialog"/);
   assert.match(b0, /Night Owls/);
   assert.match(b0, /0\/2/);
   assert.doesNotMatch(b0, /will-activate/);
@@ -690,6 +691,7 @@ test("UI fragment helpers render accessible markup in Grimoire Mode and CSS resp
   s.familiars = ["merlin", "night_owl", "horizon_owl"];
   const bar = grimoire.renderCovenantBar(s);
   assert.match(bar, /class="grimoire-covenant-bar"/);
+  assert.match(bar, /<button type="button"[^>]*data-cw-inspect aria-haspopup="dialog"/);
   assert.match(bar, /class="grimoire-covenant is-active"[^>]*data-covenant="night_owls"/);
   assert.match(bar, /2\/2/);
   assert.match(bar, /class="grimoire-covenant is-near"[^>]*data-covenant="tome_wardens"/);

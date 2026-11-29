@@ -10,7 +10,18 @@ function createSoundHarness({ disableAudioElement = false } = {}) {
   const audioInstances = [];
   const oscillators = [];
   const noiseSources = [];
+  const contexts = [];
   const docListeners = new Map();
+  const pageListeners = new Map();
+
+  function listen(listeners, type, fn) {
+    if (!listeners.has(type)) listeners.set(type, []);
+    listeners.get(type).push(fn);
+  }
+
+  function dispatch(listeners, type, fields = {}) {
+    for (const listener of listeners.get(type) || []) listener({ type, ...fields });
+  }
 
   class FakeAudio {
     constructor() {
@@ -55,6 +66,9 @@ function createSoundHarness({ disableAudioElement = false } = {}) {
       this.sampleRate = 44100;
       this.destination = { connect() {} };
       this.onstatechange = null;
+      this.resumeCalls = 0;
+      this.suspendCalls = 0;
+      contexts.push(this);
     }
     createGain() {
       return { gain: makeParam(1), connect() {}, disconnect() {} };
@@ -97,10 +111,12 @@ function createSoundHarness({ disableAudioElement = false } = {}) {
       return src;
     }
     resume() {
+      this.resumeCalls++;
       this.state = 'running';
       return Promise.resolve();
     }
     suspend() {
+      this.suspendCalls++;
       this.state = 'suspended';
       return Promise.resolve();
     }
@@ -109,8 +125,7 @@ function createSoundHarness({ disableAudioElement = false } = {}) {
   const document = {
     hidden: false,
     addEventListener(type, fn) {
-      if (!docListeners.has(type)) docListeners.set(type, []);
-      docListeners.get(type).push(fn);
+      listen(docListeners, type, fn);
     }
   };
 
@@ -141,7 +156,8 @@ function createSoundHarness({ disableAudioElement = false } = {}) {
 
   sandbox.window = {
     Audio: disableAudioElement ? undefined : FakeAudio,
-    AudioContext: FakeAudioContext
+    AudioContext: FakeAudioContext,
+    addEventListener: (type, fn) => listen(pageListeners, type, fn)
   };
 
   vm.createContext(sandbox);
@@ -153,13 +169,17 @@ function createSoundHarness({ disableAudioElement = false } = {}) {
     audioInstances,
     oscillators,
     noiseSources,
+    contexts,
+    timers,
     findPlayer(fragment) {
       return audioInstances.find(a => a.src.includes(fragment));
     },
     triggerVisibility(hidden) {
       document.hidden = hidden;
-      for (const fn of docListeners.get('visibilitychange') || []) fn();
-    }
+      dispatch(docListeners, 'visibilitychange');
+    },
+    triggerPage: type => dispatch(pageListeners, type),
+    gesture: (type, fields) => dispatch(docListeners, type, { isTrusted: true, button: 0, ...fields })
   };
 }
 
@@ -205,6 +225,8 @@ test('boss track restarts at 0:00 for a different boss but resumes for the same 
   h.triggerVisibility(true);
   assert.equal(boss.paused, true);
   h.triggerVisibility(false);
+  assert.equal(boss.paused, true, 'visibility alone does not reactivate audio');
+  h.gesture('pointerup');
   assert.equal(boss.currentTime, 27.25, 'tab visibility resume must keep currentTime');
   assert.equal(boss.paused, false);
 
@@ -225,6 +247,62 @@ test('boss track restarts at 0:00 for a different boss but resumes for the same 
   h.sound.setScene('menu');
   h.sound.setScene('boss');
   assert.equal(boss.currentTime, 33, 'keyless setScene("boss") remains backward-compatible');
+});
+
+test('pagehide and visibility suspend audio once and resume on the next trusted gesture', async () => {
+  const h = createSoundHarness();
+  h.gesture('touchend', { isTrusted: false });
+  assert.equal(h.contexts.length, 0);
+  h.gesture('touchend');
+  const context = h.contexts[0];
+  const track = h.findPlayer('table.mp3');
+  track.currentTime = 12;
+  h.sound.setVolumes(.5, .4);
+  assert.equal(track.volume, .115);
+  h.sound.event('coin');
+
+  h.triggerPage('pagehide');
+  h.triggerVisibility(true);
+  assert.equal(context.suspendCalls, 1);
+  assert.equal(context.state, 'suspended');
+  assert.equal(track.paused, true);
+  assert.ok(h.oscillators.every(oscillator => oscillator.stoppedAt === undefined));
+  const oscillatorCount = h.oscillators.length;
+  h.sound.event('coin');
+  assert.equal(h.oscillators.length, oscillatorCount);
+
+  h.triggerVisibility(false);
+  h.gesture('touchend');
+  assert.equal(context.resumeCalls, 0, 'a hidden page cannot resume before pageshow');
+  h.triggerPage('pageshow');
+  h.gesture('touchend', { isTrusted: false });
+  h.gesture('pointerup', { isPrimary: false });
+  assert.equal(context.resumeCalls, 0);
+  h.gesture('pointerup');
+  h.gesture('touchend');
+  await Promise.resolve();
+  assert.equal(context.resumeCalls, 1);
+  assert.equal(track.playCalls, 2);
+  assert.equal(track.paused, false);
+  assert.equal(track.currentTime, 12);
+  assert.equal(track.volume, .115);
+});
+
+test('muted preferences survive a keyboard resume and the synth has one clock', async () => {
+  const h = createSoundHarness({ disableAudioElement: true });
+  h.gesture('keydown');
+  assert.equal(h.timers.size, 1);
+  h.triggerVisibility(true);
+  assert.equal(h.timers.size, 0);
+  h.sound.setMuted(true);
+  h.triggerVisibility(false);
+  h.gesture('keydown');
+  await Promise.resolve();
+  assert.equal(h.timers.size, 0);
+  h.sound.setMuted(false);
+  assert.equal(h.timers.size, 1);
+  h.gesture('touchend');
+  assert.equal(h.timers.size, 1);
 });
 
 test('boss track synth fallback resets tick on different boss and restartScene', () => {

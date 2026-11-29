@@ -135,8 +135,22 @@
   if(!run) run=CW.newRun(undefined,'arcane');
   const prefs={
     muted:false,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,
-    highContrast:false,roostHints:true,speed:1,musicVolume:1,effectVolume:1,sort:'rank',...read(prefKey)
+    highContrast:false,roostHints:true,haptics:false,speed:1,musicVolume:1,effectVolume:1,sort:'rank',...read(prefKey)
   };
+  const hapticLengths={select:8,swipe:8,xmult:16,brew:20,clear:26};
+  let lastHaptic=-Infinity;
+  function haptic(kind){
+    if(!prefs.haptics || document.hidden || typeof navigator.vibrate!=='function')return;
+    const now=performance.now();
+    if(kind!=='clear' && kind!=='brew' && now-lastHaptic<65)return;
+    if(navigator.vibrate(hapticLengths[kind]))lastHaptic=now;
+  }
+  function cancelHaptics(){
+    if(typeof navigator.vibrate==='function')navigator.vibrate(0);
+  }
+  function scoringMultiplier(step){
+    return Number(step.text?.match(/[×x]\s*([\d.]+)\s*mult/i)?.[1] ?? step.fact?.xmult ?? 0);
+  }
   let fastForward=false, ffKey=false, ffPointerId=null, shakeTimer=null;
   const activeWaits=new Set();
   const effectiveSpeed=()=>(Number(prefs.speed) || 1)*(fastForward?3:1);
@@ -172,9 +186,11 @@
     for(const entry of [...activeWaits])entry.reschedule();
   }
   function clearFastForward(){
+    const pointer=ffPointerId;
     ffKey=false;
     ffPointerId=null;
     syncFastForward();
+    if(pointer!==null && $('felt').hasPointerCapture(pointer))$('felt').releasePointerCapture(pointer);
   }
   function triggerTableShake(){
     if(prefs.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -244,6 +260,7 @@
   function setSetting(key,value){
     if(key==='speed') value=Math.min(3,Math.max(.5,Number(value)||1));
     if(key==='musicVolume' || key==='effectVolume') value=Math.min(1,Math.max(0,Number(value)||0));
+    if(key==='haptics' && prefs.haptics && !value)cancelHaptics();
     prefs[key]=value;
     updatePrefs();
   }
@@ -289,10 +306,9 @@
     let face;
     if(bonus==='stone'){
       face='<span class="stone-face" aria-hidden="true">'+icon('diamond')+'</span>';
-    }else if(CWCardTip.mobile){
-      face='<span class="corner-rank compact-card-face">'+rank+'</span>';
     }else{
-      face='<span class="corner-rank">'+rank+'</span>'+art(c,courtPortrait,activeSet)+'<span class="corner-rank flipped">'+rank+'</span>';
+      const watermark=courtPortrait?'':'<span class="compact-suit-art" aria-hidden="true">'+pip(c.suit,'',activeSet)+'</span>';
+      face='<span class="corner-rank">'+rank+'</span>'+art(c,courtPortrait,activeSet)+watermark+'<span class="corner-rank flipped">'+rank+'</span>';
     }
     const badge=bonus?'<span class="card-enhance" aria-hidden="true">'+icon(enhancementIcons[bonus])+'<b>'+esc(bonus)+'</b></span>':'';
     const finish=window.CWContent.cardFinish(c);
@@ -348,8 +364,11 @@
       const portrait='<img'+(familiar?' class="familiar-tarot-portrait"':'')+' src="'+esc(CWContent.portrait(it.art))+'" alt="">';
       const trim=familiar ? frame.tarotOrnament(it) : '';
       const name='<b'+(familiar?' class="familiar-tarot-name"':'')+'>'+esc(it.name)+'</b>';
-      return '<button class="item-slot item-card'+tarotClass+'"'+(frame?.attribute(it) || '')+' data-family="'+type+'" data-item="'+esc(ids[i])+'" aria-expanded="false" data-slot="'+i+'" data-base-item="'+esc(it.baseId || it.id)+'" data-edition="'+esc(it.edition || '')+'" aria-label="'+esc(label)+'" '+CWCardTip.attribute(CWCardTip.details(it))+'>'+portrait+trim+
+      const card='<button type="button" class="item-slot item-card'+tarotClass+'"'+(frame?.attribute(it) || '')+' data-family="'+type+'" data-item="'+esc(ids[i])+'" aria-expanded="false" data-slot="'+i+'" data-base-item="'+esc(it.baseId || it.id)+'" data-edition="'+esc(it.edition || '')+'" aria-label="'+esc(label)+'"'+(!spell && ids.length>1?' aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"':'')+' '+CWCardTip.attribute(CWCardTip.details(it))+'>'+portrait+trim+
         CWContent.typeBadge(type,true)+CWContent.cardFinish(it,upgradeAge(it))+badge+stack+(it.bossMuted?CWCardTip.cross:'')+name+'</button>';
+      if(spell)return card;
+      const grip=ids.length>1?'<span class="familiar-drag-handle" aria-hidden="true"></span>':'';
+      return '<div class="item-slot familiar-slot" data-familiar-slot="'+i+'">'+card+grip+'</div>';
     }).join('');
   }
   function selectedInPlayOrder(){return currentHand.filter(c=>selected.has(c.id)).map(c=>c.id);}
@@ -410,7 +429,7 @@
     }
     for(const card of $('hand').children) card.setAttribute('aria-pressed',String(selected.has(card.dataset.card)));
     const willProc=new Set(selected.size && run.phase==='play' ? (CW.matchingFamiliars?.(run,selectedIds) || []) : []);
-    for(const slot of $('familiars').children){
+    for(const slot of $('familiars').querySelectorAll('[data-item]')){
       slot.classList.toggle('will-proc',Boolean(slot.dataset.item && willProc.has(slot.dataset.item)));
     }
     updateOrderTools();
@@ -446,7 +465,7 @@
       $('blind-type').textContent=deal?.puzzle ? (deal.difficulty ? deal.difficulty+' Puzzle' : 'Arcane Puzzle') : deal?.sandbox ? 'Familiar Sandbox' : 'Practice deal';
     }
     const ledgerBtn=document.querySelector('[data-action="ledger"]');
-    if(ledgerBtn) ledgerBtn.hidden=!run.lastScore;
+    if(ledgerBtn) ledgerBtn.toggleAttribute('data-empty',!run.lastScore);
     window.CWBossAtmosphere?.applyTableTheme?.($('felt'), document.querySelector('.blind-box'), run);
     $('target').textContent=compact(run.target);$('reward').textContent='$'+info.reward;
     $('boss-rule').hidden=run.blind!==2;$('boss-rule').textContent=run.blind===2?info.description:'';
@@ -461,15 +480,24 @@
     $('deck-name').textContent=[deck,stake].filter(Boolean).join(' · ');
     const modePrefix=run.dailyKey?'Daily · ':run.grimoireMode?'Grimoire · ':'';
     $('run-status').textContent=showLobby?'Main menu':run.playtest?'Familiar playtest':modePrefix+(['lost','won'].includes(run.phase)?'Run complete':run.phase==='shop'?'At market':'Run active');
+    const familiarRail=$('familiars'), spellRail=$('spells');
+    const sameRun=observedRun===run;
+    const familiarScroll=sameRun ? familiarRail.scrollLeft : 0;
+    const spellScroll=sameRun ? spellRail.scrollLeft : 0;
     trackFamiliarUpgrades();
-    $('familiars').innerHTML=itemSlots('familiars',capacity.familiars);$('spells').innerHTML=itemSlots('consumables',capacity.consumables);
-    window.CWTacticalHud?.decorateRoost?.($('familiars'), run, { enabled: prefs.roostHints !== false });
+    familiarRail.innerHTML=itemSlots('familiars',capacity.familiars);
+    spellRail.innerHTML=itemSlots('consumables',capacity.consumables);
+    window.CWTacticalHud?.decorateRoost?.(familiarRail, run, { enabled: prefs.roostHints !== false });
+    familiarRail.scrollLeft=familiarScroll;
+    spellRail.scrollLeft=spellScroll;
     $('familiar-count').textContent=run.familiars.length+' / '+capacity.familiars;$('spell-count').textContent=run.consumables.length+' / '+capacity.consumables;describeFamiliar(run.familiars[0]);
     const grimCov=$('grimoire-covenants'), grimCurse=$('grimoire-curse'), grimBrew=$('grimoire-brew');
     if(grimCov){
+      const covenantScroll=sameRun ? grimCov.scrollLeft : 0;
       const html=window.CWGrimoire?.renderCovenantBar?.(run) || '';
       grimCov.innerHTML=html;
       grimCov.hidden=!html;
+      grimCov.scrollLeft=covenantScroll;
     }
     if(grimCurse){
       const html=run.phase==='play' ? (window.CWGrimoire?.renderActiveCurseBadge?.(run) || '') : '';
@@ -481,6 +509,12 @@
       grimBrew.innerHTML=html;
       grimBrew.hidden=!html;
     }
+    const blindDetails=document.querySelector('.blind-details');
+    const bossRule=run.blind===2 ? info.description : '';
+    const curseRule=grimCurse?.firstElementChild?.dataset.cardTip;
+    blindDetails.hidden=!bossRule && !curseRule;
+    blindDetails.textContent=bossRule ? (curseRule ? 'Blind effects' : 'Boss rule') : 'Curse';
+    blindDetails.dataset.cardTip=['Blind effects',bossRule,curseRule].filter(Boolean).join('\n');
     const counts={S:0,H:0,C:0,D:0};
     for(const card of run.draw) if(card.enhancement!=='stone') counts[card.suit]++;
     $('deck-suits').innerHTML=Object.entries(counts).map(([suit,n])=>
@@ -545,6 +579,7 @@
     if(selected.has(c.id)){selected.delete(c.id);audio.event('deselect');}
     else if(selected.size<5){selected.add(c.id);audio.event('select',selected.size-1);}
     else{toast('You can select up to 5 cards.');audio.event('error');return;}
+    haptic('select');
     renderSelection();
   }
   function moveCard(id,position,restoreFocus=false){
@@ -570,7 +605,7 @@
   function familiarSlot(ref, panel) {
     const index=run.familiars.indexOf(ref);
     if(index<0)return null;
-    return panel ? panel.querySelector('[data-companion="'+index+'"]') : $('familiars').children[index];
+    return panel ? panel.querySelector('[data-companion="'+index+'"]') : $('familiars').querySelector('[data-slot="'+index+'"]');
   }
   const frameTimers=new WeakMap();
   function familiarCue(fact, anchors, speed=prefs.speed, still=prefs.reducedMotion) {
@@ -823,6 +858,7 @@
     if(busy || run.phase!=='play' || CWP.isOpen())return;
     if(!selected.size){toast(discarding?'Select cards to discard.':'Select up to 5 cards first.');return;}
     if(discarding && !run.discards){toast('No discards left this blind.');return;}
+    cancelTableGestures();
     const ids=selectedInPlayOrder();
     const held=new Set(currentHand.map(card=>String(card.id)));
     const area=$('cast-prompt');
@@ -833,11 +869,13 @@
     const scoreBefore=run.score;
     const blindTarget=run.target;
     const walletBefore=run.money;
+    const roundsWonBefore=run.stats.roundsWon;
     const discardCards=discarding ? [...$('hand').children].filter(el=>selected.has(el.dataset.card)).map(el=>el.getBoundingClientRect()) : [];
     const counters=$('chips').closest('.score-components');
     let revealRewards,fireworks;
     let ghosts=[];
     busy=true;
+    $('felt').classList.add('is-resolving-hand');
     CWP.dismissSell();
     try{
       const result=discarding?CW.discard(run,ids):CW.play(run,ids);
@@ -976,7 +1014,7 @@
           call.classList.toggle('cw-fx-peak',strongest);
           let source=ghosts.find(c=>c.id===step.cardId)?.ghost;
           if(!source && step.cardId)source=[...$('hand').children].find(c=>c.dataset.card===String(step.cardId));
-          if(step.familiarId)source=[...$('familiars').children].find(c=>c.dataset.item===step.familiarId || c.dataset.baseItem===step.familiarId);
+          if(step.familiarId)source=[...$('familiars').querySelectorAll('[data-item]')].find(c=>c.dataset.item===step.familiarId || c.dataset.baseItem===step.familiarId);
           if(!signature)pulse(source,shine,190);
           if(source && !signature){
             const multGain=step.mult-last.mult;
@@ -998,10 +1036,10 @@
           }
           if(last.chips!==step.chips)pulse(chipText,[{scale:'1.16'},{scale:'1'}],135);
           if(last.mult!==step.mult)pulse(multText,[{scale:strongest?'1.31':'1.16'},{scale:'1'}],190);
-          const xmultMatch=step.text?.match(/[×x]\s*([\d.]+)\s*mult/i);
-          const xmultFactor=xmultMatch ? Number(xmultMatch[1]) : (step.fact?.xmult>1 ? Number(step.fact.xmult) : 0);
+          const xmultFactor=scoringMultiplier(step);
           if(xmultFactor>1){
             audio.event('xmult',xmultFactor);
+            haptic('xmult');
             triggerTableShake();
           }else if(!signature && (i<=24 || strongest || i===steps.length-1)){
             audio.event('score',Math.min(24,i));
@@ -1010,6 +1048,7 @@
         }
       }else{
         for(const step of steps)showProc(step,true);
+        if(steps.some(step=>scoringMultiplier(step)>1))haptic('xmult');
       }
       count(result.chips,result.mult);
       if(cleared)title.textContent=singleHandClear?'One-hand clear':'Blind cleared';
@@ -1045,6 +1084,7 @@
       const tallyNotice=run.tallyPerPlay?' Each played card banked '+num(run.tallyPerPlay)+' Chips.':'';
       $('announce').textContent=result.name+', '+num(result.total)+' chips. Round score '+num(run.score)+'.'+tallyNotice+(activated?' Activated '+activated+'.':'')+(cleared?' Blind cleared.':'');
       if(cleared)audio.event('win');
+      if(run.stats.roundsWon>roundsWonBefore)haptic('clear');
       if(run.phase==='lost')audio.event('lose');
       const toRewards=moving && run.phase==='payout';
       if(cleared)await wait(rewardsHoldMs);
@@ -1053,7 +1093,7 @@
     }finally{
       clearFastForward();
       clearTimeout(shakeTimer);
-      $('felt')?.classList.remove('cw-table-shake');
+      $('felt').classList.remove('cw-table-shake','is-resolving-hand');
       fireworks?.remove();
       counters.classList.remove('potion-eruption');
       dismissGhosts(ghosts);
@@ -1151,8 +1191,6 @@
   function openPanel(name,id){if(!busy)CWP.open(name,id);}
   for(const name of ['pointerover','focusin'])$('familiars').addEventListener(name,e=>{const item=e.target.closest('[data-item]');if(item)describeFamiliar(item.dataset.item);});
   $('familiars').addEventListener('pointerleave',()=>describeFamiliar(run.familiars[0]));
-  document.addEventListener('pointerdown',()=>audio.unlock(),{capture:true,once:true});
-  document.addEventListener('keydown',()=>audio.unlock(),{capture:true,once:true});
   const hand=$('hand');
   hand.addEventListener('focusin',e=>{
     const card=e.target.closest('[data-card]');
@@ -1165,6 +1203,7 @@
   let drag=null, longPress=null, suppressClick=false;
   const movable='#hand [data-card], #familiars [data-item], .companion-slots [data-companion]';
   function clearLongPress(){if(longPress){clearTimeout(longPress.timer);longPress=null;}}
+  function capturePointer(control,id){try{control.setPointerCapture(id);}catch{}}
   function cardAtPoint(cards,clientX,clientY){
     const handBox=hand.getBoundingClientRect();
     if(clientY<handBox.top-48 || clientY>handBox.bottom+48)return null;
@@ -1215,6 +1254,7 @@
       if(i===toIndex)break;
     }
     drag.lastSwipeIndex=toIndex;
+    if(changed)haptic('swipe');
     if(changed && !swipePreviewFrame){
       swipePreviewFrame=requestAnimationFrame(()=>{
         swipePreviewFrame=0;
@@ -1223,61 +1263,69 @@
     }
   }
   document.addEventListener('dragstart',e=>{if(e.target.closest(movable))e.preventDefault();});
-  document.addEventListener('contextmenu',e=>{if(CWCardTip.mobile && e.target.closest('#hand [data-card]'))e.preventDefault();});
+  document.addEventListener('contextmenu',e=>{
+    if((CWCardTip.mobile || e.pointerType==='touch') && e.target.closest('#hand,#familiars,.moon-roost .moon-companion-slot,#felt.is-resolving-hand'))e.preventDefault();
+  });
   $('felt').addEventListener('pointerdown',e=>{
     if(busy && !CWP.isOpen() && e.isPrimary && e.button===0 && ffPointerId===null){
       ffPointerId=e.pointerId;
+      capturePointer($('felt'),e.pointerId);
       syncFastForward();
     }
   });
   document.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary || e.button!==0 || drag)return;
     suppressClick=false;
     clearLongPress();
-    if(busy || !e.isPrimary || e.button!==0 || drag)return;
-    const card=e.target.closest(movable);
+    if(busy)return;
+    const grip=e.target.closest('#familiars .familiar-drag-handle');
+    const control=grip?.parentElement.querySelector('[data-item]') || e.target.closest(movable);
+    const card=control?.closest('.familiar-slot') || control;
     if(!card){
       if(!CWP.isOpen() && run.phase==='play' && e.target.closest('#hand')){
         const cards=[...hand.children].filter(el=>el.dataset.card!==undefined);
         if(cards.length>=2){
-          drag={card:hand,cards,slots:[],id:e.pointerId,x:e.clientX,y:e.clientY,from:-1,to:-1,active:false,
+          drag={card:hand,capture:hand,cards,slots:[],id:e.pointerId,x:e.clientX,y:e.clientY,from:-1,to:-1,active:false,
             isHandCard:true,mode:'swipe-edge',startedAt:performance.now(),paintSelect:true,visited:new Set(),lastSwipeIndex:null,warnedLimit:false};
-          hand.setPointerCapture(e.pointerId);
+          capturePointer(hand,e.pointerId);
         }
       }
       return;
     }
     if(card.closest('.moon-roost') && window.CWShopRoost)return;
     const isHandCard=card.dataset.card!==undefined;
+    if(!isHandCard && e.pointerType==='touch' && !grip)return;
     if((CWCardTip.mobile || e.pointerType==='touch') && isHandCard){
       const id=e.pointerId, x=e.clientX, y=e.clientY;
       longPress={id,x,y,timer:setTimeout(()=>{
         longPress=null;
         if(busy || CWP.isOpen() || !card.isConnected)return;
-        if(drag && !drag.active && drag.card===card)drag=null;
+        if(drag && !drag.active && drag.card===card)finishDrag(false);
         const handCard=currentHand.find(c=>String(c.id)===card.dataset.card);
         if(!handCard)return;
         suppressClick=true;
         CWP.inspectSelection(card,()=>toggle(handCard),selected.size>=5 && !selected.has(handCard.id));
       },450)};
     }
-    const cards=[...card.parentElement.children].filter(el=>el.matches(movable));
+    const cards=[...card.parentElement.children].filter(el=>el.matches(movable+', .familiar-slot'));
     if(cards.length<2)return;
     const slots=cards.map(el=>({
       x:el.offsetLeft+el.offsetWidth/2, y:el.offsetTop+el.offsetHeight/2,
       rotation:el.style.getPropertyValue('--rot'), arc:el.style.getPropertyValue('--arc')
     }));
     const from=cards.indexOf(card);
-    drag={card,cards,slots,id:e.pointerId,x:e.clientX,y:e.clientY,from,to:from,active:false,
+    const capture=grip || control;
+    drag={card,capture,cards,slots,id:e.pointerId,x:e.clientX,y:e.clientY,from,to:from,active:false,
       isHandCard,mode:isHandCard?'pending':'reorder',startedAt:performance.now(),
       paintSelect:isHandCard?!selected.has(card.dataset.card):true,visited:new Set(),lastSwipeIndex:null,warnedLimit:false};
-    card.setPointerCapture(e.pointerId);
+    capturePointer(capture,e.pointerId);
   });
-  document.addEventListener('pointermove',e=>{
+  function updateDrag(e){
     if(longPress && longPress.id===e.pointerId && Math.hypot(e.clientX-longPress.x,e.clientY-longPress.y)>=6)clearLongPress();
     if(!drag || drag.id!==e.pointerId)return;
     const {card,cards,slots,from}=drag, dx=e.clientX-drag.x, dy=e.clientY-drag.y, dist=Math.hypot(dx,dy);
     if(drag.mode==='swipe-edge'){
-      if(!drag.active && dist<8)return;
+      if(Math.abs(dx)<8 || Math.abs(dx)<Math.abs(dy))return;
       drag.active=true;
       drag.mode='swipe';
       hand.classList.add('is-swiping');
@@ -1288,9 +1336,9 @@
       const elapsed=performance.now()-drag.startedAt;
       const hit=cardAtPoint(cards,e.clientX,e.clientY);
       const crossedCard=Boolean(hit && hit.index!==from);
-      if((Math.abs(dy)>=10 && Math.abs(dy)>=Math.abs(dx)*0.65) || (elapsed>=200 && !crossedCard)){
+      if((Math.abs(dy)>=10 && Math.abs(dy)>=Math.abs(dx)*0.65) || (elapsed>=200 && !crossedCard && Math.abs(dx)<22)){
         drag.mode='reorder';
-      }else if((crossedCard && Math.abs(dx)>Math.abs(dy)*1.25 && elapsed<260) || (Math.abs(dx)>=22 && Math.abs(dx)>Math.abs(dy)*1.6 && elapsed<220)){
+      }else if((crossedCard && Math.abs(dx)>Math.abs(dy)*1.25) || (Math.abs(dx)>=22 && Math.abs(dx)>Math.abs(dy)*1.6)){
         drag.mode='swipe';
         drag.active=true;
         hand.classList.add('is-swiping');
@@ -1325,17 +1373,14 @@
       if(target.rotation)el.style.setProperty('--rot',target.rotation);
       if(target.arc)el.style.setProperty('--arc',target.arc);
     });
-  });
-  function endDrag(e){
-    if(ffPointerId!==null && e.pointerId===ffPointerId){
-      ffPointerId=null;
-      syncFastForward();
-    }
-    if(longPress && longPress.id===e.pointerId)clearLongPress();
-    if(!drag || drag.id!==e.pointerId)return;
-    const {card,cards,slots,from,to,active,mode}=drag;
+  }
+  document.addEventListener('pointermove',updateDrag);
+  function finishDrag(drop){
+    if(!drag)return;
+    const {card,capture,id,cards,slots,from,to,active,mode}=drag;
     drag=null;
     hand.classList.remove('is-swiping');
+    if(capture.hasPointerCapture(id))capture.releasePointerCapture(id);
     if(!active)return;
     if(mode==='swipe'){
       suppressClick=true;
@@ -1348,19 +1393,38 @@
       if(slots[i].arc)el.style.setProperty('--arc',slots[i].arc);
     });
     suppressClick=true;
-    if(e.type!=='pointerup' || from===to || busy)return;
+    if(!drop || from===to || busy)return;
     if(card.dataset.card)moveCard(card.dataset.card,to,true);
-    else if(CW.reorder(run,from,to)){window.CWWalkthrough?.onAction?.('reordered');render();}
+    else CWP.moveFamiliar(from,to);
+  }
+  function endDrag(e){
+    if(e.pointerId===ffPointerId){ffPointerId=null;syncFastForward();}
+    if(longPress && longPress.id===e.pointerId)clearLongPress();
+    if(!drag || drag.id!==e.pointerId)return;
+    const drop=e.type==='pointerup';
+    if(drop)updateDrag(e);
+    finishDrag(drop);
   }
   for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,endDrag);
-  window.addEventListener('blur',clearFastForward);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearFastForward();});
+  function cancelTableGestures(){
+    clearFastForward();
+    clearLongPress();
+    finishDrag(false);
+  }
+  for(const event of ['blur','pagehide'])window.addEventListener(event,cancelTableGestures);
+  matchMedia('(orientation: landscape)').addEventListener('change',cancelTableGestures);
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden)return;
+    cancelTableGestures();
+    if(prefs.haptics)cancelHaptics();
+  });
   document.addEventListener('click',e=>{
     if(suppressClick && e.detail){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}
   },true);
   document.addEventListener('click',e=>{
     if(CWP.isOpen())return;
     const button=e.target.closest('button');if(!button || button.disabled)return;
+    if(button.matches('[data-cw-inspect]') && !busy)return CWP.inspect(button);
     if(button.dataset.card!==undefined){
       const card=currentHand.find(c=>String(c.id)===button.dataset.card);
       return toggle(card);
@@ -1378,6 +1442,8 @@
     }
     if(button.dataset.item && !busy)return CWP.toggleSell(button,Number(button.dataset.slot),button.closest('#spells')?'consumables':'familiars');
     const a=button.dataset.action;
+    if(a==='deck-odds')return openPanel('deck');
+    if(a==='blind-details' && !busy)return CWP.inspect(button);
     if(a==='deck' && CWCardTip.mobile && !busy){
       const counts=Array.from($('deck-suits').children,node=>node.getAttribute('aria-label')+(node.querySelector('.boss-cross')?' (debuffed)':''));
       return CWP.inspect(button,[{label:'View deck',run:()=>openPanel('deck')}],{text:['Draw pile',$('deck-count').textContent+' cards',...counts].join('\n')});
@@ -1413,6 +1479,14 @@
         e.preventDefault();
         const i=currentHand.findIndex(c=>c.id===card.dataset.card);
         moveCard(card.dataset.card,i+(e.key==='ArrowLeft'?-1:1),true);
+      }else if(['ArrowLeft','ArrowRight'].includes(e.key)){
+        const familiar=e.target.closest?.('#familiars [data-item]');
+        if(familiar){
+          e.preventDefault();
+          const from=Number(familiar.dataset.slot);
+          const to=from+(e.key==='ArrowLeft'?-1:1);
+          if(to>=0 && to<run.familiars.length)CWP.moveFamiliar(from,to);
+        }
       }
       return;
     }
@@ -1520,7 +1594,7 @@
     showMenu,continueRun,setSetting,restart,startPractice,
     startSandbox:id=>startPractice('sandbox:'+id),
     upgradeAge,saveRun:save,toast,onChange:render,playFamiliarEvents,
-    playSound:(name,step)=>audio.event(name,step)
+    playSound:(name,step)=>audio.event(name,step),haptic
   });
   window.CWWalkthrough?.init?.();
   updatePrefs();render();

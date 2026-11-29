@@ -9,7 +9,8 @@
   margin-top: 7px;
 }
 
-.grimoire-covenant {
+.grimoire-covenant,
+.cw-backdrop .grimoire-covenant {
   --covenant-color: #c2a1e8;
   display: inline-flex;
   align-items: center;
@@ -22,7 +23,7 @@
   font: 600 10px/1.3 var(--sans, "Trebuchet MS", "Segoe UI", Arial, sans-serif);
   letter-spacing: 0.02em;
   white-space: nowrap;
-  cursor: help;
+  cursor: pointer;
   transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
 }
 
@@ -163,7 +164,8 @@
 }
 
 /* Shop & Pack Familiar Covenant Pills */
-.grimoire-shop-covenant {
+.grimoire-shop-covenant,
+.cw-backdrop .grimoire-shop-covenant {
   --covenant-color: #c2a1e8;
   display: inline-flex;
   align-items: center;
@@ -179,6 +181,7 @@
   font: 600 9.5px/1.25 var(--sans, "Trebuchet MS", "Segoe UI", Arial, sans-serif);
   letter-spacing: 0.015em;
   white-space: nowrap;
+  cursor: pointer;
   box-shadow: 0 1px 0 #100c17;
   transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
 }
@@ -798,12 +801,14 @@ body.still .grimoire-brew-btn.is-ready::after {
     gap: 4px;
     margin-top: 5px;
   }
-  .grimoire-covenant {
+  .grimoire-covenant,
+  .cw-backdrop .grimoire-covenant {
     padding: 2px 6px 2px 5px;
     font-size: 9px;
     gap: 4px;
   }
-  .grimoire-shop-covenant {
+  .grimoire-shop-covenant,
+  .cw-backdrop .grimoire-shop-covenant {
     padding: 1px 6px 1px 4px;
     font-size: 9px;
   }

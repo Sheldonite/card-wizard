@@ -267,14 +267,18 @@
       const step = STEP_MAP[stepId];
       const page = typeof lastContext?.page === "string" ? lastContext.page : "";
       const inlineHost = stepId === "play" && narrowTable?.matches && document.getElementById("cast-zone");
-      const host = inlineHost || document.body;
-      if (el.parentElement !== host) host.appendChild(el);
+      const marketHost = page === "shop" && narrowTable?.matches && document.querySelector('.cw-dialog[data-page="shop"] .cw-body');
+      const host = inlineHost || marketHost || document.body;
+      if (el.parentElement !== host) {
+        if (marketHost) marketHost.prepend(el);
+        else host.appendChild(el);
+      }
 
       if (el.dataset.step !== stepId || el.hidden) {
         el.innerHTML = renderStepMarkup(step);
         el.dataset.step = stepId;
       }
-      el.dataset.placement = inlineHost ? "inline" : step.placement;
+      el.dataset.placement = inlineHost ? "inline" : marketHost ? "inline-market" : step.placement;
       el.hidden = false;
       applySpotlight(inlineHost ? null : stepId, page);
       return stepId;

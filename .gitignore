@@ -2,4 +2,6 @@
 /dist/assets/
 /dist/game-*.css
 /dist/game-*.js
+/dist/manifest.webmanifest
+/dist/service-worker.js
 /dist/standalone.html

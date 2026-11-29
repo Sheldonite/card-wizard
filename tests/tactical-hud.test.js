@@ -77,6 +77,12 @@ function createMockDOM() {
     click() {
       this.clicked = true;
     }
+    get parentElement() {
+      return this.parentNode;
+    }
+    matches(selector) {
+      return this.matchesSelector(selector);
+    }
     matchesSelector(sel) {
       const parts = sel.split(",").map(s => s.trim()).filter(Boolean);
       return parts.some(part => {
@@ -443,6 +449,18 @@ test("lintRoost emits boss-silence warnings for Hollow Crown & Candle Eater and 
   assert.ok(slot0.querySelector(".cw-roost-badge").textContent.includes("Daybreak Minnow"));
   assert.ok(slot2.querySelector(".cw-roost-badge").className.includes("is-order"));
 
+  const wrapper = doc.createElement("div");
+  wrapper.className = "familiar-slot";
+  slot2.remove();
+  wrapper.append(slot2);
+  container.append(wrapper);
+  CWTacticalHud.decorateRoost(container, decRun, { enabled: true });
+  const warning = wrapper.querySelector(".cw-roost-badge");
+  assert.equal(warning.tagName, "BUTTON");
+  assert.equal(warning.getAttribute("data-cw-inspect"), "");
+  assert.match(warning.getAttribute("data-card-tip"), /^Familiar trigger order\n.*Merlin/);
+  assert.equal(slot2.querySelector(".cw-roost-badge"), null);
+
   // Disabling cleans up all badges
   CWTacticalHud.decorateRoost(container, decRun, { enabled: false });
   assert.equal(container.querySelectorAll(".cw-roost-badge").length, 0);
@@ -715,6 +733,60 @@ test("drawShareCardCanvas draws 960x540 parlor victory/defeat cards and download
   assert.equal(clickedLink.download, "card-wizard-DAILY-20261121.png");
   assert.equal(clickedLink.href, "data:image/png;base64,MOCKPNG");
   assert.equal(clickedLink.clicked, true);
+});
+
+test("prepared verdict PNG shares during the tap, keeps cancellations quiet, and supports downloading", async () => {
+  const run = CW.newRun("SHARE/1");
+  const canvas = createMockCanvas();
+  const png = new Blob(["card image"], { type: "image/png" });
+  let encodeCount = 0;
+  canvas.toBlob = (done, type) => {
+    assert.equal(type, "image/png");
+    encodeCount++;
+    queueMicrotask(() => done(png));
+  };
+  const card = await CWTacticalHud.prepareShareCardPNG(run, { canvas });
+  // File was added to Node globals after browsers already supported it.
+  card.file ??= new (require("node:buffer").File)([card.blob], card.filename, { type: "image/png" });
+  assert.equal(card.file.name, "card-wizard-SHARE-1.png");
+  assert.equal(card.file.type, "image/png");
+  assert.equal(card.file.size, png.size);
+  assert.deepEqual([canvas.width, canvas.height], [960, 540]);
+
+  const { doc } = createMockDOM();
+  const originalCreate = doc.createElement.bind(doc);
+  const downloads = [];
+  doc.createElement = tag => {
+    const el = originalCreate(tag);
+    if (tag === "a") downloads.push(el);
+    return el;
+  };
+  let nativeCalls = 0;
+  const navigator = {
+    canShare: ({ files }) => files[0] === card.file,
+    share: ({ files }) => {
+      assert.equal(files[0], card.file);
+      nativeCalls++;
+      return Promise.resolve();
+    }
+  };
+  const shared = CWTacticalHud.sharePreparedShareCardPNG(card, { navigator, document: doc });
+  assert.equal(nativeCalls, 1, "the native share call precedes any asynchronous work");
+  assert.equal(await shared, "shared");
+
+  navigator.share = async () => { throw new DOMException("Dismissed", "AbortError"); };
+  assert.equal(await CWTacticalHud.sharePreparedShareCardPNG(card, { navigator, document: doc }), "cancelled");
+  navigator.share = async () => { throw new DOMException("Unavailable", "NotAllowedError"); };
+  assert.equal(await CWTacticalHud.sharePreparedShareCardPNG(card, { navigator, document: doc }), "share-failed");
+  assert.equal(downloads.length, 0);
+
+  assert.equal(await CWTacticalHud.sharePreparedShareCardPNG(card, { navigator, document: doc, downloadOnly: true }), "downloaded");
+  assert.equal(downloads[0].download, card.filename);
+  assert.equal(downloads[0].clicked, true);
+  navigator.canShare = () => false;
+  assert.equal(await CWTacticalHud.sharePreparedShareCardPNG(card, { navigator, document: doc }), "downloaded");
+  assert.equal(downloads.length, 2);
+  assert.equal(encodeCount, 1);
 });
 
 test("tactical-hud.css is non-blocking on roost badges and respects reduced motion", () => {

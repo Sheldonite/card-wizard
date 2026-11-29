@@ -213,7 +213,7 @@
   justify-content:stretch;justify-items:start;gap:0;min-width:0;padding:12px 8px 14px;
   isolation:isolate;--card-width:min(100%,clamp(78px,9.5vw,134px));
 }
-.moon-roost .moon-companion,.moon-roost .moon-empty-slot {
+.moon-roost .moon-companion-slot,.moon-roost .moon-empty-slot {
   grid-area:1 / 1;position:relative;
   left:calc(var(--slot) * min(var(--card-width) + 7px, (100% - var(--card-width)) / var(--intervals)));
 }
@@ -221,7 +221,8 @@
 .moon-companion>.grimoire-card {
   transform:translateY(var(--drop)) rotate(var(--tilt));transform-origin:50% 84%;
 }
-.moon-roost .moon-companion:is(:hover,:focus-visible,[aria-expanded="true"]) {z-index:1;transform:none;}
+.moon-roost .moon-companion-slot:is(:hover,:focus-within) {z-index:1;}
+.moon-roost .moon-companion:is(:hover,:focus-visible,[aria-expanded="true"]) {transform:none;}
 .moon-roost .moon-companion:is(:hover,:focus-visible)>.grimoire-card {
   transform:translateY(-7px) scale(1.045);
 }
@@ -247,10 +248,10 @@
 .moon-spell-card .moon-spell-name {padding:4px 2px;font:600 clamp(10px,.85vw,13px)/1.05 Georgia,serif;text-align:center;overflow-wrap:anywhere}
 .moon-spell-empty {display:grid;place-items:center;border:1px dashed #7a668c;background:#292235;color:#917fa1}
 .moon-spell-empty svg {width:31%;height:auto;max-height:46%}
-.moon-roost .moon-companion,.moon-roost .moon-empty-slot {
+.moon-roost .moon-companion-slot,.moon-roost .moon-empty-slot {
   width:var(--card-width);height:auto;aspect-ratio: .72;border-radius:10px;
 }
-.moon-roost .moon-companion {display:block;padding:0;background:none;border:0;}
+.moon-roost .moon-companion {display:block;width:100%;height:100%;padding:0;background:none;border:0;touch-action:manipulation;}
 .moon-roost .moon-empty-slot {
   display:grid;place-items:center;padding:0;
   z-index:-1;pointer-events:none;border:1.5px dashed #9a819b;
@@ -275,7 +276,7 @@
     display:flex;flex-wrap:nowrap;align-items:center;gap:4px;padding-inline:2px;
   }
   .moon-roost .companion-slots:has(.moon-empty-slot)>* {left:auto;min-width:0}
-  .moon-roost .companion-slots:has(.moon-empty-slot)>.moon-companion {flex:0 1 75px}
+  .moon-roost .companion-slots:has(.moon-empty-slot)>.moon-companion-slot {flex:0 1 75px}
   .moon-roost .companion-slots>.moon-empty-slot {flex:0 1 44px;height:66px;z-index:auto;font-size:17px}
 }
 .moon-reward-ticket {
@@ -353,6 +354,7 @@ body:has(.cw-backdrop:not([hidden]) [data-page=select]) {overflow:hidden}
   padding:0;position:relative;
 }
 .cw-dialog[data-page=select] .companion-card {background:none;border:0}
+.cw-dialog[data-page=select] .companion-slots > .familiar-slot {min-width:0}
 .cw-dialog[data-page=select] .grimoire-card {position:absolute;inset:0;width:100%;height:100%}
 .cw-dialog[data-page=select] .roost-purse {width:clamp(66px,14dvh,138px)}
 .cw-dialog[data-page=select] .roost-purse strong {font-size:clamp(16px,3.1dvh,30px)}
@@ -365,10 +367,89 @@ body:has(.cw-backdrop:not([hidden]) [data-page=select]) {overflow:hidden}
 .cw-dialog[data-page=select] .blind-prize {margin:1px 0 5px}
 .cw-dialog[data-page=select] .blind-actions {padding-top:5px;gap:4px}
 .cw-dialog[data-page=select] .blind-actions .cw-btn {min-height:29px;padding:4px 8px}
+.trial-nav {display:none}
 @media(max-height:520px) and (min-width:600px) {
   .cw-dialog[data-page=select] .cw-head > div {display:flex;align-items:center;gap:12px}
   .cw-dialog[data-page=select] .cw-head p {margin:0}
   .cw-dialog[data-page=select] .blind-stamp {display:none}
   .cw-dialog[data-page=select] .blind-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
   .cw-dialog[data-page=select] .blind-actions > :is(:only-child,.tag-bonus,.blind-state,.cw-boss-tools) {grid-column:1/-1}
+}
+
+@media (max-width:760px), (orientation:landscape) and (max-width:1050px) and (max-height:500px) {
+  .cw-backdrop:has(.cw-dialog:is([data-page=select],[data-page=shop])) {
+    padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  .cw-backdrop .cw-dialog:is([data-page=select],[data-page=shop]) {
+    height:100dvh;max-height:100dvh;border-radius:0;overflow:hidden;transform:none;
+  }
+  .cw-backdrop .cw-dialog:is([data-page=select],[data-page=shop]) .cw-head {
+    flex:none;min-height:0;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;
+  }
+  .cw-dialog[data-page=select] .cw-head h2 {font-size:clamp(23px,6vw,34px)}
+  .cw-dialog[data-page=select] .cw-head button {min-height:44px}
+  .cw-backdrop .cw-dialog:is([data-page=select],[data-page=shop]) .cw-body {
+    flex:1;overflow:auto;padding:8px;
+  }
+  .cw-backdrop .cw-dialog[data-page=select] .cw-body {
+    padding-bottom:calc(8px + env(safe-area-inset-bottom));
+  }
+  .cw-dialog[data-page=select] .companion-slots {
+    overflow-x:auto;overscroll-behavior-x:contain;padding:3px 2px 5px;
+  }
+  .cw-dialog[data-page=select] :is(.companion-card,.companion-empty) {flex:none;width:48px}
+  .cw-dialog[data-page=select] .companion-slots > .familiar-slot {flex:none}
+  .cw-dialog[data-page=select] .roost-purse {align-self:center}
+  .trial-nav {display:flex;justify-content:space-between;gap:8px;padding-inline:4px}
+  .trial-nav .cw-btn {min-width:88px;min-height:44px}
+  .trial-nav .cw-btn[aria-disabled=true] {opacity:.42;cursor:default}
+  .cw-dialog[data-page=select] .blind-board {
+    grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:100%;align-items:start;
+    gap:10px;padding:7px clamp(20px,9vw,58px) 12px;
+    overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-snap-type:x mandatory;
+  }
+  .cw-dialog[data-page=select] .blind-ticket {min-width:0;scroll-snap-align:center;padding-bottom:10px}
+  .cw-dialog[data-page=select] .blind-ticket header {font-size:18px}
+  .cw-dialog[data-page=select] .blind-stamp {display:grid;width:clamp(43px,13vw,60px)}
+  .cw-dialog[data-page=select] .blind-goal {font-size:clamp(24px,7vw,34px)}
+  .cw-dialog[data-page=select] :is(.boss-brief small,.boss-counter-tip,.tag-bonus) {font-size:12px}
+  .cw-dialog[data-page=select] :is(.blind-actions .cw-btn,.grimoire-curse-toggle) {min-height:44px}
+
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-footer {
+    flex:none;gap:5px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));
+  }
+  .cw-dialog[data-page=shop] .cw-walkthrough[data-placement=inline-market] {
+    position:static;width:100%;margin-block-end:8px;transform:none;
+  }
+  .cw-dialog[data-page=shop] .cw-walkthrough[data-placement=inline-market] .cw-wt-card {
+    display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 8px;
+  }
+  .cw-dialog[data-page=shop] .cw-walkthrough[data-placement=inline-market] .cw-wt-head {flex:1 0 auto}
+  .cw-dialog[data-page=shop] .cw-walkthrough[data-placement=inline-market] .cw-wt-copy {flex:1 1 140px}
+  .cw-dialog[data-page=shop] .cw-walkthrough[data-placement=inline-market] .cw-wt-actions {width:100%}
+  .cw-dialog[data-page=shop] :is(.cw-footer .cw-btn,.moon-reroll,.moon-cast) {min-height:44px}
+  .cw-dialog[data-page=shop] .moon-next {padding-inline:10px}
+  .cw-dialog[data-page=shop] .moon-shelves {grid-template-columns:minmax(0,1fr);gap:9px}
+  .cw-dialog[data-page=shop] .moon-stock {grid-column:auto}
+  .cw-dialog[data-page=shop] .moon-goods {
+    grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;padding:10px 8px 13px;
+  }
+  .cw-dialog[data-page=shop] .moon-shelf:has(.grimoire-shop-covenant) .moon-goods {
+    row-gap:48px;padding-bottom:51px;
+  }
+  .cw-dialog[data-page=shop] .moon-item {grid-area:auto;left:auto;justify-self:center}
+  .cw-dialog[data-page=shop] .moon-display,
+  .cw-dialog[data-page=shop] .moon-item:is(:hover,:focus-within) .moon-display {transform:none}
+  .cw-dialog[data-page=shop] .moon-display > .grimoire-shop-covenant {top:calc(100% + 2px);max-width:100%;min-height:39px}
+  .cw-dialog[data-page=shop] .moon-display:has(.moon-cast) .moon-title {bottom:50px}
+  .cw-dialog[data-page=shop] .moon-roost .companion-slots {
+    display:flex;flex-wrap:nowrap;align-items:center;gap:6px;
+    overflow-x:auto;overscroll-behavior-x:contain;
+    scroll-snap-type:x proximity;padding:4px 4px 8px;
+  }
+  .cw-dialog[data-page=shop] .moon-roost .companion-slots > :is(.moon-companion-slot,.moon-empty-slot) {
+    left:auto;flex:0 0 clamp(60px,15vw,76px);height:auto;z-index:auto;scroll-snap-align:start;
+  }
+  .cw-dialog[data-page=shop] .moon-roost .moon-companion > .grimoire-card {transform:none}
+  .cw-dialog[data-page=shop] .moon-roost .moon-companion-slot:is(:hover,:focus-within) {z-index:1}
 }

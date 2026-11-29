@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, extname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const project = dirname(fileURLToPath(import.meta.url));
@@ -18,9 +18,12 @@ const defaultName = web ? 'index.html' : 'standalone.html';
 const output = resolve(paths[0] || join(project, 'dist', defaultName));
 if (output === join(project, 'index.html')) throw new Error('Choose an output other than the source index.html.');
 const destination = dirname(output);
+const shellFile = basename(output);
+const manifestFile = shellFile === 'index.html' ? 'manifest.webmanifest' : `${shellFile}.webmanifest`;
 const read = name => readFileSync(join(project, name), 'utf8');
 const stylesheetTag = /^[ \t]*<link rel="stylesheet" href="([^"]+)">\r?\n?/gm;
 const scriptTag = /[ \t]*<script\b[^>]*\bsrc=(["'])([^"']+)\1[^>]*><\/script>(?:\r?\n)?/gi;
+const webAppTags = /^[ \t]*<!-- web app -->\r?\n([\s\S]*?)^[ \t]*<!-- \/web app -->\r?\n?/m;
 const external = path => /^(?:data:|https?:|\/\/|#)/i.test(path);
 const soundtrack = { play: 'table.mp3', menu: 'rewards.wav', boss: 'boss.mp3' };
 const mime = { '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
@@ -38,17 +41,19 @@ function buildWeb(html) {
   const styles = [...html.matchAll(stylesheetTag)].map(([, path]) => path).filter(path => !external(path));
   const scripts = [...html.matchAll(scriptTag)].map(([, , path]) => path).filter(path => !external(path));
   const css = bundle('css', styles.map(read));
-  const js = bundle('js', scripts.map(read));
+  const js = bundle('js', [...scripts.map(read), read('offline-install.js')]);
   if (destination !== project) {
     for (const directory of ['art', 'assets']) cpSync(join(project, directory), join(destination, directory), { recursive: true });
   }
-  return html.replace(stylesheetTag, (match, name) => {
+  html = html.replace(webAppTags, (_, tags) => tags.replace('manifest.webmanifest', encodeURIComponent(manifestFile)))
+    .replace(stylesheetTag, (match, name) => {
     if (external(name)) return match;
     return name === styles[0] ? `  <link rel="stylesheet" href="${css}">\n` : '';
   }).replace(scriptTag, (match, _, name) => {
     if (external(name)) return match;
     return name === scripts[0] ? `  <script defer src="${js}"></script>\n` : '';
   });
+  return { html, bundles: [css, js] };
 }
 
 function embed(name) {
@@ -84,7 +89,7 @@ function buildStandalone(html) {
     scripts.push('window.CWEmbeddedMusic = ' + JSON.stringify(music) + ';');
   }
 
-  html = html.replace(stylesheetTag, (match, name) => {
+  html = html.replace(webAppTags, '').replace(stylesheetTag, (match, name) => {
     if (external(name)) return match;
     const css = read(name).replace(/url\(\s*(?:(["'])([^"']+)\1|([^)"'\s]+))\s*\)/g, (url, _, quoted, unquoted) => {
       const path = quoted ?? unquoted;
@@ -100,18 +105,51 @@ function buildStandalone(html) {
 }
 
 function copyMusic() {
-  const source = join(project, 'music');
   const target = join(destination, 'music');
-  if (target === source || !existsSync(source)) return;
-  mkdirSync(target, { recursive: true });
-  for (const file of Object.values(soundtrack)) {
-    if (existsSync(join(source, file))) copyFileSync(join(source, file), join(target, file));
+  const tracks = Object.values(soundtrack).map(file => `music/${file}`).filter(file => existsSync(join(project, file)));
+  if (destination !== project && tracks.length) {
+    mkdirSync(target, { recursive: true });
+    for (const file of tracks) copyFileSync(join(project, file), join(destination, file));
   }
+  return tracks;
+}
+
+function assetFiles(directory) {
+  return readdirSync(join(project, directory), { withFileTypes: true }).flatMap(entry => {
+    const path = `${directory}/${entry.name}`;
+    return entry.isDirectory() ? assetFiles(path) : [path];
+  });
+}
+
+function writeOfflineRelease(bundles, tracks) {
+  const manifest = JSON.parse(read('manifest.webmanifest'));
+  manifest.start_url = `./${encodeURIComponent(shellFile)}`;
+  const manifestPath = join(destination, manifestFile);
+  if (manifestPath !== join(project, 'manifest.webmanifest')) {
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  }
+
+  const assets = [manifestFile, ...bundles, ...assetFiles('art'), ...assetFiles('assets')].sort();
+  const worker = read('offline-worker.js');
+  const hash = createHash('sha256').update(worker);
+  for (const file of [shellFile, ...assets, ...tracks]) {
+    hash.update(file).update('\0').update(readFileSync(join(destination, file))).update('\0');
+  }
+
+  const url = path => path.split('/').map(encodeURIComponent).join('/');
+  const release = {
+    revision: hash.digest('hex').slice(0, 20),
+    shell: url(shellFile),
+    assets: assets.map(url),
+    music: tracks.map(url)
+  };
+  writeFileSync(join(destination, 'service-worker.js'), `const release = ${JSON.stringify(release)};\n${worker}`);
 }
 
 mkdirSync(destination, { recursive: true });
 const source = read('index.html');
-const html = web ? buildWeb(source) : buildStandalone(source);
-if (!embedMusic) copyMusic();
-writeFileSync(output, html);
+const build = web ? buildWeb(source) : { html: buildStandalone(source) };
+const tracks = embedMusic ? [] : copyMusic();
+writeFileSync(output, build.html);
+if (web) writeOfflineRelease(build.bundles, tracks);
 console.log(output);
