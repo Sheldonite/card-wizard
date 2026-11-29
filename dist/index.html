@@ -7,8 +7,12 @@
   <meta name="description" content="Card Wizard, a solo poker roguelike. Build a deck of enchanted cards, collect familiars and conquer eight antes.">
   <title>Card Wizard</title>
   <link rel="icon" href="art/logo.png">
-  <link rel="stylesheet" href="game-310d8a1c9580.css">
-  <script defer src="game-1c0690c8b085.js"></script>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/pwa/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="game-d7983f4ded3c.css">
+  <script defer src="game-844059f1bf6b.js"></script>
 </head>
 <body>
   <div class="game">
@@ -17,7 +21,9 @@
       <div class="run-status"><i></i><span id="run-status">Run active</span></div>
       <div class="header-tools">
         <button type="button" class="top-guide top-menu" data-action="menu" aria-label="Main menu"><i data-icon="menu"></i><span>Menu</span></button>
-        <button type="button" class="top-guide" data-action="guide"><i data-icon="book"></i><span>Hand Guide</span></button>
+        <button type="button" class="top-guide" data-action="guide" aria-label="Hand Guide"><i data-icon="book"></i><span>Hand Guide</span></button>
+        <button type="button" class="square-btn compact-run-info" data-action="run" aria-label="Run Info" title="Run Info"><i data-icon="scroll"></i></button>
+        <button type="button" class="top-guide quick-deck" data-action="deck-odds">Deck</button>
         <span class="tool-rule"></span>
         <button type="button" class="square-btn" data-action="mute" id="sound-btn" aria-label="Mute sound" title="Mute sound"><i data-icon="sound"></i></button>
         <button type="button" class="square-btn" data-action="settings" aria-label="Settings" title="Settings"><i data-icon="settings"></i></button>
@@ -37,13 +43,17 @@
           </div>
           <div class="boss-rule" id="boss-rule" hidden></div>
           <div id="grimoire-curse" hidden></div>
+          <button type="button" class="blind-details" data-action="blind-details" aria-haspopup="dialog" hidden>Blind rule</button>
         </section>
-        <section class="score-box slab">
-          <div class="section-caption"><i data-icon="spark"></i>Score<button type="button" class="score-ledger-btn" data-action="ledger" aria-label="View last hand score breakdown" title="View last hand breakdown" hidden>Ledger</button></div>
-          <div id="round-score" class="round-score">0</div>
-          <div class="progress" role="progressbar" aria-label="Progress toward blind" aria-valuemin="0"><i id="score-progress"></i></div>
-          <div class="score-components"><div class="chip-comp score-vessel vessel-chips"><strong id="chips">0</strong><span class="stat-chips">Chips</span></div><span class="times">×</span><div class="mult-comp score-vessel vessel-mult"><strong id="mult">0</strong><span class="stat-mult">Mult</span></div></div>
-        </section>
+        <div class="score-shell">
+          <section class="score-box slab" aria-label="Round score">
+            <div class="section-caption"><i data-icon="spark"></i>Score</div>
+            <div id="round-score" class="round-score">0</div>
+            <div class="progress" role="progressbar" aria-label="Progress toward blind" aria-valuemin="0"><i id="score-progress"></i></div>
+            <div class="score-components"><div class="chip-comp score-vessel vessel-chips"><strong id="chips">0</strong><span class="stat-chips">Chips</span></div><span class="times">×</span><div class="mult-comp score-vessel vessel-mult"><strong id="mult">0</strong><span class="stat-mult">Mult</span></div></div>
+          </section>
+          <button type="button" class="score-ledger-btn" data-action="ledger" aria-label="Last Hand Ledger" title="View last hand breakdown" data-empty>Ledger</button>
+        </div>
         <section class="resource-box slab" aria-label="Round resources">
           <div><span><i data-icon="hand"></i>Hands</span><strong id="hands">4</strong></div>
           <div><span><i data-icon="discard"></i>Discards</span><strong id="discards">3</strong></div>

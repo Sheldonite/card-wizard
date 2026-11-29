@@ -822,10 +822,19 @@
       null;
   }
 
-  function createRoostBadge(doc, kind, text, title) {
-    const badge = doc.createElement("span");
+  function createRoostBadge(doc, kind, text, title, interactive) {
+    const badge = doc.createElement(interactive ? "button" : "span");
     badge.className = "cw-roost-badge is-" + kind;
-    badge.setAttribute("aria-hidden", "true");
+    if (interactive) {
+      badge.setAttribute("type", "button");
+      badge.setAttribute("data-cw-inspect", "");
+      badge.setAttribute("aria-haspopup", "dialog");
+      const heading = kind === "silence" ? "Familiar silenced" : kind === "order" ? "Familiar trigger order" : "Familiar copy link";
+      badge.setAttribute("aria-label", heading);
+      badge.setAttribute("data-card-tip", heading + "\n" + title);
+    } else {
+      badge.setAttribute("aria-hidden", "true");
+    }
     badge.textContent = text;
     if (title) badge.setAttribute("title", title);
     return badge;
@@ -892,7 +901,8 @@
       const el = findFamiliarSlotElement(container, idx);
       if (!el) continue;
       el.setAttribute("data-roost-lint", spec.kind);
-      el.append(createRoostBadge(doc, spec.kind, spec.text, spec.title));
+      const wrapper = el.parentElement?.matches?.(".familiar-slot") ? el.parentElement : null;
+      (wrapper || el).append(createRoostBadge(doc, spec.kind, spec.text, spec.title, Boolean(wrapper)));
     }
 
     return report;
@@ -1417,61 +1427,72 @@
     return cleaned || "run";
   }
 
-  function downloadShareCardPNG(run, options = {}) {
-    const filename = "card-wizard-" + sanitizeFilenameSeed(run?.seed) + ".png";
-    const doc = options.document || (typeof document !== "undefined" ? document : null);
-    const canvas = options.canvas || (doc && typeof doc.createElement === "function" ? doc.createElement("canvas") : null);
-    if (!canvas) return Promise.resolve({ ok: false, filename });
+  function shareCardFilename(run) {
+    return "card-wizard-" + sanitizeFilenameSeed(run?.seed) + ".png";
+  }
 
-    const rendered = drawShareCardCanvas(canvas, run, options);
-    if (!rendered) return Promise.resolve({ ok: false, filename });
+  async function prepareShareCardPNG(run, options = {}) {
+    const doc = options.document || root.document;
+    const canvas = options.canvas || doc?.createElement?.("canvas");
+    const filename = shareCardFilename(run);
+    try {
+      if (!drawShareCardCanvas(canvas, run, options)) return null;
+      const blob = typeof canvas.toBlob === "function"
+        ? await new Promise(resolve => canvas.toBlob(resolve, "image/png")).catch(() => null)
+        : null;
+      const dataUrl = !blob || !root.URL?.createObjectURL ? canvas.toDataURL?.("image/png") : "";
+      let file;
+      if (blob && typeof root.File === "function") {
+        try { file = new root.File([blob], filename, { type: "image/png" }); } catch { /* Downloads can still use the blob. */ }
+      }
+      return blob || dataUrl ? { filename, blob, dataUrl, file } : null;
+    } catch {
+      return null;
+    }
+  }
 
-    const triggerLink = href => {
-      if (!doc || typeof doc.createElement !== "function") return false;
+  function savePreparedShareCardPNG(card, doc) {
+    if (!card || !doc?.createElement) return false;
+    const urls = root.URL;
+    let href = card.dataUrl;
+    try {
+      if (card.blob && urls?.createObjectURL) href = urls.createObjectURL(card.blob);
+      if (!href) return false;
       const link = doc.createElement("a");
-      link.download = filename;
+      link.download = card.filename;
       link.href = href;
       link.style.display = "none";
       doc.body?.appendChild?.(link);
-      link.click?.();
-      link.remove?.();
+      try { link.click(); } finally { link.remove?.(); }
       return true;
-    };
-
-    if (typeof canvas.toBlob === "function" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
-      return new Promise(resolve => {
-        try {
-          canvas.toBlob(blob => {
-            if (!blob) {
-              try {
-                const url = canvas.toDataURL?.("image/png");
-                resolve({ ok: Boolean(url && triggerLink(url)), filename });
-              } catch {
-                resolve({ ok: false, filename });
-              }
-              return;
-            }
-            const url = URL.createObjectURL(blob);
-            const ok = triggerLink(url);
-            if (typeof setTimeout === "function") {
-              setTimeout(() => {
-                try { URL.revokeObjectURL?.(url); } catch { /* ignore */ }
-              }, 1000);
-            }
-            resolve({ ok, filename });
-          }, "image/png");
-        } catch {
-          resolve({ ok: false, filename });
-        }
-      });
-    }
-
-    try {
-      const dataUrl = typeof canvas.toDataURL === "function" ? canvas.toDataURL("image/png") : "";
-      return Promise.resolve({ ok: Boolean(dataUrl && triggerLink(dataUrl)), filename });
     } catch {
-      return Promise.resolve({ ok: false, filename });
+      return false;
+    } finally {
+      if (href && href !== card.dataUrl) setTimeout(() => urls.revokeObjectURL?.(href), 1000);
     }
+  }
+
+  function canShareCardPNG(card, navigator = root.navigator) {
+    if (!card?.file || typeof navigator?.share !== "function" || typeof navigator.canShare !== "function") return false;
+    try { return navigator.canShare({ files: [card.file] }); } catch { return false; }
+  }
+
+  async function sharePreparedShareCardPNG(card, { navigator = root.navigator, document = root.document, downloadOnly = false } = {}) {
+    if (!downloadOnly && canShareCardPNG(card, navigator)) {
+      try {
+        // The File is already encoded so the share call uses the player's tap activation.
+        await navigator.share({ files: [card.file] });
+        return "shared";
+      } catch (error) {
+        return error?.name === "AbortError" ? "cancelled" : "share-failed";
+      }
+    }
+    return savePreparedShareCardPNG(card, document) ? "downloaded" : "download-failed";
+  }
+
+  async function downloadShareCardPNG(run, options = {}) {
+    const card = await prepareShareCardPNG(run, options);
+    return { ok: savePreparedShareCardPNG(card, options.document || root.document), filename: shareCardFilename(run) };
   }
 
   const api = {
@@ -1484,6 +1505,9 @@
     decorateRoost,
     renderEndShowcase,
     drawShareCardCanvas,
+    prepareShareCardPNG,
+    canShareCardPNG,
+    sharePreparedShareCardPNG,
     downloadShareCardPNG
   };
 

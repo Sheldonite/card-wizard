@@ -23,6 +23,7 @@
   let collectionQuery = '';
   let collectionRarity = 'all';
   let collectionCovenant = 'all';
+  let verdictImage;
   const seedLimit = 64;
   let renderedPhase = '';
   const backStack = [];
@@ -73,11 +74,16 @@
   function formula(chips, mult) { return '<span class="cw-formula"><b>' + num(chips) + '</b> <span>×</span> <b>' + num(mult) + '</b></span>'; }
   function cash(n) { return '$' + num(n); }
   const mobile = global.CWCardTip.mobile;
-  let preview;
+  const mobileTrials = matchMedia('(max-width:760px), (orientation:landscape) and (max-width:1050px) and (max-height:500px)');
+  let preview, previewTrigger;
   function dismissPreview() {
-    if (preview?.open) preview.close();
-    preview?.remove();
+    if (!preview) return;
+    const popup = preview, trigger = previewTrigger;
     preview = null;
+    previewTrigger = null;
+    if (popup.open) popup.close();
+    popup.remove();
+    if (trigger?.isConnected) trigger.focus({preventScroll:true});
   }
   function inspect(control, actions = [], {text = control.dataset.cardTip, type = '', reason = ''} = {}) {
     if (!text || casting) return;
@@ -86,12 +92,26 @@
     const popup = document.createElement('dialog');
     popup.className = 'moon-preview';
     popup.setAttribute('aria-labelledby','item-preview-name');
-    popup.innerHTML = '<div class="moon-preview-body"><button type="button" class="cw-x moon-preview-close" aria-label="Close item details">&times;</button>'+
-      (type ? '<small>'+esc(type)+'</small>' : '')+'<h3 id="item-preview-name">'+esc(name)+'</h3>'+
-      effects.map(line=>'<p>'+esc(line)+'</p>').join('')+(reason ? '<p class="moon-preview-reason">'+esc(reason)+'</p>' : '')+
+    popup.innerHTML = '<header class="moon-preview-head"><div>'+
+      (type ? '<small>'+esc(type)+'</small>' : '')+'<h3 id="item-preview-name">'+esc(name)+'</h3></div>'+
+      '<button type="button" class="cw-x moon-preview-close" aria-label="Close details" autofocus>&times;</button></header>'+
+      '<div class="moon-preview-body">'+effects.map(line=>'<p>'+esc(line)+'</p>').join('')+
+      (reason ? '<p class="moon-preview-reason">'+esc(reason)+'</p>' : '')+'</div>'+
       (actions.length ? '<div class="moon-preview-actions">'+actions.map((a,i)=>
         '<button type="button" class="cw-btn'+(i===0?' cw-primary':'')+'" data-preview-action="'+i+'"'+(a.disabled?' disabled':'')+'>'+esc(a.label)+'</button>'
-      ).join('')+'</div>' : '')+'</div>';
+      ).join('')+'</div>' : '');
+    if (control.matches('.playing-card')) {
+      const face = document.createElement('span');
+      face.className = 'playing-card moon-preview-card';
+      face.setAttribute('aria-hidden','true');
+      face.inert = true;
+      for (const key of ['suit','edition','enhanced','enhancement','debuffed','cardStyle','cardSet']) {
+        if (control.dataset[key] !== undefined) face.dataset[key] = control.dataset[key];
+      }
+      face.style.setProperty('--suit',control.style.getPropertyValue('--suit'));
+      for (const node of control.childNodes) face.append(node.cloneNode(true));
+      popup.querySelector('.moon-preview-head').prepend(face);
+    }
     popup.addEventListener('click', event=>{
       event.stopPropagation();
       const button = event.target.closest('button');
@@ -105,6 +125,7 @@
     (control.closest('.cw-dialog') || document.body).append(popup);
     global.CWContent.colorStats(popup);
     preview = popup;
+    previewTrigger = control;
     popup.showModal();
   }
   function inspectSelection(control,select,disabled=false) {
@@ -125,6 +146,25 @@
     sellTab.style.left = Math.max(4, Math.min(card.right + 5, innerWidth - width - 4))+'px';
     sellTab.style.top = Math.max(4, Math.min(card.top + (card.height-height)/2, innerHeight-height-4))+'px';
   }
+  function moveFamiliar(from, to) {
+    const run = state();
+    if (casting || from === to || !['play','shop','select'].includes(run?.phase)) return false;
+    const entry = ownedItem(run,'familiars',from);
+    if (!entry || !perform(null,'reorder',from,to)) return false;
+    const moved = page ? layer.querySelector('[data-companion="'+to+'"]') : document.querySelector('#familiars [data-slot="'+to+'"]');
+    if (moved) {
+      moved.focus({preventScroll:true});
+      const rail = moved.closest('#familiars,.companion-slots');
+      if (rail && rail.scrollWidth > rail.clientWidth) {
+        const bounds = rail.getBoundingClientRect(), card = moved.getBoundingClientRect();
+        if (card.left < bounds.left) rail.scrollLeft += card.left - bounds.left;
+        else if (card.right > bounds.right) rail.scrollLeft += card.right - bounds.right;
+      }
+    }
+    const status = page ? layer.querySelector('.cw-familiar-announcement') : document.getElementById('announce');
+    if (status) status.textContent = entry.name+' moved to position '+(to+1)+'.';
+    return true;
+  }
   function toggleSell(card,index,category='familiars') {
     if (casting) return;
     const alreadyOpen = sellAnchor === card;
@@ -144,6 +184,13 @@
       const use={label:'Use',disabled:!api().canUse(s,index,ids),run:()=>act('use-item',String(index),card)};
       if (mobile) actions.unshift(use);
       else actions.push(use);
+    } else if (mobile && ['play','shop','select'].includes(s.phase)) {
+      const move = direction => {
+        const next = index+direction;
+        return {label:direction<0?'Move ←':'Move →', disabled:next<0 || next>=s.familiars.length,
+          run:()=>{ if (state()===s && s.familiars[index]===id) moveFamiliar(index,next); }};
+      };
+      actions.unshift(move(-1),move(1));
     }
     if (mobile) return inspect(card,actions);
     sellAnchor = card;
@@ -231,6 +278,33 @@
       d.perishRounds != null && d.perishRounds+' left', d.debuffed && 'Disabled'].filter(Boolean);
     return labels.length ? '<span class="cw-badges">'+labels.map(label=>'<span>'+esc(label)+'</span>').join('')+'</span>' : '';
   }
+  function nearestTrial(board) {
+    const rect=board.getBoundingClientRect(), center=rect.left+rect.width/2;
+    let nearest=0, distance=Infinity;
+    Array.from(board.children).forEach((card,index)=>{
+      const ticket=card.getBoundingClientRect(), offset=Math.abs(ticket.left+ticket.width/2-center);
+      if(offset<distance) { nearest=index; distance=offset; }
+    });
+    return nearest;
+  }
+  function showTrial(board,index,behavior='auto') {
+    const card=board.children[index];
+    if(!card)return;
+    const strip=board.getBoundingClientRect(), ticket=card.getBoundingClientRect();
+    board.scrollTo({left:board.scrollLeft+ticket.left-strip.left+(ticket.width-strip.width)/2,behavior});
+  }
+  function stepTrial(board,direction) {
+    const still=options.getSettings?.()?.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    showTrial(board,nearestTrial(board)+direction,still?'auto':'smooth');
+    if(still)syncTrialNavigation(board);
+  }
+  function syncTrialNavigation(board) {
+    const nav=board.previousElementSibling;
+    if(!nav)return;
+    const index=nearestTrial(board);
+    nav.querySelector('[data-trial-step="-1"]').setAttribute('aria-disabled',String(index===0));
+    nav.querySelector('[data-trial-step="1"]').setAttribute('aria-disabled',String(index===board.children.length-1));
+  }
   function shell() {
     if (layer) return;
     layer = document.createElement('div');
@@ -240,7 +314,7 @@
     document.body.append(layer);
     const fitTrials = () => {
       const panel = dialog();
-      if (layer.hidden || panel.dataset.page !== 'select' || !panel.offsetHeight) return;
+      if (layer.hidden || panel.dataset.page !== 'select' || !panel.offsetHeight || mobileTrials.matches) return;
       const style = getComputedStyle(layer);
       const room = layer.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
       panel.style.setProperty('--trial-scale', Math.min(1, room / panel.offsetHeight));
@@ -248,6 +322,15 @@
     const observer = new ResizeObserver(fitTrials);
     observer.observe(layer);
     observer.observe(dialog());
+    mobileTrials.addEventListener('change',()=>{
+      const board=dialog().querySelector('.blind-board');
+      if(layer.hidden || page!=='select' || !board)return;
+      board.tabIndex=mobileTrials.matches?0:-1;
+      if(mobileTrials.matches){
+        showTrial(board,state().blind);
+        syncTrialNavigation(board);
+      }else fitTrials();
+    });
     let swipe, targetHold = null, suppressTargetClick = false;
     const clearTargetHold = () => { if (targetHold) { clearTimeout(targetHold.timer); targetHold = null; } };
     layer.addEventListener('contextmenu', event => {
@@ -317,6 +400,10 @@
       }
     });
     layer.addEventListener('click', e => {
+      const inspectControl=e.target.closest('[data-cw-inspect]');
+      if(inspectControl)return inspect(inspectControl);
+      const trialControl=e.target.closest('[data-trial-step]');
+      if(trialControl)return stepTrial(dialog().querySelector('.blind-board'),Number(trialControl.dataset.trialStep));
       const owned=e.target.closest('[data-owned-category]');
       if (owned) return toggleSell(owned,Number(owned.dataset.slot),owned.dataset.ownedCategory);
       const companion=e.target.closest('[data-companion]');
@@ -353,6 +440,12 @@
         return;
       }
       if (!page) return;
+      if (page==='select' && mobileTrials.matches && (event.key==='ArrowLeft' || event.key==='ArrowRight') &&
+          !event.altKey && !event.metaKey && !event.ctrlKey &&
+          event.target.matches('.blind-board,.trial-nav button')) {
+        event.preventDefault();
+        return stepTrial(dialog().querySelector('.blind-board'),event.key==='ArrowRight'?1:-1);
+      }
       if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
           (page === 'lobby' || page === 'restart') && !event.altKey && !event.metaKey && !event.ctrlKey &&
           (document.activeElement === dialog() || event.target.closest('.deck-carousel'))) {
@@ -377,6 +470,7 @@
   function isDismissible() { return page !== readPhase(state()); }
   function route(next, value = '') {
     dismissPreview();
+    if (next !== 'won' && next !== 'lost') verdictImage = null;
     const wasOpen = !!page;
     if(wasOpen && page!==next){
       if (page === 'lobby') global.CWParlorCat?.unmount();
@@ -461,6 +555,10 @@
     const priorScroll = reset ? 0 : body.scrollTop;
     const spreadScroll = !reset && body.querySelector('.pack-spread')?.scrollLeft;
     const handScroll = !reset && layer.querySelector('.spell-hand-scroll')?.scrollLeft;
+    const roostScroll = !reset && body.querySelector('.companion-slots')?.scrollLeft;
+    const oldTrials = page==='select' && !reset && mobileTrials.matches && body.querySelector('.blind-board');
+    const oldBlind = oldTrials && Array.from(oldTrials.children).findIndex(card=>card.classList.contains('current'));
+    const shownTrial = oldTrials && oldBlind===s.blind ? nearestTrial(oldTrials) : s.blind;
     const inventoryOpen = !reset && layer.querySelector('.celestial-inventory[open]');
     const focused = !reset && layer.contains(document.activeElement) && document.activeElement.dataset.cw ? {action:document.activeElement.dataset.cw,value:document.activeElement.dataset.value} : null;
     const focusedId = !reset && layer.contains(document.activeElement) && document.activeElement.id;
@@ -497,13 +595,7 @@
     if (page === 'shop') {
       global.CWShopRoost?.attach(layer, {
         run: s,
-        onReorder: (from, to) => {
-          if (api().reorder(s, from, to)) {
-            global.CWWalkthrough?.onAction?.('reordered');
-            options.onChange?.();
-            paint(false);
-          }
-        },
+        onReorder: moveFamiliar,
         playSound: (name, step) => options.playSound?.(name, step)
       });
     }
@@ -523,6 +615,7 @@
     if (layer.querySelector('.pack-playing-cards')) refreshSpellHand(s);
     if (spreadScroll) body.querySelector('.pack-spread')?.scrollTo(spreadScroll,0);
     if (handScroll) layer.querySelector('.spell-hand-scroll')?.scrollTo(handScroll,0);
+    if (roostScroll) body.querySelector('.companion-slots')?.scrollTo(roostScroll,0);
     body.scrollTop = priorScroll;
     if (focusedId) {
       const field = document.getElementById(focusedId);
@@ -533,6 +626,14 @@
       (restore || dialog()).focus({preventScroll:true});
     }
     if (view.constellationPack) centerConstellation(body.querySelector('.celestial-card[aria-pressed="true"]'));
+    if(page==='select'){
+      const board=body.querySelector('.blind-board');
+      board.addEventListener('scroll',()=>syncTrialNavigation(board),{passive:true});
+      if(mobileTrials.matches){
+        showTrial(board,shownTrial);
+        syncTrialNavigation(board);
+      }
+    }
     global.CWWalkthrough?.sync?.({page,run:s});
   }
   function announce(text) { message = text; paint(false); }
@@ -548,8 +649,10 @@
     const origin=paying && layer.querySelector('.spoils-total strong')?.getBoundingClientRect();
     const amount=origin && state().payout.total;
     const boughtItem = action === 'buy' ? item(state().offers?.[args[0]]) : null;
-    const ok = api()[action]?.(state(), ...args);
+    const run = state(), roundsWon = run.stats?.roundsWon;
+    const ok = api()[action]?.(run, ...args);
     if (ok == null || ok === false) { options.playSound?.('error'); announce('That action is unavailable right now.'); return false; }
+    if (run.stats?.roundsWon > roundsWon) options.haptic?.('clear');
     message = '';
     if (action === 'buy') {
       global.CWShopCat?.react?.('buy', boughtItem);
@@ -671,7 +774,7 @@
     };
     const speeds=[0.75,1,1.5,2,3].map(speed=>'<option value="'+speed+'"'+(speed===(settings.speed || 1)?' selected':'')+'>'+speed+'×</option>').join('');
     const speed='<div class="cw-setting"><label for="cw-speed"><b>Game speed</b><small>Scoring, cards, and payouts</small></label><select id="cw-speed" class="cw-select" data-setting="speed">'+speeds+'</select></div>';
-    const body=row('Game audio','Music and sound effects at the table.','muted',!settings.muted)+volume('Music','musicVolume')+volume('Sound effects','effectVolume')+speed+row('Roost hints','Show copy links, +Mult order & boss silence cues.','roostHints',settings.roostHints !== false)+row('Reduced motion','Limit card and score animations.','reducedMotion',!!settings.reducedMotion)+row('High contrast','Distinguish playing card suits with color.','highContrast',!!settings.highContrast);
+    const body=row('Game audio','Music and sound effects at the table.','muted',!settings.muted)+volume('Music','musicVolume')+volume('Sound effects','effectVolume')+speed+row('Haptics','Small pulses during play on supported devices.','haptics',!!settings.haptics)+row('Roost hints','Show copy links, +Mult order & boss silence cues.','roostHints',settings.roostHints !== false)+row('Reduced motion','Limit card and score animations.','reducedMotion',!!settings.reducedMotion)+row('High contrast','Distinguish playing card suits with color.','highContrast',!!settings.highContrast);
     return result('Preferences','Settings',body,button('show-menu','Main menu'));
   }
   function resumable() { return options.hasSavedRun?.() ?? options.hasRun?.() ?? Boolean(state()?.seed); }
@@ -1159,7 +1262,8 @@
     const slots=Array.from({length:cap},(_,i)=>{
       if (!s.familiars[i]) return '<span class="companion-empty" aria-hidden="true">✧</span>';
       const d=ownedItem(s,'familiars',i);
-      return '<button type="button" class="companion-card" data-companion="'+i+'"'+cardTip(d)+' aria-expanded="false" aria-label="'+esc(d.name+'. '+d.description)+'">'+familiarCard(d)+'</button>';
+      const card='<button type="button" class="companion-card" data-companion="'+i+'"'+cardTip(d)+' aria-expanded="false" aria-label="'+esc(d.name+'. '+d.description)+'">'+familiarCard(d)+'</button>';
+      return s.phase==='select'?'<div class="familiar-slot">'+card+'</div>':card;
     }).join('');
     return '<section class="companion-rail" aria-label="Equipped familiars"><div><h3>Familiars <small>'+s.familiars.length+' / '+cap+'</small></h3><div class="companion-slots">'+slots+'</div></div>'+marketPurse(s.money)+'</section>';
   }
@@ -1171,7 +1275,8 @@
       const d=ownedItem(s,'familiars',i);
       const tilt=count>1 ? (2*i/(count-1)-1)*Math.min(8,(count-1)*2) : 0;
       const pose='--slot:'+i+';--tilt:'+tilt.toFixed(2)+'deg;--drop:'+Math.abs(tilt).toFixed(2)+'px';
-      return '<button type="button" class="companion-card moon-companion" style="'+pose+'" data-companion="'+i+'"'+cardTip(d)+' aria-expanded="false" aria-label="'+esc(d.name+'. '+d.description)+'">'+familiarCard(d)+'</button>';
+      const grip=count>1?'<span class="familiar-drag-handle" aria-hidden="true"></span>':'';
+      return '<div class="familiar-slot moon-companion-slot" style="'+pose+'"><button type="button" class="companion-card moon-companion" data-companion="'+i+'"'+cardTip(d)+' aria-expanded="false" aria-label="'+esc(d.name+'. '+d.description)+'">'+familiarCard(d)+'</button>'+grip+'</div>';
     }).join('');
     const spellSlots=Array.from({length:Math.max(cap.consumables,s.consumables.length)},(_,i)=>{
       if (!s.consumables[i]) return '<span class="moon-spell-empty" aria-hidden="true"><svg viewBox="0 0 24 24">'+global.CWContent.cardTypes.spell[1]+'</svg></span>';
@@ -1448,11 +1553,44 @@
       const curseToggle=i<2 && active && global.CWGrimoire ? global.CWGrimoire.renderCurseToggle(s,i) : '';
       return '<article class="blind-ticket tier-'+i+(active?' current':'')+'"><header>'+esc(blind.kind)+'</header><div class="blind-stamp" aria-hidden="true"><i>'+seal+'</i></div><small class="trial-target" aria-label="Target">&#9678;</small><strong class="blind-goal" aria-label="Target '+num(blind.target)+' chips">'+num(blind.target)+'</strong><div class="blind-prize" aria-label="Reward '+cash(blind.reward)+'">'+cash(blind.reward)+'</div>'+(i===2?'<div class="boss-brief"><b>'+esc(blind.name)+'</b><small>'+esc(blind.description)+'</small>'+(bossTip?'<em class="boss-counter-tip">'+esc(bossTip)+'</em>':'')+'</div>':'')+curseToggle+'<div class="blind-actions">'+(active?button('start-blind','Play blind','cw-primary'):'<b class="blind-state">'+phase+'</b>')+(active && canSkip?button('skip','Skip blind'):'')+tag+bossTools+'</div></article>';
     }).join('');
-    return {...result('Choose your blind · Ante '+s.ante,'The Astral Trials',companionRail(s)+'<div class="blind-board">'+tickets+'</div>',''),headerEnd:button('show-menu','Menu')};
+    const navigation='<nav class="trial-nav" aria-label="Browse blinds">'+
+      '<button type="button" class="cw-btn" data-trial-step="-1" aria-controls="blind-options">‹ Previous</button>'+
+      '<button type="button" class="cw-btn" data-trial-step="1" aria-controls="blind-options">Next ›</button></nav>';
+    const carousel='<div class="blind-board" id="blind-options" role="region" tabindex="'+(mobileTrials.matches?0:-1)+'" aria-label="Blind options">'+tickets+'</div>';
+    return {...result('Choose your blind · Ante '+s.ante,'The Astral Trials',companionRail(s)+navigation+carousel,''),headerEnd:button('show-menu','Menu')};
   }
   function bossCost(action,s) {
     const cost=api()[action]?.(s);
     return cost>0?' '+cash(cost):'';
+  }
+  function shareCardOptions() {
+    return {decks:api().DECKS,stakes:api().STAKES,challenges:api().CHALLENGES,item:ref=>api().item(ref)};
+  }
+  function verdictImageLabel(entry) {
+    if (!entry.ready) return 'Preparing Image…';
+    return !entry.downloadOnly && global.CWTacticalHud.canShareCardPNG(entry.card) ? 'Share Image' : 'Save Image';
+  }
+  function isCurrentVerdictImage(entry) {
+    return Boolean(entry && verdictImage === entry && state() === entry.run && page === entry.phase && entry.run.phase === entry.phase);
+  }
+  function updateVerdictImageButton(entry) {
+    if (!isCurrentVerdictImage(entry)) return;
+    const control = layer.querySelector('[data-cw="download-share-png"]');
+    if (!control) return;
+    control.textContent = verdictImageLabel(entry);
+    control.disabled = !entry.ready;
+    if (entry.sending) control.setAttribute('aria-busy','true');
+    else control.removeAttribute('aria-busy');
+  }
+  function prepareVerdictImage(s) {
+    if (isCurrentVerdictImage(verdictImage)) return verdictImage;
+    const entry = verdictImage = {run:s,phase:s.phase,ready:false,card:null,downloadOnly:false,sending:false};
+    global.CWTacticalHud.prepareShareCardPNG(s,shareCardOptions()).then(card=>{
+      entry.card = card;
+      entry.ready = true;
+      updateVerdictImageButton(entry);
+    });
+    return entry;
   }
   function endView(s) {
     const won=s.phase==='won', challenge=api().CHALLENGES?.[s.challengeId];
@@ -1473,7 +1611,8 @@
       stat(s.stats.bestHand?'Best hand · '+s.stats.bestHand:'Best hand',num(s.stats.bestScore))+stat('Final purse',cash(s.money))+'</div>';
     const showcase=global.CWTacticalHud?.renderEndShowcase?.(s, { familiarCard, ownedItem, item }) || '';
     const copyBtn=global.CWDaily ? button('copy-result','Copy Result') : '';
-    const pngBtn=global.CWTacticalHud ? button('download-share-png','Save Image') : '';
+    const image = global.CWTacticalHud && prepareVerdictImage(s);
+    const pngBtn = image ? button('download-share-png',verdictImageLabel(image),'','',!image.ready) : '';
     const actions=button('replay','Play Again','verdict-play')+copyBtn+pngBtn+button('show-menu','Main Menu')+
       (won && !s.challengeId?button('endless','Continue Endless','verdict-endless'):'');
     return result('Ante '+s.ante+'  /  Round '+s.round,won?'You won!':'You lost',crest+summary+stats+showcase,actions);
@@ -1541,10 +1680,12 @@
     const deckSize=s.deck.length, balance=s.money-(action==='buyAndUse'?api().price(s,s.offers[index]):0);
     const bag=[...s.familiars,...s.consumables.filter((_,i)=>action!=='use' || i!==index)];
     const levels={...s.levels};
+    const roundsWon=s.stats?.roundsWon;
     if (!api()[action](s,index,ids)) {
       announce('Choose valid cards or make inventory space first.');
       return;
     }
+    if (s.stats?.roundsWon > roundsWon) options.haptic?.('clear');
     if (action==='buyAndUse') {
       global.CWShopCat?.react?.('buy', d);
       global.CWWalkthrough?.onAction?.('bought');
@@ -1702,9 +1843,26 @@
       });
       return;
     }
-    if(name==='download-share-png' && global.CWTacticalHud?.downloadShareCardPNG) {
-      Promise.resolve(global.CWTacticalHud.downloadShareCardPNG(s,{decks:api().DECKS,stakes:api().STAKES,challenges:api().CHALLENGES,item:ref=>api().item(ref)})).then(res=>{
-        options.toast?.(res?.ok ? 'Saved '+res.filename : 'Could not save image.');
+    if(name==='download-share-png' && verdictImage?.ready && !verdictImage.sending && isCurrentVerdictImage(verdictImage)) {
+      const entry = verdictImage;
+      entry.sending = true;
+      updateVerdictImageButton(entry);
+      const hud = global.CWTacticalHud;
+      const delivery = entry.card
+        ? hud.sharePreparedShareCardPNG(entry.card,{downloadOnly:entry.downloadOnly})
+        : hud.downloadShareCardPNG(s,shareCardOptions()).then(result=>result.ok?'downloaded':'download-failed');
+      delivery.then(result=>{
+        entry.sending = false;
+        if (!isCurrentVerdictImage(entry)) return;
+        if (result==='share-failed') {
+          entry.downloadOnly = true;
+          options.toast?.('Sharing failed. Tap Save Image to download.');
+        } else if (result==='downloaded') {
+          options.toast?.('Image download started.');
+        } else if (result==='download-failed') {
+          options.toast?.('Could not save image.');
+        }
+        updateVerdictImageButton(entry);
       });
       return;
     }
@@ -1750,6 +1908,7 @@
       const [a, b] = cauldronPicks;
       const res=global.CWGrimoire.brewSpells(s, a, b);
       if(!res?.ok) { options.playSound?.('error'); announce('Choose 2 stored spells to brew (once per Ante).'); return; }
+      options.haptic?.('brew');
       global.CWShopCat?.react?.('brew');
       options.toast?.(res.label);
       cauldronPicks = [];
@@ -1869,7 +2028,7 @@
       'buy':['buy',index],'close-pack':['closePack'],reroll:['reroll'],'reward-pack':['claimRewardPack'],
       'leave-shop':['leaveShop'],'leave-anyway':['leaveShop'],'cash-out':['cashOut'],'start-blind':['startBlind'],skip:['skipBlind'],
       'sell-familiar':['sell',index],'sell-consumable':['sellConsumable',index],
-      'move-left':['reorder',index,index-1],'move-right':['reorder',index,index+1],endless:['endless'],
+      endless:['endless'],
       'reroll-boss':['rerollBoss'],'disable-boss':['disableBoss']
     };
     if(commands[name]) {
@@ -1879,5 +2038,5 @@
       perform(sourceRect,...commands[name]);
     }
   }
-  global.CWP={configure,open,close,sync,toggleSell,dismissSell,inspect,inspectSelection,dismissPreview,isOpen:()=>!!page || casting || !!preview?.open,getPage:()=>page};
+  global.CWP={configure,open,close,sync,toggleSell,moveFamiliar,dismissSell,inspect,inspectSelection,dismissPreview,isOpen:()=>!!page || casting || !!preview?.open,getPage:()=>page};
 })(window);

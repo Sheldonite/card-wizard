@@ -3,6 +3,7 @@
 
   // Smooth pointer drag-to-reorder for the Moonlit Market familiar roost.
   const DRAG_THRESHOLD = 8;
+  const slotSelector = ".moon-roost .companion-slots .moon-companion-slot";
   const attached = new WeakMap();
   let styleInjected = false;
 
@@ -23,25 +24,25 @@
       ".moon-roost-order-hint .roost-add{color:#ff9a9e;}" +
       ".moon-roost-order-hint .roost-arrow{color:#e7c489;}" +
       ".moon-roost-order-hint .roost-mul{color:#ffd479;}" +
-      ".moon-roost .companion-slots.roost-dragging .moon-companion:not(.lifted){opacity:.92;}" +
-      ".moon-roost .companion-slots .moon-companion.lifted{" +
+      ".moon-roost .companion-slots.roost-dragging .moon-companion-slot:not(.lifted){opacity:.92;}" +
+      slotSelector + ".lifted{" +
         "z-index:40;cursor:grabbing;transition:none;filter:drop-shadow(0 12px 10px #090510b8);" +
       "}" +
-      ".moon-roost .companion-slots .moon-companion.lifted>.grimoire-card{" +
+      slotSelector + ".lifted .grimoire-card{" +
         "transform:translateY(-6px) scale(1.06) rotate(0deg);outline:2px solid var(--rarity-color);outline-offset:2px;" +
         "box-shadow:0 0 12px color-mix(in srgb,var(--rarity-color) 40%,transparent);" +
       "}" +
-      ".moon-roost .companion-slots .moon-companion.reorder-preview{" +
+      slotSelector + ".reorder-preview{" +
         "transition:translate .16s ease-out;pointer-events:none;" +
       "}" +
-      ".moon-roost .companion-slots .moon-companion.reorder-preview>.grimoire-card{" +
+      slotSelector + ".reorder-preview .grimoire-card{" +
         "transition:transform .16s ease-out;" +
       "}" +
-      "body.still .moon-roost .companion-slots .moon-companion.reorder-preview," +
-      "body.still .moon-roost .companion-slots .moon-companion.reorder-preview>.grimoire-card{transition:none;}" +
+      "body.still " + slotSelector + ".reorder-preview," +
+      "body.still " + slotSelector + ".reorder-preview .grimoire-card{transition:none;}" +
       "@media(prefers-reduced-motion:reduce){" +
-        ".moon-roost .companion-slots .moon-companion.reorder-preview," +
-        ".moon-roost .companion-slots .moon-companion.reorder-preview>.grimoire-card{transition:none;}" +
+        slotSelector + ".reorder-preview," +
+        slotSelector + ".reorder-preview .grimoire-card{transition:none;}" +
       "}" +
       "@media(max-width:650px){" +
         ".moon-roost-order-hint{font-size:9px;padding:2px 6px;}" +
@@ -113,10 +114,14 @@
 
     layer.addEventListener("pointerdown", e => {
       if (!e.isPrimary || e.button !== 0 || state.drag) return;
-      const card = e.target?.closest?.("[data-companion]");
+      state.suppressClick = false;
+      const grip = e.target?.closest?.(".familiar-drag-handle");
+      const control = grip || e.target?.closest?.("[data-companion]");
+      const card = control?.closest(slotSelector);
       if (!card || !isShopCompanion(card)) return;
+      if (e.pointerType === "touch" && !grip) return;
       const container = card.closest(".companion-slots");
-      const cards = [...container.children].filter(el => el.matches("[data-companion]"));
+      const cards = [...container.children].filter(el => el.matches(slotSelector));
       if (cards.length < 2) return;
       const from = cards.indexOf(card);
       if (from < 0) return;
@@ -132,16 +137,16 @@
       });
 
       state.drag = {
-        card, container, cards, slots,
+        card, control, container, cards, slots,
         id: e.pointerId, x: e.clientX, y: e.clientY,
         from, to: from, active: false
       };
-      try { card.setPointerCapture(e.pointerId); } catch {}
+      try { control.setPointerCapture(e.pointerId); } catch {}
       // Prevent document-level drag listeners (e.g. table.js) from double-handling this roost drag.
       e.stopPropagation();
     });
 
-    layer.addEventListener("pointermove", e => {
+    function updateDrag(e) {
       const drag = state.drag;
       if (!drag || drag.id !== e.pointerId) return;
       e.stopPropagation();
@@ -179,56 +184,54 @@
         if (target.tilt) el.style.setProperty("--tilt", target.tilt);
         if (target.drop) el.style.setProperty("--drop", target.drop);
       });
-    });
+    }
+    layer.addEventListener("pointermove", updateDrag);
 
-    function endDrag(e) {
+    function finishDrag(drop) {
       const drag = state.drag;
-      if (!drag || drag.id !== e.pointerId) return;
+      if (!drag) return;
       state.drag = null;
+      if (drag.control.hasPointerCapture(drag.id)) drag.control.releasePointerCapture(drag.id);
       if (!drag.active) return;
-      e.stopPropagation();
       resetDragVisuals(drag);
       state.suppressClick = true;
-      if (state.suppressTimer) root.clearTimeout(state.suppressTimer);
-      state.suppressTimer = root.setTimeout(() => {
-        state.suppressClick = false;
-        state.suppressTimer = 0;
-      }, 90);
-      if (e.type === "pointerup" && drag.from !== drag.to) {
-        performReorder(state, drag.from, drag.to);
-      }
+      if (drop) performReorder(state, drag.from, drag.to);
+    }
+
+    function endDrag(e) {
+      if (state.drag?.id !== e.pointerId) return;
+      const drop = e.type === "pointerup";
+      if (drop) updateDrag(e);
+      finishDrag(drop);
     }
 
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
       layer.addEventListener(type, endDrag);
     }
+    const cancel = () => finishDrag(false);
+    for (const type of ["blur", "pagehide"]) root.addEventListener(type, cancel);
+    root.matchMedia("(orientation: landscape)").addEventListener("change", cancel);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) cancel(); });
 
     layer.addEventListener("click", e => {
-      if (!state.suppressClick) return;
+      if (!state.suppressClick || !e.detail) return;
       state.suppressClick = false;
-      if (state.suppressTimer) {
-        root.clearTimeout(state.suppressTimer);
-        state.suppressTimer = 0;
-      }
       e.preventDefault();
       e.stopImmediatePropagation();
     }, true);
 
     layer.addEventListener("keydown", e => {
       if (!e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
-      const card = e.target?.closest?.("[data-companion]");
+      const card = e.target?.closest?.(slotSelector);
       if (!card || !isShopCompanion(card)) return;
       const container = card.closest(".companion-slots");
-      const cards = [...container.children].filter(el => el.matches("[data-companion]"));
+      const cards = [...container.children].filter(el => el.matches(slotSelector));
       const from = cards.indexOf(card);
       const to = from + (e.key === "ArrowLeft" ? -1 : 1);
       if (from < 0 || to < 0 || to >= cards.length) return;
       e.preventDefault();
       e.stopPropagation();
-      state.playSound?.("select", to);
       performReorder(state, from, to);
-      const moved = layer.querySelector('.moon-roost .companion-slots [data-companion="' + to + '"], .companion-slots [data-companion="' + to + '"]');
-      moved?.focus?.({ preventScroll: true });
     });
   }
 
@@ -242,8 +245,7 @@
         onReorder: opts.onReorder || null,
         playSound: opts.playSound || null,
         drag: null,
-        suppressClick: false,
-        suppressTimer: 0
+        suppressClick: false
       };
       attached.set(layer, state);
       bindLayer(layer, state);

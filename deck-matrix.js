@@ -393,7 +393,7 @@
     const tip = tooltip(name, rank, cell, info.inBlind, bossName);
     const label = tip.split("\n").join(". ");
     const base = 'tabindex="' + (first ? 0 : -1) + '" role="gridcell" data-suit="' + id + '" data-rank="' + rank +
-      '" data-tip="' + esc(tip) + '" title="' + esc(tip) + '" aria-label="' + esc(label) + '"';
+      '" data-tip="' + esc(tip) + '" title="' + esc(tip) + '" aria-label="' + esc(label) + '" aria-haspopup="dialog"';
     if (!cell) {
       return '<td class="dm-cell dm-none" ' + base + '><span class="dm-zero">0</span></td>';
     }
@@ -503,15 +503,29 @@
       const matrix = e.target.closest?.(".deck-matrix");
       if (matrix && !e.relatedTarget?.closest?.(".deck-matrix .dm-cell")) reset(matrix);
     });
-    // Tapping a cell on touch screens fills the readout line below the grid.
+    function setActiveCell(cell) {
+      cell.closest("table").querySelector('td.dm-cell[tabindex="0"]')?.setAttribute("tabindex", "-1");
+      cell.tabIndex = 0;
+    }
+    function inspectCell(cell) {
+      setActiveCell(cell);
+      root.CWP?.inspect(cell, [], { text: cell.dataset.tip });
+    }
     document.addEventListener("click", e => {
       const cell = e.target.closest?.(".deck-matrix .dm-cell");
-      if (cell) show(cell);
+      if (!cell) return;
+      show(cell);
+      if (e.pointerType === "touch" || root.CWCardTip?.mobile) inspectCell(cell);
     });
     // Roving focus: arrow keys walk the grid, so the matrix is a single tab stop.
     document.addEventListener("keydown", e => {
       const cell = e.target.closest?.(".deck-matrix .dm-cell");
       if (!cell || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        inspectCell(cell);
+        return;
+      }
       const keys = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
       const rows = [...cell.closest("tbody").querySelectorAll(".dm-row")];
       const row = cell.closest(".dm-row");
@@ -526,8 +540,7 @@
       const next = rows[y].querySelectorAll(".dm-cell")[x];
       if (!next) return;
       e.preventDefault();
-      cell.closest("table").querySelectorAll('.dm-cell[tabindex="0"]').forEach(el => { el.tabIndex = -1; });
-      next.tabIndex = 0;
+      setActiveCell(next);
       next.focus({ preventScroll: false });
     });
   }

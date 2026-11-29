@@ -1009,18 +1009,18 @@
       }
       const tierBadge = cov.tier2Active ? '<span class="grimoire-covenant-tier" aria-label="Tier 2">II</span>' : "";
       return (
-        '<span class="' + classes + '"' +
+        '<button type="button" class="' + classes + '"' +
         ' data-covenant="' + esc(cov.id) + '"' +
         ' data-tier="' + cov.tier + '"' +
         ' style="--covenant-color:' + esc(cov.color) + '"' +
-        ' tabindex="0"' +
+        ' data-cw-inspect aria-haspopup="dialog"' +
         ' title="' + esc(title) + '"' +
         tipAttr(tip) + ">" +
         '<i class="grimoire-covenant-icon" aria-hidden="true">' + esc(cov.icon) + "</i>" +
         '<span class="grimoire-covenant-name">' + esc(cov.name) + "</span>" +
         tierBadge +
         '<b class="grimoire-covenant-count">' + cov.count + "/" + displayTarget + "</b>" +
-        "</span>"
+        "</button>"
       );
     }).join("");
     return '<div class="grimoire-covenant-bar" role="region" aria-label="Familiar Covenants">' + badges + "</div>";
@@ -1075,15 +1075,16 @@
 
     const title = cov.name + " (" + progressText + ") — " + (willHitTier2 ? cov.tier2Perk : cov.perk);
     return (
-      '<span class="' + classes.join(" ") + '"' +
+      '<button type="button" class="' + classes.join(" ") + '"' +
       ' data-covenant="' + esc(cov.id) + '"' +
       ' style="--covenant-color:' + esc(cov.color) + '"' +
+      ' data-cw-inspect aria-haspopup="dialog"' +
       ' title="' + esc(title) + '"' +
       tipAttr(tip) + ">" +
         '<i class="grimoire-covenant-icon" aria-hidden="true">' + esc(cov.icon) + "</i>" +
         '<span class="grimoire-shop-covenant-name">' + esc(cov.name) + "</span>" +
         '<b class="grimoire-shop-covenant-progress">' + esc(progressText) + "</b>" +
-      "</span>"
+      "</button>"
     );
   }
 

@@ -92,3 +92,260 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3p
   .selection-meta {flex:0 1 auto;gap:5px}
   .clear-sel-btn {min-height:30px;padding:4px 8px;font-size:9px}
 }
+
+.compact-run-info, .quick-deck, .blind-details { display:none }
+.score-shell { position:relative; min-width:0 }
+.score-shell .score-ledger-btn { position:absolute; inset-block-start:8px; inset-inline-end:8px }
+.score-ledger-btn[data-empty] { display:none }
+
+@media (max-width:760px), (orientation:landscape) and (max-width:1050px) and (max-height:500px) {
+  html { overscroll-behavior:none }
+  .game {
+    height:100vh;
+    height:100dvh;
+    display:grid;
+    grid-template-rows:auto minmax(0,1fr);
+    gap:6px;
+    padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right));
+    padding-block-end:max(6px,env(safe-area-inset-bottom));
+  }
+  .mast {
+    height:auto;
+    min-height:0;
+    gap:6px;
+    margin:0;
+    padding-block:max(3px,env(safe-area-inset-top)) 3px;
+  }
+  .wordmark { font-size:24px; gap:5px }
+  .wordmark img { width:32px }
+  .header-tools { gap:4px }
+  .header-tools :is(.top-guide,.square-btn) { height:44px }
+  .header-tools .square-btn { width:44px }
+  .header-tools .quick-deck { display:inline-flex; min-width:44px; padding-inline:6px }
+  .score-shell .score-ledger-btn { display:inline-flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; margin:0; padding-inline:5px }
+  .table-layout {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr);
+    min-height:0;
+    gap:6px;
+  }
+  .table-column { grid-template-rows:auto minmax(0,1fr) auto; min-height:0; gap:6px }
+  .foot, .action-spacer { display:none }
+  .action-bar { min-width:0; padding:4px 6px 6px; gap:6px }
+  .action-btn { flex:1; min-width:0; min-height:48px; padding:4px; font-size:16px }
+  .action-btn i { font-size:14px }
+  .selection-meta { flex:0 0 auto; gap:3px; min-width:52px }
+  .selection-meta .selected-count { min-width:0; white-space:nowrap }
+  .action-bar .clear-sel-btn { min-height:36px; padding-inline:5px }
+  .inventory-strip { padding:5px 6px; gap:7px }
+  .familiar-row { display:block }
+  .relic-readout { display:none }
+  .spell-zone { padding-inline-start:6px; flex-basis:max(84px,22%) }
+  .slot-title { margin-block-end:4px; gap:4px }
+  .slot-title h2 { font-size:10px; letter-spacing:.06em }
+  .slot-title > i { font-size:13px }
+  .slot-title > span { font-size:9px; padding-inline:3px; margin:0 }
+  .inventory-strip :is(#familiars,#spells,#grimoire-covenants) {
+    overflow-x:auto;
+    overflow-y:hidden;
+    overscroll-behavior-x:contain;
+    scrollbar-width:none;
+    padding:3px 2px 4px;
+  }
+  .inventory-strip :is(#familiars,#spells,#grimoire-covenants)::-webkit-scrollbar { display:none }
+  #familiars { position:relative; gap:6px; scroll-snap-type:x proximity; scroll-padding-inline:2px }
+  #familiars > :is(.item-slot,.familiar-slot) {
+    flex:none;
+    width:clamp(46px,8vw,52px);
+    scroll-snap-align:start;
+  }
+  #spells { gap:4px }
+  #spells > .item-slot { flex:none; width:clamp(34px,7.6vw,46px) }
+  #grimoire-covenants:not([hidden]), #grimoire-brew:not([hidden]) { margin-block-start:2px }
+  #grimoire-covenants .grimoire-covenant-bar { width:max-content; flex-wrap:nowrap; margin:0 }
+  #grimoire-covenants .grimoire-covenant { flex:none; min-height:30px }
+  #grimoire-brew .grimoire-brew-btn { min-height:30px; padding:3px 5px; gap:4px; font-size:10px; white-space:nowrap }
+  #grimoire-brew .grimoire-brew-icon { width:12px; height:12px }
+  #grimoire-brew .grimoire-brew-tag { display:none }
+  .felt { container-type:size; min-height:0; --hand-height:clamp(45px,52cqh,130px) }
+  .felt .cast-zone { min-height:0; padding-block:0 }
+  .cast-prompt h3 { margin-block:3px; font-size:clamp(15px,4vw,22px) }
+  .cast-prompt p { font-size:clamp(10px,2.7vw,12px) }
+  .hand-area { flex:none; height:calc(var(--hand-height) + 14px); padding-inline:8px }
+  #hand .playing-card { width:min(calc((100% + (var(--cards,8) - 1)*2px)/var(--cards,8)),calc(var(--hand-height)*.707)) }
+  #hand .playing-card + .playing-card { margin-inline-start:-2px }
+  #hand .playing-card[aria-pressed=true] { --lift:15px }
+  .felt-foot { flex:none; flex-wrap:nowrap; margin:3px 8px 5px; gap:4px }
+  .felt-foot .sort button { min-width:36px; min-height:36px; padding:2px 6px }
+  .hand-label { flex:none; font-size:9px }
+  .hand-label b { padding:0; white-space:nowrap }
+  .hand-tools, .sort { min-width:0; gap:4px }
+  .sort > span { display:none }
+  .sort.move-card { padding-inline-end:4px }
+  #toast { bottom:calc(62px + env(safe-area-inset-bottom)); max-width:calc(100vw - 24px) }
+  #announce { position:fixed; inset-block-start:0; inset-inline-start:0 }
+}
+
+@media (max-width:480px), (orientation:landscape) and (max-width:1050px) and (max-height:500px) {
+  .mast .tool-rule, .mast #sound-btn, .side .run-box, .side .run-info { display:none }
+  .header-tools .compact-run-info { display:inline-flex }
+  .side .blind-box > :is(.section-caption,.reward-line,.boss-rule,#grimoire-curse) { display:none }
+  .side .blind-details:not([hidden]) {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-height:28px;
+    padding:2px 5px;
+    border:1px solid #b96d88;
+    border-radius:6px;
+    background:#422637;
+    color:#ffe0d9;
+    font-weight:700;
+    font-size:11px;
+    white-space:nowrap;
+  }
+  .side :is(.blind-box,.score-box) { min-width:0; padding:6px }
+  .side .blind-identity { gap:4px; margin:0 }
+  .side .blind-identity img { width:24px }
+  .side .blind-identity h2 { margin:0; font-size:14px; overflow-wrap:anywhere }
+  .side .blind-identity .micro { display:none }
+  .side .blind-target { padding:0; border:0; font-size:11px; font-weight:700; gap:4px }
+  .side .blind-target strong { font-size:15px }
+  .side .blind-target i { display:none }
+  .side .score-box .section-caption { font-size:10px }
+  .side .round-score { margin:0; font-size:23px }
+  .side .progress { height:3px }
+  .side .score-components { margin-block-start:2px; gap:2px }
+  .side .score-components > .score-vessel { height:30px; padding:7px 1px 2px }
+  .side .score-components .score-vessel > strong { font-size:min(13px,calc(92cqi / var(--score-digits,2))) }
+  .side .score-components .score-vessel > span { font-size:8px }
+  .side .score-components .times { font-size:12px }
+  .side .resource-box > div { min-width:0; min-height:0 }
+  .side .resource-box > div + div { border:0 }
+  .side .resource-box span { font-size:10px }
+  .side .resource-box :is(i,#table-purse) { display:none }
+  .side .resource-box strong { font-size:15px; overflow-wrap:anywhere }
+  .side #practice-tools:not([hidden]) { margin:0 }
+  .side #practice-tools button { padding:3px 5px; font-size:10px }
+}
+
+@media (max-width:600px), (orientation:landscape) and (max-width:1050px) and (max-height:500px) {
+  .mast .run-status { display:none }
+  .header-tools [data-action="guide"], .header-tools .top-menu { min-width:44px; padding:0 }
+  .header-tools :is([data-action="guide"],.top-menu) > span { display:none }
+}
+
+@media (min-width:481px) and (max-width:760px) {
+  .side { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.85fr) auto }
+  .side .score-shell { display:contents }
+  .side .score-box { grid-area:1 / 2; min-width:0 }
+  .side .round-score { overflow-wrap:anywhere }
+  .side .resource-box { grid-area:1 / 3 / 2 / -1 }
+  .side .run-info { grid-area:2 / 3 }
+  .score-shell .score-ledger-btn { position:static; grid-area:2 / 4; justify-self:end }
+}
+
+@media (max-width:480px) {
+  .header-tools [data-action="settings"] { display:none }
+  .wordmark { font-size:clamp(17px,5vw,22px) }
+  .wordmark img { width:clamp(24px,7vw,30px) }
+  .side { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:4px }
+  .side .blind-box { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:3px 4px }
+  .side .blind-identity, .side #practice-tools { grid-column:1 / -1 }
+  .side .blind-target { justify-content:flex-start; flex-wrap:wrap }
+  .side .blind-details { justify-self:end }
+  .score-shell { display:contents }
+  .side .score-box { display:grid; grid-template-columns:minmax(0,1fr) minmax(50px,1fr); grid-template-rows:auto auto minmax(3px,1fr); gap:2px; align-items:center }
+  .side .score-box .section-caption { grid-area:1 / 1; line-height:1 }
+  .side .score-box .section-caption i { display:none }
+  .side .score-box .round-score { grid-area:2 / 1; font-size:clamp(16px,4.6vw,23px); text-align:start; overflow-wrap:anywhere }
+  .side .score-box .progress { grid-area:3 / 1 / 4 / -1; align-self:end }
+  .side .score-box .score-components { grid-area:1 / 2 / 3; margin:0 }
+  .side .resource-box { grid-area:2 / 1 / 3 / -1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); min-height:46px; padding:1px 64px 1px 6px; gap:4px }
+  .side .resource-box > div { flex-direction:column; justify-content:center; gap:1px }
+  .score-shell .score-ledger-btn { position:static; z-index:1; grid-area:2 / 1 / 3 / -1; align-self:center; justify-self:end; margin-inline-end:2px }
+  .action-btn { font-size:clamp(13px,4vw,16px) }
+  .action-bar .selection-meta { flex-direction:column; justify-content:center; min-height:0; min-width:52px }
+  .action-bar .clear-sel-btn { min-height:26px }
+  .action-bar .pick-slot { width:7px; height:8px; margin-inline-end:2px }
+}
+
+@media (max-width:360px) {
+  .mast .wordmark img { display:none }
+}
+
+@media (max-width:480px) and (max-height:590px) and (orientation:portrait) {
+  .inventory-strip .familiar-zone { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:5px }
+  .inventory-strip .familiar-row { grid-area:2 / 1 / 3 / -1; min-width:0 }
+  .inventory-strip #grimoire-covenants:not([hidden]) { grid-area:1 / 2; margin:0 }
+  .inventory-strip .familiar-zone:has(#grimoire-covenants:not([hidden])) .slot-title h2,
+  .inventory-strip .spell-zone:has(#grimoire-brew:not([hidden])) .slot-title { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  .inventory-strip .spell-zone:has(#grimoire-brew:not([hidden])) { display:flex; flex-direction:column-reverse; justify-content:flex-end }
+  .inventory-strip #grimoire-brew:not([hidden]) { margin:0 }
+}
+
+@media (orientation:landscape) and (max-width:1050px) and (max-height:500px) {
+  .table-layout { grid-template: minmax(0,1fr) / clamp(124px,18vw,156px) minmax(0,1fr) }
+  .side { display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:start; gap:4px; min-height:0 }
+  .side .blind-box { grid-area:1 / 1 / 2 / -1; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; align-content:center }
+  .side .blind-identity, .side #practice-tools { grid-column:1 / -1 }
+  .side .blind-details { justify-self:start }
+  .side .blind-target { justify-content:flex-start; flex-wrap:wrap }
+  .side .score-shell { display:contents }
+  .side .score-box { grid-area:2 / 1 / 3 / -1 }
+  .side .score-box .round-score { text-align:start; font-size:clamp(16px,3vw,22px); overflow-wrap:anywhere }
+  .side .resource-box { grid-area:3 / 1 / 4 / -1; display:grid; grid-template-columns:minmax(0,1fr); gap:3px; padding:4px 56px 4px 6px }
+  .side .score-shell .score-ledger-btn { position:static; z-index:1; grid-area:3 / 2; align-self:center; justify-self:end; margin-inline-end:3px }
+  .side .resource-box > div { flex-direction:row; justify-content:space-between }
+  .inventory-strip { align-items:center; padding:3px 5px }
+  .inventory-strip .slot-title { flex:0 0 auto; flex-direction:column; align-items:flex-start; margin:0; gap:2px }
+  .inventory-strip .slot-title h2 { font-size:9px }
+  .inventory-strip .slot-title > i { display:none }
+  .inventory-strip :is(.familiar-zone,.spell-zone) { display:flex; align-items:center; gap:5px }
+  .inventory-strip .familiar-row { flex:1; min-width:0 }
+  .inventory-strip .spell-zone { flex-basis:auto }
+  .inventory-strip #spells { max-width:clamp(43px,12vw,112px) }
+  .inventory-strip #grimoire-covenants { min-width:0; max-width:min(36%,145px) }
+  .inventory-strip :is(#grimoire-covenants,#grimoire-brew):not([hidden]) { margin:0 }
+  .inventory-strip #grimoire-brew .grimoire-brew-btn { min-height:34px; white-space:normal }
+}
+
+@media (max-width:480px) and (max-height:540px) and (orientation:portrait), (orientation:landscape) and (max-width:1050px) and (max-height:500px) {
+  .felt { display:grid; grid-template:42px minmax(0,1fr) / minmax(0,1fr) auto; align-items:center; --hand-height:clamp(36px,65cqh,110px) }
+  .felt .cast-zone { grid-area:1 / 1; align-self:stretch; padding-inline:4px; min-width:0 }
+  .felt .arcane-seal { width:98px }
+  .felt .cast-prompt { margin:0 }
+  .felt .cast-prompt h3 { font-size:clamp(12px,2vw,19px) }
+  .felt .cast-ornament { display:none }
+  .felt .deck-stack { display:none }
+  .felt .hand-area { grid-area:2 / 1 / 3 / -1; height:100%; min-height:0; padding-block:4px 13px }
+  .felt #hand { max-height:100% }
+  .felt #hand .playing-card[aria-pressed=true] { --lift:12px }
+  .felt .felt-foot { grid-area:1 / 2; margin:2px 5px 2px 0 }
+  .felt .hand-label { display:none }
+  .felt .cast-zone:has(> .cw-walkthrough[data-placement="inline"]:not([hidden])) { grid-template-rows:minmax(0,1fr); padding:0 4px }
+  .felt .cast-zone .cw-walkthrough[data-placement="inline"] { width:100%; grid-row:1 }
+  .felt .cw-walkthrough[data-placement="inline"] .cw-wt-card { padding:1px 2px 1px 4px; gap:3px }
+  .felt .cw-walkthrough[data-placement="inline"] .cw-wt-copy { font-size:11px; line-height:1.1 }
+  .felt .cw-walkthrough[data-placement="inline"] .cw-wt-close { min-width:28px; min-height:30px }
+  .felt:has(.cast-prompt.scoring) { grid-template-rows:minmax(42px,1.2fr) minmax(0,1fr) }
+  .felt:has(.cast-prompt.scoring) .cast-zone { grid-column:1 / -1 }
+  .felt:has(.cast-prompt.scoring) .felt-foot { visibility:hidden }
+  .felt .cast-prompt.cw-fx-cast { inset:0; align-items:center }
+  .felt .cw-fx-equation:has(> .score-vessel) { margin-block-start:0 }
+}
+
+/* Reclaim space for ranks and suits when browser chrome shortens portrait play. */
+@media (max-width:480px) and (max-height:460px) and (orientation:portrait) {
+  .game, .table-layout, .table-column { gap:4px }
+  .mast { padding-block:env(safe-area-inset-top,0px) 0 }
+  .side :is(.blind-box,.score-box) { padding-block:3px }
+  .side .score-components > .score-vessel { height:26px; padding-top:4px }
+  .inventory-strip { padding-block:3px }
+  .inventory-strip :is(#familiars,#spells,#grimoire-covenants) { padding-block:2px }
+  #familiars > :is(.item-slot,.familiar-slot) { aspect-ratio:46 / 52 }
+  .felt { grid-template-rows:36px minmax(0,1fr) }
+  .felt .hand-area { padding-block:1px 11px }
+  .felt .felt-foot .sort button { min-height:32px }
+}

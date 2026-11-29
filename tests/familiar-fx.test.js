@@ -793,7 +793,7 @@ test("sound.js synthesizes new archetype cues cleanly without touching music sce
     suspend() { return Promise.resolve(); }
   }
   const sandbox = {
-    window: { AudioContext: FakeAudioContext },
+    window: { AudioContext: FakeAudioContext, addEventListener() {} },
     document: { hidden: false, addEventListener() {} },
     performance: { now: () => 0 },
     requestAnimationFrame: () => 1,
