@@ -298,8 +298,10 @@
     const themeAttribute=frame ? ' data-'+frameType+'="'+esc(frame.id)+'"' : '';
     const courtPortrait=courtFace && frame ? frameType+'-courts/'+frame.id+'-'+courtFace : courtFace;
     const offset=i-(n-1)/2, rot=offset*Math.min(1.7,11/(n-1 || 1));
-    const rank=rankText(c.rank)+pip(c.suit,'',activeSet), debuffed=!themeOverride && run.phase==='play' && CW.debuffed(run,c);
     const bonus=Object.hasOwn(enhancementIcons,c.enhancement)?c.enhancement:'';
+    const suitMark=bonus==='wild'?'':pip(c.suit,'',activeSet);
+    const rank=rankText(c.rank)+suitMark;
+    const debuffed=!themeOverride && run.phase==='play' && CW.debuffed(run,c);
     const tally=c.tallyChips>0?'<span class="card-tally" aria-hidden="true">'+icon('chip')+'+'+esc(num(c.tallyChips))+'</span>':'';
     const label=[bonus==='stone'?'Stone card':cardName(c),bonus==='stone'?'':bonus,c.edition,c.seal && (c.seal+' seal'),tally && ('+'+num(c.tallyChips)+' permanent Chips'),debuffed && 'debuffed'].filter(Boolean).join(', ');
     const seal=c.seal?'<span class="wax-seal '+esc(c.seal)+'" aria-hidden="true">'+icon(sealIcons[c.seal])+'</span>':'';
@@ -307,7 +309,7 @@
     if(bonus==='stone'){
       face='<span class="stone-face" aria-hidden="true">'+icon('diamond')+'</span>';
     }else{
-      const watermark=courtPortrait?'':'<span class="compact-suit-art" aria-hidden="true">'+pip(c.suit,'',activeSet)+'</span>';
+      const watermark=!courtPortrait && suitMark?'<span class="compact-suit-art" aria-hidden="true">'+suitMark+'</span>':'';
       face='<span class="corner-rank">'+rank+'</span>'+art(c,courtPortrait,activeSet)+watermark+'<span class="corner-rank flipped">'+rank+'</span>';
     }
     const badge=bonus?'<span class="card-enhance" aria-hidden="true">'+icon(enhancementIcons[bonus])+'<b>'+esc(bonus)+'</b></span>':'';

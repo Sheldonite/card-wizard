@@ -235,6 +235,14 @@ test("renderSpellPreviewBar renders idle, waiting, ready, swap, invalid, and ris
   assert.ok(swap.includes("↔"));
   assert.ok(swap.includes("→ Swap Modifiers"));
 
+  const wildQueen = { ...qH, enhancement: "wild" };
+  const wildReady = stages.renderSpellPreviewBar(ascend, [wildQueen]);
+  const wildSwap = stages.renderSpellPreviewBar(content.get("mantle_exchange"), [wildQueen, sC]);
+  for (const preview of [wildReady, wildSwap]) {
+    assert.match(preview, /<b class="pack-preview-card">Q Wild<\/b>/);
+    assert.ok(!preview.includes("Q♥"));
+  }
+
   const quietAsh = stages.renderSpellPreviewBar(content.get("quiet_ash"), [qH]);
   assert.ok(quietAsh.includes("→ Destroyed"));
   assert.ok(quietAsh.includes("-$6"));

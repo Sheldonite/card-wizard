@@ -15,10 +15,11 @@
 
   const ranks = {11:"J",12:"Q",13:"K",14:"A"};
   const suits = {S:"♠",H:"♥",C:"♣",D:"♦"};
-  function clonedSheet(cloned) {
+  function clonedSheet(cloned, enhancement) {
     const rank = cloned?.rank ? (ranks[cloned.rank] || cloned.rank) : "";
-    const suit = suits[cloned?.suit] || "";
-    const label = rank && suit ? rank + suit : "COPY";
+    const wild = enhancement === "wild";
+    const suit = wild ? "" : suits[cloned?.suit] || "";
+    const label = rank && (wild || suit) ? rank + suit : "COPY";
     return '<path d="m4 5 18-2 6 23-18 3Z" fill="#d8ccb0" stroke="#465149" stroke-width="1.8"/>' +
       '<path d="m7 9 13-1.5 3.5 16-13 1.8Z" fill="#2f5668" stroke="#83d9dc" stroke-width="1"/>' +
       text(label, 19, "#d8ffef");
@@ -41,7 +42,7 @@
   // Mire Printer (DNA): open a round with 1 card to clone it into hand & deck.
   function printer(fx, fact) {
     if (!fact.cloned && !(fact.event === "before" && fact.cardAdded)) return;
-    const sheet = clonedSheet(fact.cloned);
+    const sheet = clonedSheet(fact.cloned, fact.cardAdded?.enhancement);
     if (fx.still) {
       fx.sprite(sheet, "mire-new-impression", fx.source, fx.source, {size:40});
       return;
