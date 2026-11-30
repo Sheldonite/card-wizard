@@ -101,10 +101,12 @@
     return RANK_PLURAL[n] || (String(n) + "s");
   }
 
-  function cardShortLabel(card) {
-    if (!card) return "";
-    if (card.enhancement === "stone") return "Stone";
-    return rankShort(card.rank) + (SUIT_GLYPH[card.suit] || "");
+  function previewCardChip(card, esc) {
+    if (card.enhancement === "stone") return '<b class="pack-preview-card">Stone</b>';
+    const wild = card.enhancement === "wild";
+    const red = !wild && isRedSuit(card.suit) ? " is-red" : "";
+    const suitLabel = wild ? " Wild" : SUIT_GLYPH[card.suit] || "";
+    return '<b class="pack-preview-card' + red + '">' + esc(rankShort(card.rank) + suitLabel) + "</b>";
   }
 
   function isRedSuit(suit) {
@@ -408,24 +410,21 @@
 
     if (def.effect === "swapModifiers" && list.length === 2) {
       const [a, b] = list;
-      const redA = a.enhancement !== "stone" && isRedSuit(a.suit) ? " is-red" : "";
-      const redB = b.enhancement !== "stone" && isRedSuit(b.suit) ? " is-red" : "";
       chipsHtml =
         '<span class="pack-preview-chip">' +
-          '<b class="pack-preview-card' + redA + '">' + esc(cardShortLabel(a)) + "</b>" +
+          previewCardChip(a, esc) +
           '<span class="pack-preview-swap" aria-hidden="true">↔</span>' +
-          '<b class="pack-preview-card' + redB + '">' + esc(cardShortLabel(b)) + "</b>" +
+          previewCardChip(b, esc) +
           '<span class="pack-preview-outcome">' + esc(spellTargetPreview(def, a, list)) + "</span>" +
         "</span>";
     } else {
       chipsHtml = list.map((card, idx) => {
         const invalid = !canCardBeTargeted(def, card);
         const isSource = (def.effect === "rankCopy" || def.effect === "suitCopy") && idx === 0;
-        const redCls = card.enhancement !== "stone" && isRedSuit(card.suit) ? " is-red" : "";
         const outcome = spellTargetPreview(def, card, list);
         return (
           '<span class="pack-preview-chip' + (invalid ? " is-invalid" : "") + (isSource ? " is-source" : "") + '">' +
-            '<b class="pack-preview-card' + redCls + '">' + esc(cardShortLabel(card)) + "</b>" +
+            previewCardChip(card, esc) +
             '<span class="pack-preview-outcome">' + esc(outcome) + "</span>" +
           "</span>"
         );
