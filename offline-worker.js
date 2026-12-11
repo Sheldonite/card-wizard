@@ -31,7 +31,7 @@ self.addEventListener('install', event => {
   event.waitUntil(Promise.all([
     fillCache(cacheName, [shell.href, ...assets], 4),
     fillCache(artCache, art, 8)
-  ]));
+  ]).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
@@ -73,6 +73,15 @@ async function cacheFirst(request, url, range = null) {
   const cache = await caches.open(art.has(url) ? artCache : music.has(url) ? musicCache : cacheName);
   const response = await cache.match(url);
   if (!response) return fetch(request);
+  if (url === shell.href) {
+    // WebKit can reuse a previous navigation without consulting the new worker.
+    // Only the release cache should retain the HTML. Its body is already decoded.
+    const headers = new Headers(response.headers);
+    headers.set('Cache-Control', 'no-store');
+    headers.delete('Content-Encoding');
+    headers.delete('Content-Length');
+    return new Response(response.body, { headers });
+  }
   return range ? withRange(response, range) : response;
 }
 
