@@ -9,7 +9,7 @@
   let message = '';
   let guideTab = 'hands';
   let deckTab = 'draw';
-  let deckSection = 'odds';
+  let deckSection = 'cards';
   let styleTab = 'backs';
   let targets = [];
   let castSourceRect;
@@ -303,6 +303,11 @@
     const nav=board.previousElementSibling;
     if(!nav)return;
     const index=nearestTrial(board);
+    const position=nav.querySelector('.trial-position');
+    if(position && position.dataset.index!==String(index)){
+      position.dataset.index=String(index);
+      position.textContent='Blind '+(index+1)+' / '+board.children.length;
+    }
     nav.querySelector('[data-trial-step="-1"]').setAttribute('aria-disabled',String(index===0));
     nav.querySelector('[data-trial-step="1"]').setAttribute('aria-disabled',String(index===board.children.length-1));
   }
@@ -569,7 +574,7 @@
       targets = selectedTargets(s,ids).map(card=>card.id);
     }
     if (next === 'shop-spell') targets = [];
-    if (next === 'deck') deckSection = 'odds';
+    if (next === 'deck') deckSection = 'cards';
     if (next === 'shop-spell' || next === 'spell') castSourceRect = sourceRect;
     route(next, value);
   }
@@ -803,7 +808,7 @@
     const controls = inBlind
       ? tab('deck-tab','draw','Draw pile · '+(s.draw.length+Number(hasOwedDraw)),deckTab) + tab('deck-tab','all',fullLabel,deckTab)
       : '<strong>'+fullLabel+'</strong>';
-    const legend = remaining && remaining.size < s.deck.length ? '<span class="cw-deck-key">Dimmed = already drawn</span>' : '';
+    const legend = remaining && remaining.size < s.deck.length ? '<span class="cw-deck-key">Dimmed cards have already been drawn</span>' : '';
     const rows = suitOrder.map(suit => {
       const cards = s.deck.filter(c=>c.suit===suit).sort((a,b)=>b.rank-a.rank);
       const count = remaining ? cards.filter(c=>remaining.has(c.id)).length : cards.length;
@@ -899,6 +904,7 @@
     const body = global.CWGrimoire?.renderCauldronModal?.(s, cauldronPicks, progress()?.discovered) || '<p class="cw-explain">Spell Cauldron is available in Grimoire Mode.</p>';
     return result('Grimoire Mode · Ante ' + (s.ante || 1),'Spell Cauldron',body,button('close','Back'));
   }
+  let settingsTab='play';
   function settingsView() {
     const settings = options.getSettings?.() || {};
     const row=(name,desc,key,active)=>'<div class="cw-setting"><div><b>'+name+'</b><small>'+desc+'</small></div><button class="cw-toggle" type="button" data-cw="toggle-setting" data-value="'+key+'" aria-label="'+name+'" aria-pressed="'+active+'">'+(active?'On':'Off')+'</button></div>';
@@ -908,7 +914,17 @@
     };
     const speeds=[0.75,1,1.5,2,3].map(speed=>'<option value="'+speed+'"'+(speed===(settings.speed || 1)?' selected':'')+'>'+speed+'×</option>').join('');
     const speed='<div class="cw-setting"><label for="cw-speed"><b>Game speed</b><small>Scoring, cards, and payouts</small></label><select id="cw-speed" class="cw-select" data-setting="speed">'+speeds+'</select></div>';
-    const body=row('Game audio','Music and sound effects at the table.','muted',!settings.muted)+volume('Music','musicVolume')+volume('Sound effects','effectVolume')+speed+row('Haptics','Small pulses during play on supported devices.','haptics',!!settings.haptics)+row('Roost hints','Show copy links, +Mult order & boss silence cues.','roostHints',settings.roostHints !== false)+row('Reduced motion','Limit card and score animations.','reducedMotion',!!settings.reducedMotion)+row('High contrast','Distinguish playing card suits with color.','highContrast',!!settings.highContrast);
+    const sound=row('Game audio','Music and sound effects at the table.','muted',!settings.muted)+
+      volume('Music','musicVolume')+volume('Sound effects','effectVolume')+
+      row('Haptics','Small pulses during play on supported devices.','haptics',!!settings.haptics);
+    const play=speed+
+      row('Roost hints','Show copy links, +Mult order & boss silence cues.','roostHints',settings.roostHints !== false)+
+      row('Reduced motion','Limit card and score animations.','reducedMotion',!!settings.reducedMotion)+
+      row('High contrast','Distinguish playing card suits with color.','highContrast',!!settings.highContrast);
+    const body='<nav class="preference-tabs" aria-label="Settings groups">'+
+      tab('settings-tab','play','Game & display',settingsTab)+tab('settings-tab','sound','Sound & touch',settingsTab)+'</nav>'+
+      '<div class="preference-group" data-current="'+(settingsTab==='play')+'">'+play+'</div>'+
+      '<div class="preference-group" data-current="'+(settingsTab==='sound')+'">'+sound+'</div>';
     return result('Preferences','Settings',body,button('show-menu','Main menu'));
   }
   function resumable() { return options.hasSavedRun?.() ?? options.hasRun?.() ?? Boolean(state()?.seed); }
@@ -999,7 +1015,7 @@
     const seed = '<div class="cw-seed-form"><label for="cw-run-seed">Practice seed <small>Optional</small></label><div><input id="cw-run-seed" type="text" maxlength="'+seedLimit+'" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+esc(restartSeed)+'" placeholder="Random seed">'+(resumable() && s.seed?button('repeat-seed','Reuse seed'):'')+'</div></div>';
     const optSummary = [challenge?.name, restartGrimoire ? 'Grimoire Mode' : ''].filter(Boolean).join(' · ');
     return '<form id="cw-new-run">'+deckCarousel(choices)+'<p class="deck-description">'+esc(challenge?.description || deck.description)+'</p>'+
-      '<div class="deck-companions"><small>Starting familiar'+(starters.length>1?'s':'')+'</small>'+(companions || '<span>None</span>')+'</div>'+
+      (companions?'<div class="deck-companions"><small>Starting familiar'+(starters.length>1?'s':'')+'</small>'+companions+'</div>':'')+
       difficultyPicker(choices)+'<details class="run-options" id="run-options"'+(restartSeed.trim() || restartGrimoire ? ' open' : '')+'><summary>Run options <small>'+
       esc(optSummary)+'<span class="seed-indicator"'+(restartSeed.trim()?'':' hidden')+'>Seeded practice</span></small></summary>'+
       '<div class="run-settings">'+grimoireToggle+trial+seed+'</div></details></form>';
@@ -1578,7 +1594,11 @@
     const brewBtn=global.CWGrimoire?.renderBrewButton?.(s) || '';
     const grimoireRow=(covenants || brewBtn) ? '<div class="grimoire-shop-bar">'+covenants+brewBtn+'</div>' : '';
     const footer=button('show-menu','Menu')+button('open','Deck','','deck')+button('open','Hand guide','','guide')+button('leave-shop','Next blind →','cw-primary moon-next');
-    return result('Shop · Ante '+s.ante,'Moonlit Market',rewards+marketInventory(s,cap)+grimoireRow+'<div class="moon-shelves">'+stock+packs+voucher+'</div>',footer);
+    const shortcuts='<nav class="market-jumps" aria-label="Shop sections">'+
+      button('market-jump','Items','','moon-roost')+button('market-jump','Cards','','moon-stock')+
+      button('market-jump','Packs','','moon-packs')+button('market-jump','Voucher','','moon-vouchers')+
+      '<strong aria-label="Available money">'+cash(s.money)+'</strong></nav>';
+    return result('Shop · Ante '+s.ante,'Moonlit Market',shortcuts+rewards+marketInventory(s,cap)+grimoireRow+'<div class="moon-shelves">'+stock+packs+voucher+'</div>',footer);
   }
   function packInventoryFan(s,category,capacity) {
     const familiar=category==='familiars';
@@ -1733,6 +1753,7 @@
     }).join('');
     const navigation='<nav class="trial-nav" aria-label="Browse blinds">'+
       '<button type="button" class="cw-btn" data-trial-step="-1" aria-controls="blind-options">‹ Previous</button>'+
+      '<span class="trial-position" aria-live="polite"></span>'+
       '<button type="button" class="cw-btn" data-trial-step="1" aria-controls="blind-options">Next ›</button></nav>';
     const carousel='<div class="blind-board" id="blind-options" role="region" tabindex="'+(mobileTrials.matches?0:-1)+'" aria-label="Blind options">'+tickets+'</div>';
     const ferry=global.CWFerryman.docked(s) && !s.ferryman.upgrade ? ferryInvitation(s) : '';
@@ -1922,6 +1943,16 @@
   }
   function act(name, value, control) {
     if (casting) return;
+    if(name==='market-jump' && page==='shop'){
+      const body=dialog().querySelector('.cw-body');
+      const target=body.querySelector('.'+CSS.escape(value));
+      if(!target)return;
+      // The walkthrough can push the shortcuts down before they stick.
+      const inset=parseFloat(getComputedStyle(body).paddingTop)+control.parentElement.offsetHeight+6;
+      const top=body.scrollTop+target.getBoundingClientRect().top-body.getBoundingClientRect().top-inset;
+      body.scrollTo({top,behavior:'instant'});
+      return;
+    }
     const s=state() || {};
     const index=Number(value);
     if(page==='ferryman' && name.startsWith('ferry-')){
@@ -2147,6 +2178,7 @@
       return;
     }
     if(name==='open') return open(value);
+    if(name==='settings-tab') { settingsTab=value; return paint(false); }
     if(name==='guide-tab') { guideTab=value; return paint(false); }
     if(name==='deck-tab') { deckTab=value; return paint(false); }
     if(name==='deck-section') {

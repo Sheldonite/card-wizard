@@ -35,7 +35,7 @@ async function exerciseGestures() {
   try {
     function checkPanelFit(name) {
       const body = document.querySelector(".cw-body");
-      check(body.scrollHeight <= body.clientHeight + 2, name + " requires vertical scrolling");
+      check(body.scrollHeight <= body.clientHeight + 2, name + " requires vertical scrolling at "+innerWidth+"x"+innerHeight+" ("+body.scrollHeight+" vs "+body.clientHeight+")");
     }
     document.querySelector(".parlor-play").click();
     checkPanelFit("New run");
@@ -43,9 +43,14 @@ async function exerciseGestures() {
     checkPanelFit("Blind selection");
     document.querySelector('[data-cw="start-blind"]').click();
     document.querySelector('[data-action="deck-odds"]').click();
+    checkPanelFit("Deck cards");
+    const fans = document.querySelectorAll(".cw-deck-rows .cw-deck-cards");
+    check(fans.length===4 && [...fans].every(row=>row.offsetHeight && row.scrollWidth<=row.clientWidth+1),
+      "Opening the deck should show four complete suit fans");
+    document.querySelector(".deck-section-switch").click();
     checkPanelFit("Draw odds");
     const matrix = document.querySelector(".dm-scroll");
-    check(matrix.scrollWidth <= matrix.clientWidth + 1,"All ranks should fit in the mobile matrix");
+    check(matrix.clientWidth>0 && matrix.scrollWidth <= matrix.clientWidth + 1,"All ranks should fit in the mobile matrix");
     document.querySelector(".deck-section-switch").click();
     checkPanelFit("Deck cards");
     check(document.querySelector(".cw-deck-rows").offsetHeight > 0,"Deck switch should reveal cards");

@@ -252,7 +252,7 @@
     window.CWParlorCat?.syncMotion?.();
     document.body.classList.toggle('high-contrast',!!prefs.highContrast);
     const mute=$('sound-btn');
-    mute.innerHTML='<i data-icon="sound">'+icon(prefs.muted?'mute':'sound')+'</i>';
+    mute.innerHTML='<i data-icon="sound">'+icon(prefs.muted?'mute':'sound')+'</i><span class="phone-label">'+(prefs.muted?'Muted':'Sound')+'</span>';
     mute.title=mute.ariaLabel=prefs.muted?'Enable sound':'Mute sound';
     mute.setAttribute('aria-pressed',String(prefs.muted));
     store(prefKey,prefs);
@@ -414,7 +414,7 @@
     area.classList.remove('scoring');
     let prompt=view ? '<h3>'+handTitleMarkup(view)+'</h3>' : '';
     if(view && !view.blocked && !run.playtest && baseChips!=null && baseMult!=null){
-      prompt+='<div class="hand-base" aria-hidden="true">'+compact(baseChips)+' <span>×</span> '+compact(baseMult)+'</div>';
+      prompt+='<div class="hand-base" aria-hidden="true"><b>'+compact(baseChips)+'</b> <span>×</span> <b>'+compact(baseMult)+'</b></div>';
     }
     if(hasDebt)prompt='<h3>Repay the IOU</h3><p>Discard your selection to free the slot.</p>';
     if(view?.secondary)prompt+='<p>'+esc(view.name)+' + '+esc(view.secondary.name)+'</p>';
