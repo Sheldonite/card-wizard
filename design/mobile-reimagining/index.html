@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#18121c">
+  <title>Card Wizard · Mobile screen concepts</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #18121c;
+      --panel: #211828;
+      --line: #49394d;
+      --ivory: #fbf2db;
+      --muted: #c5b7c3;
+      --citron: #deec92;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-padding-top: 1.2rem; }
+    body {
+      margin: 0;
+      min-width: 16rem;
+      background: radial-gradient(ellipse at 85% 0, #312438 0, transparent 52rem), var(--ink);
+      color: var(--ivory);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    a { color: inherit; }
+    a:focus-visible { outline: 2px solid var(--citron); outline-offset: 4px; }
+    h1, h2, p, figure { margin: 0; }
+    .page { width: min(100% - 2.5rem, 72rem); margin: auto; }
+    .intro { padding: clamp(2.75rem, 8vw, 6.5rem) 0 1.4rem; }
+    .eyebrow { color: var(--citron); font-size: .82rem; font-weight: 650; letter-spacing: .15em; text-transform: uppercase; }
+    h1, h2 { font-family: Georgia, serif; font-weight: 400; line-height: 1.04; letter-spacing: -.04em; }
+    h1 { max-width: 12ch; margin: .5rem 0 .85rem; font-size: clamp(2.7rem, 8vw, 6rem); }
+    h2 { font-size: clamp(1.65rem, 4vw, 2.75rem); }
+    .description { color: var(--muted); }
+    .jump-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .65rem;
+      padding: 1.2rem 0;
+      border-block: 1px solid var(--line);
+    }
+    .jump-links a {
+      padding: .47rem .77rem;
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      font-size: .86rem;
+      text-decoration: none;
+    }
+    .jump-links a:hover { border-color: var(--citron); color: var(--citron); }
+    main { padding-bottom: 4rem; }
+    section { margin-top: 2.75rem; }
+    section h2 { margin-bottom: 1rem; }
+    .screens {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+      gap: clamp(.65rem, 1.7vw, 1.25rem);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .screens a {
+      display: block;
+      height: 100%;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--panel);
+      text-decoration: none;
+    }
+    .screens a:hover { border-color: var(--citron); }
+    .screens img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 9 / 17;
+      object-fit: contain;
+      background: var(--ink);
+    }
+    .screen-title {
+      display: block;
+      padding: .68rem .76rem;
+      border-top: 1px solid var(--line);
+      font-size: .9rem;
+      font-weight: 600;
+      line-height: 1.22;
+    }
+    @media (max-width: 31rem) {
+      .page { width: calc(100% - 1.35rem); }
+      .screens { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .screen-title { padding: .55rem .58rem; font-size: .83rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="intro">
+      <p class="eyebrow">Card Wizard</p>
+      <h1>Mobile screen concepts</h1>
+      <p class="description">Tap a screen to view it full size.</p>
+    </header>
+    <nav class="jump-links" aria-label="Screen groups">
+      <a href="#campaign">Campaign</a>
+      <a href="#player-tools">Player tools</a>
+      <a href="#trials-and-magic">Trials and magic</a>
+      <a href="#overlays">In-game overlays</a>
+    </nav>
+    <main>
+      <section id="campaign">
+        <h2>Campaign</h2>
+        <ul class="screens">
+          <li><a href="01-midnight-parlor.png"><img src="01-midnight-parlor.png" alt="" decoding="async"><span class="screen-title">Midnight Parlor</span></a></li>
+          <li><a href="02-new-run.png"><img src="02-new-run.png" alt="" decoding="async"><span class="screen-title">New Run</span></a></li>
+          <li><a href="03-astral-trials.png"><img src="03-astral-trials.png" alt="" decoding="async"><span class="screen-title">The Astral Trials</span></a></li>
+          <li><a href="04-playing-table.png"><img src="04-playing-table.png" alt="" decoding="async"><span class="screen-title">Playing Table</span></a></li>
+          <li><a href="37-boss-table.png"><img src="37-boss-table.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Boss Table</span></a></li>
+          <li><a href="06-round-winnings.png"><img src="06-round-winnings.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Round Winnings</span></a></li>
+          <li><a href="05-moonlit-market.png"><img src="05-moonlit-market.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Moonlit Market</span></a></li>
+          <li><a href="07-booster-pack.png"><img src="07-booster-pack.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Booster Pack</span></a></li>
+          <li><a href="08-constellation-pack.png"><img src="08-constellation-pack.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Constellation Pack</span></a></li>
+          <li><a href="33-scroll-case.png"><img src="33-scroll-case.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Scroll Case</span></a></li>
+          <li><a href="34-familiar-egg.png"><img src="34-familiar-egg.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Familiar Egg</span></a></li>
+          <li><a href="35-veil-fragment.png"><img src="35-veil-fragment.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Veil Fragment</span></a></li>
+          <li><a href="09-run-victory.png"><img src="09-run-victory.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Run Victory</span></a></li>
+          <li><a href="10-run-defeat.png"><img src="10-run-defeat.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Run Defeat</span></a></li>
+        </ul>
+      </section>
+      <section id="player-tools">
+        <h2>Player tools</h2>
+        <ul class="screens">
+          <li><a href="11-menu.png"><img src="11-menu.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Menu</span></a></li>
+          <li><a href="12-hand-guide.png"><img src="12-hand-guide.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Hand Guide</span></a></li>
+          <li><a href="36-how-to-play.png"><img src="36-how-to-play.png" alt="" loading="lazy" decoding="async"><span class="screen-title">How to Play</span></a></li>
+          <li><a href="13-deck.png"><img src="13-deck.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Your Deck</span></a></li>
+          <li><a href="14-run-info.png"><img src="14-run-info.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Run Info</span></a></li>
+          <li><a href="15-last-hand-ledger.png"><img src="15-last-hand-ledger.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Last Hand Ledger</span></a></li>
+          <li><a href="16-settings.png"><img src="16-settings.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Settings</span></a></li>
+          <li><a href="17-profiles.png"><img src="17-profiles.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Profiles</span></a></li>
+          <li><a href="18-career.png"><img src="18-career.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Career</span></a></li>
+          <li><a href="19-collection.png"><img src="19-collection.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Collection</span></a></li>
+          <li><a href="20-card-styles.png"><img src="20-card-styles.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Card Styles</span></a></li>
+          <li><a href="21-style-preview.png"><img src="21-style-preview.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Deck Style Preview</span></a></li>
+        </ul>
+      </section>
+      <section id="trials-and-magic">
+        <h2>Trials and magic</h2>
+        <ul class="screens">
+          <li><a href="22-wizards-trials.png"><img src="22-wizards-trials.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Wizard’s Trials</span></a></li>
+          <li><a href="23-practice-result.png"><img src="23-practice-result.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Practice Result</span></a></li>
+          <li><a href="24-spell-cast.png"><img src="24-spell-cast.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Cast a Spell</span></a></li>
+          <li><a href="38-buy-and-cast.png"><img src="38-buy-and-cast.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Buy and Cast</span></a></li>
+          <li><a href="25-spell-cauldron.png"><img src="25-spell-cauldron.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Spell Cauldron</span></a></li>
+          <li><a href="26-ferryman.png"><img src="26-ferryman.png" alt="" loading="lazy" decoding="async"><span class="screen-title">The Ferryman</span></a></li>
+          <li><a href="27-prismatic-upgrade.png"><img src="27-prismatic-upgrade.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Prismatic Upgrade</span></a></li>
+          <li><a href="28-charons-obol.png"><img src="28-charons-obol.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Charon’s Obol</span></a></li>
+        </ul>
+      </section>
+      <section id="overlays">
+        <h2>In-game overlays</h2>
+        <ul class="screens">
+          <li><a href="29-leave-rewards.png"><img src="29-leave-rewards.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Unused Market Rewards</span></a></li>
+          <li><a href="30-ferry-reminder.png"><img src="30-ferry-reminder.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Ferryman Reminder</span></a></li>
+          <li><a href="31-boss-rule.png"><img src="31-boss-rule.png" alt="" loading="lazy" decoding="async"><span class="screen-title">Boss Rule</span></a></li>
+          <li><a href="32-first-hand-tutorial.png"><img src="32-first-hand-tutorial.png" alt="" loading="lazy" decoding="async"><span class="screen-title">First Hand Tutorial</span></a></li>
+        </ul>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

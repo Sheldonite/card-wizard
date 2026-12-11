@@ -482,7 +482,8 @@
         '<span class="dm-key"><span class="dm-zero is-legend">0</span>none</span>' +
         (inBlind ? '<span class="dm-key"><span class="dm-dim-swatch" aria-hidden="true"></span>drawn</span>' : "") +
       "</span></div>";
-    const defaultRead = inBlind ? "Bright cards are still in your draw pile. Hover or focus a cell for details." : "Hover or focus a cell for its enhancements, editions and seals.";
+    const inspect = root.CWCardTip?.mobile ? "Tap" : "Hover or focus";
+    const defaultRead = inBlind ? "Bright cards are still in your draw pile. " + inspect + " a cell for details." : inspect + " a cell for its enhancements, editions and seals.";
     return '<section class="deck-matrix' + (inBlind ? " is-in-blind" : "") + '" aria-label="Deck matrix">' +
       '<div class="dm-summary">' + summary + "</div>" + bossLine + renderOddsBar(odds) +
       '<div class="dm-scroll"><table class="dm-grid" role="grid" aria-label="Cards by suit and rank"><thead>' + head + "</thead><tbody>" + rows + foot + "</tbody></table></div>" +

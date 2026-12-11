@@ -4,7 +4,8 @@
   const suits = {S:'Spades',H:'Hearts',C:'Clubs',D:'Diamonds'};
   // iPadOS can request desktop pages and identify itself as a Mac.
   const mobile = navigator.userAgentData?.mobile || /Android|iPad|iPhone|iPod|Mobi/i.test(navigator.userAgent)
-    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    || root.matchMedia?.('(pointer: coarse) and (hover: none)')?.matches;
   function details(card, debuffed, descriptionVisible = false) {
     const playing = Boolean(card.suit && card.rank);
     const name = playing ? (card.enhancement === 'stone' ? 'Stone Card' : (ranks[card.rank] || card.rank)+' of '+suits[card.suit]) : card.name;

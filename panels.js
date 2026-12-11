@@ -9,6 +9,7 @@
   let message = '';
   let guideTab = 'hands';
   let deckTab = 'draw';
+  let deckSection = 'odds';
   let styleTab = 'backs';
   let targets = [];
   let castSourceRect;
@@ -305,6 +306,50 @@
     nav.querySelector('[data-trial-step="-1"]').setAttribute('aria-disabled',String(index===0));
     nav.querySelector('[data-trial-step="1"]').setAttribute('aria-disabled',String(index===board.children.length-1));
   }
+  // Long reference panels retain native scrolling, with one-tap paging for phones.
+  function attachPageControls(panel) {
+    const body = panel.querySelector('.cw-body');
+    const pagedViews = new Set(['collection','career','guide','playtest','settings','run',
+      'ledger','card-styles','style-preview','ferryman','cauldron','won','lost','deck',
+      'pack','spell','shop-spell','profiles','obol','prismatic']);
+    const nav = document.createElement('nav');
+    nav.className = 'panel-pages';
+    nav.setAttribute('aria-label','Page navigation');
+    nav.hidden = true;
+    nav.innerHTML = '<button type="button" class="cw-btn">‹ Previous</button><span aria-live="polite"></span><button type="button" class="cw-btn">Next ›</button>';
+    body.after(nav);
+    const [previous, label, next] = nav.children;
+    function pagination() {
+      const last = Math.max(0, body.scrollHeight - body.clientHeight);
+      // Leave enough overlap to read an offer that crosses a page boundary.
+      const overlap = panel.dataset.page === 'pack' ? 96 : 44;
+      const steps = Math.ceil(last / Math.max(1,body.clientHeight - overlap));
+      const stride = steps ? last / steps : 1;
+      return {last, steps, stride};
+    }
+    function update() {
+      const {last, steps, stride} = pagination();
+      previous.disabled = body.scrollTop <= 1;
+      next.disabled = body.scrollTop >= last - 1;
+      const current = Math.max(0,Math.min(steps,Math.round(body.scrollTop / stride)));
+      const count = (current + 1) + ' / ' + (steps + 1);
+      if (label.textContent !== count) label.textContent = count;
+    }
+    function fit() {
+      const available = body.clientHeight + nav.offsetHeight;
+      nav.hidden = !mobileTrials.matches || !pagedViews.has(panel.dataset.page) ||
+        available < 160 || body.scrollHeight <= available + 2;
+      if (!nav.hidden) update();
+    }
+    previous.onclick = () => body.scrollBy(0,-pagination().stride);
+    next.onclick = () => body.scrollBy(0,pagination().stride);
+    body.addEventListener('scroll',()=>{ if (!nav.hidden) update(); },{passive:true});
+    const observer = new ResizeObserver(()=>requestAnimationFrame(fit));
+    observer.observe(body);
+    new MutationObserver(fit).observe(body,{childList:true});
+    body.addEventListener('toggle',fit,true);
+    mobileTrials.addEventListener('change',fit);
+  }
   function shell() {
     if (layer) return;
     layer = document.createElement('div');
@@ -312,6 +357,7 @@
     layer.hidden = true;
     layer.innerHTML = '<section class="cw-dialog" role="dialog" aria-modal="true" aria-labelledby="cw-panel-title" tabindex="-1"><header class="cw-head"></header><div class="cw-message" aria-live="polite"></div><div class="cw-familiar-announcement visually-hidden" aria-live="polite" aria-atomic="true"></div><div class="cw-body"></div><footer class="cw-footer"></footer></section>';
     document.body.append(layer);
+    attachPageControls(dialog());
     const fitTrials = () => {
       const panel = dialog();
       if (layer.hidden || panel.dataset.page !== 'select' || !panel.offsetHeight || mobileTrials.matches) return;
@@ -502,7 +548,7 @@
     const s = state();
     const names = {codex:'guide',info:'run',options:'settings'};
     next = names[next] || next;
-    if (!['menu','guide','deck','run','ledger','cauldron','prismatic','ferryman','ferry-reminder','settings','restart','spell','shop-spell','leave-rewards','lobby','career','collection','profiles','playtest','card-styles','style-preview'].includes(next)) return;
+    if (!['menu','guide','deck','run','ledger','cauldron','prismatic','ferryman','ferry-reminder','settings','restart','daily-confirm','spell','shop-spell','leave-rewards','lobby','career','collection','profiles','playtest','card-styles','style-preview'].includes(next)) return;
     if (!s && !['menu','lobby','settings','restart','career','collection','profiles','card-styles','style-preview'].includes(next)) return;
     if ((next==='ferryman' || next==='ferry-reminder') && !global.CWFerryman.docked(s)) return;
     if (next==='prismatic' && !global.CWFerryman.upgrades[s.ferryman?.upgrade]) return;
@@ -521,6 +567,7 @@
       targets = selectedTargets(s,ids).map(card=>card.id);
     }
     if (next === 'shop-spell') targets = [];
+    if (next === 'deck') deckSection = 'odds';
     if (next === 'shop-spell' || next === 'spell') castSourceRect = sourceRect;
     route(next, value);
   }
@@ -576,6 +623,7 @@
     const selection = !reset && document.activeElement?.tagName === 'INPUT' ? [document.activeElement.selectionStart,document.activeElement.selectionEnd] : null;
     const views = {menu:menuView,guide:guideView,deck:deckView,run:runView,ledger:ledgerView,cauldron:cauldronView,settings:settingsView,restart:restartView,spell:spellView,'shop-spell':spellView,'leave-rewards':leaveRewardsView,shop:shopView,pack:packView,payout:payoutView,select:selectView,won:endView,lost:endView,lobby:lobbyView,career:careerView,collection:collectionView,profiles:profilesView};
     views['card-styles'] = cardStylesView;
+    views['daily-confirm'] = dailyConfirmView;
     views['style-preview'] = stylePreviewView;
     views.playtest = playtestView;
     views['playtest-end'] = playtestEndView;
@@ -724,7 +772,7 @@
         ['Draw and discard','Played or discarded cards leave your hand. Draw replacements from the pile until the hand is full or the pile runs out. All deck cards return for the next blind.'],
         ['Stack your familiars','Familiars apply from left to right. Place additive multiplier bonuses before multiplier effects to make the most of both. Drag your familiars to change their order.'],
         ['Spend your winnings','Visit the shop after a blind for familiars, spells, vouchers and boosters. Save cash to earn interest at the end of a round.'],
-        ['Meet the Ferryman','The Ferryman docks at the Small Blind of Ante 2. Tap his portrait above the market to visit his shop, or visit him from the blind. Trade a poker hand from your deck for one permanent Prismatic upgrade. Tap its banner below your hand to see its power.'],
+        ['Meet the Ferryman','The Ferryman rarely appears at the Small Blind of Ante 2. Tap his portrait above the market to visit his shop, or visit him from the blind. Trade a poker hand from your deck for one permanent Prismatic upgrade. Tap its banner below your hand to see its power.'],
         ['Survive eight antes','Each ante contains a Small Blind, a Big Blind and a Boss Blind with its own rule. Skipping an eligible blind awards its listed bonus. Defeat the eighth boss to win.']
       ];
       const lesson = '<div class="grimoire-lesson"><div class="lesson-hand" aria-hidden="true">'+parlorCard('K','♥','ruby')+parlorCard('K','♣','jade')+'</div><div><b>A pair of kings</b><p>Play two kings together. Both cards score, and your familiar can add its bonus.</p></div></div>';
@@ -764,7 +812,9 @@
     const sel = s.phase === 'play' ? (options.getSelection?.() || []) : [];
     const matrix = global.CWDeckMatrix?.render?.(s, sel) || '';
     const debt = hasOwedDraw && remaining ? '<p class="cw-explain">One IOU in the draw pile · draw '+num(s.draw.length-s.ferryman.iouIndex+1)+' from the top.</p>' : '';
-    return result('Deck inspection','Your deck',matrix+'<div class="cw-tabs cw-deck-tabs">'+controls+legend+'</div>'+debt+'<div class="cw-deck-rows">'+rows+'</div>');
+    const switcher = matrix ? button('deck-section',deckSection==='odds'?'View cards':'Draw odds','deck-section-switch') : '';
+    const cards = '<div class="cw-tabs cw-deck-tabs">'+controls+legend+'</div>'+debt+'<div class="cw-deck-rows">'+rows+'</div>';
+    return {...result('Deck inspection','Your deck','<div class="deck-section" data-section="'+(matrix?deckSection:'cards')+'">'+matrix+cards+'</div>'),headerEnd:switcher};
   }
   function road(s) {
     return '<div class="cw-road">'+[0,1,2].map(i=>{
@@ -981,6 +1031,14 @@
     global.CWParlorCat?.react();
     options.playSound?.('select');
   }
+  function dailyConfirmView(s) {
+    const mode = detail === 'start-daily-grimoire' ? 'Grimoire Daily' : 'Daily Run';
+    const current = api().DECKS[s.deckId]?.name || 'Current run';
+    return result(mode, 'Replace your active run?',
+      '<p class="cw-explain">Starting this daily will replace your saved ' + esc(current) +
+      ' run at Ante ' + num(s.ante) + ', Round ' + num(s.round) + '.</p>',
+      button('close','Keep current run','cw-primary') + button(detail,'Replace run','cw-danger'));
+  }
   function lobbyView(s) {
     const saved=resumable(), live=saved && !['won','lost'].includes(s.phase);
     const choices=runChoices();
@@ -1120,7 +1178,7 @@
     const banner='<div class="style-preview-banner"><img class="style-preview-thumb" alt="'+esc(item.name)+'" src="'+esc(artUrl)+'"><div>'+
       (item.tagline?'<p class="style-tagline">'+esc(item.tagline)+'</p>':'')+
       '<p class="style-goal"><strong>'+esc(item.achievementName || 'Achievement')+':</strong> '+esc(item.goal)+'</p>'+
-      '<p class="style-preview-note">Hover over any suit row to fan out and inspect all 52 cards.</p></div></div>';
+      '<p class="style-preview-note">'+(mobile?'Tap a card to inspect it.':'Hover over any suit row to fan out and inspect all 52 cards.')+'</p></div></div>';
     const body='<div class="cw-style-scope" '+scopeAttrs+'>'+banner+'<div class="cw-deck-rows">'+rows+'</div></div>';
     const footer=button('close','Back to gallery')+button(equipAction,worn?'Equipped':item.earned?(isSet?'Equip card set':'Equip deck skin'):'Locked','cw-primary',item.id,worn || !item.earned);
     return result(isSet?'Card set deck preview':'Deck skin preview',item.name,body,footer);
@@ -1972,6 +2030,10 @@
       backStack.length=0;
       return options.restart(s.deckId,undefined,s.stakeId,s.challengeId,{grimoireMode:Boolean(s.grimoireMode)});
     }
+    if(page==='lobby' && (name==='start-daily' || name==='start-daily-grimoire') &&
+        resumable() && !['won','lost'].includes(s.phase)) {
+      return open('daily-confirm',name);
+    }
     if(name==='start-daily' && global.CWDaily) {
       const cfg=global.CWDaily.dailyConfig(undefined,api());
       if(!cfg) return;
@@ -2081,6 +2143,10 @@
     if(name==='open') return open(value);
     if(name==='guide-tab') { guideTab=value; return paint(false); }
     if(name==='deck-tab') { deckTab=value; return paint(false); }
+    if(name==='deck-section') {
+      deckSection=deckSection==='odds'?'cards':'odds';
+      return paint(true);
+    }
     if(name==='collection-tab') { collectionTab=value; collectionFilter='all'; collectionQuery=''; collectionRarity='all'; collectionCovenant='all'; return paint(false); }
     if(name==='collection-filter') { collectionFilter=value; return paint(false); }
     if(name==='collection-rarity') { collectionRarity=value || 'all'; return paint(false); }

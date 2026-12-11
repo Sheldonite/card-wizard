@@ -23,6 +23,8 @@
   const drafts = new WeakMap();
   const esc = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));
 
+  const visitChance = 0.10;
+
   function atLanding(run) {
     return run.ante === 2 && run.blind === 0;
   }
@@ -31,6 +33,8 @@
     if (!atLanding(run) || !["select", "play", "payout", "shop"].includes(run.phase) ||
         run.playtest || run.ferryman?.visit || run.ferryman?.upgrade ||
         run.ferryman?.dockedShop != null) return;
+    // Repeat the same roll on restore and shop entry without advancing gameplay or offer RNG.
+    if (api.random({rng:api.hash(run.seed + ":ferryman-visit")}) >= visitChance) return;
     const rng = {rng:api.hash(run.seed + ":ferryman")};
     run.ferryman ??= {};
     run.ferryman.visit = "ante2-small";
@@ -139,7 +143,7 @@
         '<strong>' + offer.name + '</strong><span>' + offer.description + '</span><b>Fare · ' + offer.fare + ' <i aria-hidden="true">→</i></b></button>';
     }).join("") + '</div>';
     const timing = run.ferryman.visit === "ante2-small"
-      ? "The Ferryman docks for Ante 2’s Small Blind. "
+      ? "The Ferryman is here for Ante 2’s Small Blind. "
       : "The Ferryman docks only once. ";
     return '<section class="ferry-dock" aria-labelledby="' + (inDialog ? "cw-panel-title" : "ferry-heading") +
       '"><header><img alt="" class="ferry-portrait" src="' + esc(root.CWContent.portrait("ferryman")) + '"><div>' +

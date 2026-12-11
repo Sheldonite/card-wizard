@@ -31,6 +31,42 @@ test("Hollow Crown compresses only ranks gone from the entire deck, including co
   assert.equal(game.preview(run,first(run,5)).name,"High Card");
 });
 
+test("paying the Hollow Crown with four Jacks, Queens or Kings opens an Ace-high Straight", () => {
+  for (const rank of [11,12,13]) {
+    const run = game.newRun("FERRY-0");
+    run.ante = 2;
+    game.restore(run);
+    run.ferryman.offers = ["hollow_crown"];
+    const fare = run.deck.filter(c=>c.rank === rank);
+    assert.equal(fare.length,4);
+    assert.ok(game.buyFerryman(run,"hollow_crown",fare.map(c=>c.id)));
+    const restored = save(run);
+    restored.familiars = [];
+    game.startBlind(restored);
+    restored.hand = [14,13,11,12,10,9].filter(r=>r !== rank).map((r,i)=>
+      restored.deck.find(c=>c.rank === r && c.suit === "SHCDS"[i]));
+    restored.draw = restored.deck.filter(c=>!restored.hand.includes(c));
+    const ids = first(restored,5);
+    assert.equal(game.preview(restored,ids).name,"Straight");
+    restored.deck.push(fare[0]);
+    restored.draw.push(fare[0]);
+    assert.equal(game.preview(restored,ids).name,"High Card");
+    restored.draw.pop();
+    restored.deck.pop();
+    assert.equal(game.play(restored,ids).name,"Straight");
+  }
+});
+
+test("Hollow Crown accepts unordered face cards and can bridge all three missing face ranks", () => {
+  const court = setup("hollow_crown","KS JH QC 10D AS");
+  assert.equal(game.play(court,first(court,5)).name,"Straight");
+  const run = setup("hollow_crown","7H 8H 9H 10H AH");
+  const keep = c=>c.rank < 11 || c.rank === 14;
+  run.deck = run.deck.filter(keep);
+  run.draw = run.draw.filter(keep);
+  assert.equal(game.play(run,first(run,5)).name,"Straight Flush");
+});
+
 test("Painted River preserves the first played card and evaluates the best five of six", () => {
   const run = setup("painted_river","7H 3C 6D 8C 9S 10H AH");
   const river = run.hand[0].id;
@@ -114,6 +150,29 @@ test("Witchlight Wick skips one hand then triggers its chosen Familiar three tim
   assert.equal(game.preview(restored,first(restored,1)).mult,5);
 });
 
+test("Witchlight Wick triples Gull in Chains payouts even when the boss blocks scoring", () => {
+  const ref = "gull_in_chains";
+  const run = setup("witchlight_wick","2H 3C 4D 5S",[ref]);
+  run.blind = 2;
+  run.bossId = "lock";
+  assert.ok(game.snuffWick(run,ref));
+  for (const triggers of [0,3,1]) {
+    const ids = first(run,1);
+    const balance = run.money;
+    const earned = run.stats.moneyEarned;
+    assert.equal(game.preview(run,ids).money,8*triggers);
+    assert.equal(run.money,balance);
+    const result = game.play(run,ids);
+    assert.equal(result.blocked,true);
+    assert.equal(result.total,0);
+    assert.equal(result.money,8*triggers);
+    assert.equal(run.money,balance+8*triggers);
+    assert.equal(run.stats.moneyEarned,earned+8*triggers);
+    assert.equal(result.steps.filter(step=>step.familiarId === ref).length,triggers);
+    assert.equal(game.drainFamiliarEvents(run).filter(e=>e.familiarId === ref && e.money === 8).length,triggers);
+  }
+});
+
 test("The Fifth Reflection counts played kickers but retriggers only a scoring card", () => {
   const run = setup("fifth_reflection","7S 7H 2D 4C");
   const ids = first(run,4);
@@ -129,6 +188,30 @@ test("The Fifth Reflection counts played kickers but retriggers only a scoring c
   assert.deepEqual(game.reflectionChoices(wild,first(wild,4)),[]);
   wild.hand[3].enhancement = "wild";
   assert.deepEqual(game.reflectionChoices(wild,first(wild,4)),first(wild,2));
+});
+
+test("The Fifth Reflection keeps the selected retrigger on reload and stacks with a red seal", () => {
+  const run = setup("fifth_reflection","7S 7H 2D 4C");
+  const ids = first(run,4);
+  Object.assign(run.hand[1],{seal:"red",enhancement:"bonus"});
+  assert.ok(game.reflectCard(run,ids,ids[1]));
+  const restored = save(run);
+  const result = game.play(restored,ids);
+  assert.equal(result.chips,10 + 7 + (7+30)*3);
+  assert.equal(restored.ferryman.reflectionId,undefined);
+});
+
+test("The Uncut Gem only levels an exact opening match, even across saves", () => {
+  const run = setup("uncut_gem","7S 7H 7D 4C 4H");
+  assert.ok(game.callGem(run,"Pair"));
+  const restored = save(run);
+  assert.equal(game.play(restored,first(restored,3)).name,"Three of a Kind");
+  assert.equal(game.play(restored,first(restored,2)).name,"Pair");
+  assert.equal(restored.levels.Pair,1);
+  restored.phase = "select";
+  game.startBlind(restored);
+  assert.equal(restored.ferryman.gemCall,undefined);
+  assert.ok(game.callGem(restored,"High Card"));
 });
 
 test("The Uncut Gem awards the called opening type before scoring and never awards a preview", () => {

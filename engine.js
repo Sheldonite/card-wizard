@@ -613,8 +613,9 @@
     s.ferryman.wickStage = "asleep";
     return true;
   }
-  function wickLit(s,ref) {
-    return scoringRuns.has(s) && ownsPrismatic(s,"witchlight_wick") && s.ferryman.wickStage === "lit" && s.ferryman.wickRef === ref;
+  function wickTriggers(s,ref) {
+    return scoringRuns.has(s) && ownsPrismatic(s,"witchlight_wick") &&
+      s.ferryman.wickStage === "lit" && s.ferryman.wickRef === ref ? 3 : 1;
   }
   function debuffed(s, card) {
     const guard = boss(s);
@@ -766,7 +767,7 @@
     const rule = jokerRules.rules[jName];
     const scoringEvent = ["scoredCard","heldCard","hand"].includes(event) ||
       (event === "before" && !rule.hand && !rule.scoredCard && !rule.heldCard);
-    const times = scoringEvent && wickLit(s,ref) ? 3 : 1;
+    const times = scoringEvent ? wickTriggers(s,ref) : 1;
     for (let i=0;i<times;i++) performJoker(s,ref,event,context,receive,owner,jName,handler);
   }
   function performJoker(s,ref,event,context,receive,owner,jName,handler) {
@@ -1331,14 +1332,17 @@
       for (const ref of s.familiars) {
         const owner = resolvedOwner(s,ref);
         if (jokerOf(owner) === "Matador") {
-          earn(s,8);
-          money += 8;
           countUse(s,ref);
-          enqueueFamiliarEvent(s,{event:"hand",familiarId:ref,money:8});
-          const fact = {event:"hand",familiarId:ref,pass:0,...(owner!==ref && {copiedFrom:owner})};
-          const step = {label:item(ref).name,...fact,text:"+$8",chips:0,mult:0};
-          Object.defineProperty(step,"fact",{value:{...fact,money:8}});
-          steps.push(step);
+          const times = wickTriggers(s,ref);
+          for (let i=0;i<times;i++) {
+            earn(s,8);
+            money += 8;
+            enqueueFamiliarEvent(s,{event:"hand",familiarId:ref,money:8});
+            const fact = {event:"hand",familiarId:ref,pass:0,...(owner!==ref && {copiedFrom:owner})};
+            const step = {label:item(ref).name,...fact,text:"+$8",chips:0,mult:0};
+            Object.defineProperty(step,"fact",{value:{...fact,money:8}});
+            steps.push(step);
+          }
         }
       }
       return {name,level:baseLevel,baseChips,baseMult,chips:0,mult:0,total:0,money,scoring:[],blocked:true,
@@ -1483,13 +1487,13 @@
       const {edition} = market.splitVariant(ref);
       const finish = market.editions[edition];
       const editionFact = {event:"edition",familiarId:ref,pass:0};
-      const times = wickLit(s,ref) ? 3 : 1;
+      const times = wickTriggers(s,ref);
       if (finish && edition !== "polychrome") for (let i=0;i<times;i++) apply(finish,finish.name,editionFact);
       callJoker(s,ref,"hand",ctx,(effect,id,owner)=>apply(effect,item(id).name,
         {event:"hand",familiarId:id,pass:0,...(owner!==id && {copiedFrom:owner})}));
       if (item(ref).rarity === "Uncommon") for (const other of s.familiars) {
         const bOwner = resolvedOwner(s,other);
-        if (jokerOf(bOwner) === "Baseball Card") for (let i=0;i<(wickLit(s,other) ? 3 : 1);i++)
+        if (jokerOf(bOwner) === "Baseball Card") for (let i=0;i<wickTriggers(s,other);i++)
           apply({xmult:1.5},item(other).name,{event:"hand",familiarId:other,pass:0,...(bOwner!==other && {copiedFrom:bOwner})});
       }
       if (finish && edition === "polychrome") for (let i=0;i<times;i++) apply(finish,finish.name,editionFact);

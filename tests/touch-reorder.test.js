@@ -33,9 +33,31 @@ async function exerciseGestures() {
   const popup = () => document.querySelector(".moon-preview[open]");
   let result;
   try {
+    function checkPanelFit(name) {
+      const body = document.querySelector(".cw-body");
+      check(body.scrollHeight <= body.clientHeight + 2, name + " requires vertical scrolling");
+    }
     document.querySelector(".parlor-play").click();
+    checkPanelFit("New run");
     document.querySelector('[form="cw-new-run"]').click();
+    checkPanelFit("Blind selection");
     document.querySelector('[data-cw="start-blind"]').click();
+    document.querySelector('[data-action="deck-odds"]').click();
+    checkPanelFit("Draw odds");
+    const matrix = document.querySelector(".dm-scroll");
+    check(matrix.scrollWidth <= matrix.clientWidth + 1,"All ranks should fit in the mobile matrix");
+    document.querySelector(".deck-section-switch").click();
+    checkPanelFit("Deck cards");
+    check(document.querySelector(".cw-deck-rows").offsetHeight > 0,"Deck switch should reveal cards");
+    document.querySelector(".cw-x").click();
+    document.querySelector('[data-action="menu"]').click();
+    checkPanelFit("Resume menu");
+    const original = order();
+    document.querySelector('[data-cw="start-daily"]').click();
+    check(document.querySelector('[data-page="daily-confirm"]'),"A daily should warn before replacing a run");
+    document.querySelector('.cw-footer [data-cw="close"]').click();
+    document.querySelector('[data-cw="continue-run"]').click();
+    check(order() === original,"Cancelling a daily should preserve the hand");
     const hand = cards();
     check(hand.length>=5,"Expected a dealt hand");
     touch("pointerdown",hand[1]);

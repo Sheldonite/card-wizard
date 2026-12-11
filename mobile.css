@@ -1,0 +1,360 @@
+.deck-section-switch, .panel-pages[hidden] { display: none }
+
+/* Phone layout. Keep the table within the visible Safari viewport, including
+   when the address bar expands or the game runs from the Home Screen. */
+@media (max-width: 760px), (orientation: landscape) and (max-width: 1050px) and (max-height: 500px) {
+  :root {
+    -webkit-text-size-adjust: 100%;
+    --phone-gold: linear-gradient(#ffe6a4, #efbd63);
+  }
+  button, summary, .cw-tab { touch-action: manipulation }
+  button, .playing-card, .familiar-slot {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .cw-dialog :is(input:not([type=range]), select, textarea) { font-size: 16px }
+  .cw-dialog .cw-x { min-width: 44px; min-height: 44px }
+  .cw-backdrop:not(.at-verdict) .cw-dialog:not([data-page=lobby]) .cw-footer > .cw-btn {
+    min-height: 44px;
+  }
+  .cw-backdrop:not(.at-verdict):not(:has([data-page=lobby],[data-page=shop],[data-page=select],[data-page=pack],[data-page=payout])) {
+    padding: max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right))
+             max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+    grid-template: minmax(0,1fr) / minmax(0,1fr);
+  }
+  .cw-backdrop:not(.at-verdict) .cw-dialog:not([data-page=lobby],[data-page=shop],[data-page=select],[data-page=pack],[data-page=payout]) {
+    max-height: 100%;
+  }
+  .panel-pages {
+    flex: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 10px;
+    border-top: 1px solid var(--cw-border);
+  }
+  .panel-pages .cw-btn { min-width: 92px; min-height: 44px }
+  .at-verdict .cw-dialog:has(.cw-end-showcase) {
+    max-height: calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));
+  }
+  .cw-backdrop.at-verdict {
+    padding-block: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-bottom));
+  }
+  .cw-dialog[data-page=deck] .cw-head { grid-template-columns: 1fr auto auto; gap: 6px }
+  .deck-section-switch { display: block; min-height: 44px; padding: 5px 8px }
+  .deck-section[data-section=odds] > :not(.deck-matrix),
+  .deck-section[data-section=cards] > .deck-matrix { display: none }
+  .cw-dialog[data-page=deck] .cw-body { padding: 6px }
+  .deck-section .dm-grid { min-width: 0; border-spacing: 1px 2px }
+  .deck-section .deck-matrix { padding: 6px; gap: 4px; margin: 0 }
+  .deck-section :is(.dm-corner,.dm-suit) { width: 33px; padding-inline: 0 }
+  .deck-section .cw-deck-rows { --face: clamp(37px,8dvh,56px) }
+  .deck-section .cw-deck-cards { padding: 9px 4px; min-height: calc(var(--face) * 1.42 + 18px) }
+  .deck-section .cw-deck-slot { min-width: 18px }
+  .deck-section .cw-deck-cards:hover .cw-deck-slot:not(:last-child) { flex-basis: var(--face) }
+  .cw-dialog[data-page=daily-confirm] .cw-footer { display: grid; grid-template-columns: 1fr 1fr }
+  .cw-dialog[data-page=shop] .cw-footer .cw-btn { padding-inline: 8px }
+  .game .header-tools button, .cw-dialog .cw-btn, .action-bar .action-btn {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :is(.game,.cw-dialog) button:enabled:active { filter: brightness(1.15) }
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  /* The room is the hero. The deck and actions stay together below it. */
+  .cw-dialog[data-page=lobby] .cw-body { justify-content: flex-start }
+  .parlor-hero {
+    margin: auto auto 0;
+    padding: max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom));
+  }
+  .parlor-hero .parlor-logo { margin: 0 0 16px }
+  .parlor-hero .deck-carousel { margin-bottom: 12px }
+  .parlor-actions, .parlor-links {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 8px;
+  }
+  .parlor-actions .parlor-play, .parlor-actions [data-value=playtest] {
+    grid-column: 1 / -1;
+  }
+  .parlor-actions .parlor-play {
+    background: var(--phone-gold);
+    min-height: 54px;
+    border-radius: 12px;
+    justify-content: center;
+    position: relative;
+  }
+  .parlor-actions .parlor-play::after { position: absolute; right: 18px }
+  .parlor-actions .parlor-secondary { min-height: 46px; padding: 6px; border-radius: 10px }
+  .parlor-actions:has([data-cw=continue-run]) [data-value=restart] { grid-column: 1 / -1 }
+  .parlor-hero .parlor-links { margin-top: 8px; gap: 0; border-top: 1px solid #ad8eac50 }
+  .parlor-hero .parlor-links .cw-btn { margin: 0; padding: 5px; font-size: 14px }
+  .parlor-links .cw-btn:nth-child(odd)::before { display: none }
+  .parlor-hero .resume-detail { margin: 8px 0 0 }
+  .cw-dialog[data-page=restart] .cw-footer .cw-primary { flex: 1; min-height: 50px }
+  #cw-new-run:has(.run-options[open]) > :is(.deck-difficulties,.deck-companions,.deck-description) { display: none }
+  .run-options[open] > summary { color: #ffdd93 }
+  .cw-dialog[data-page=shop] .moon-roost {
+    grid-template-columns: minmax(0,1fr) 100px;
+    grid-template-areas: "familiar-title purse" "familiars purse" "spell-title spells";
+    padding: 6px 10px;
+    gap: 3px 6px;
+    margin-bottom: 10px;
+  }
+  .cw-dialog[data-page=shop] .moon-roost .companion-slots > :is(.moon-companion-slot,.moon-empty-slot) {
+    flex-basis: 46px;
+  }
+  .moon-roost .moon-spell-title { align-self: center; padding: 0 }
+  .moon-roost .roost-purse { width: 82px; align-self: center }
+  .moon-roost .roost-purse strong { font-size: 21px }
+  .moon-roost .moon-spell-slots { flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding: 2px }
+  .moon-roost :is(.moon-spell-card,.moon-spell-empty) { flex: 0 0 44px }
+  .moon-roost .moon-spell-empty { height: 44px }
+
+  /* Use the available height for the current ticket and its two decisions. */
+  .cw-dialog[data-page=select] .roost-purse { width: clamp(64px,20vw,100px) }
+  .cw-dialog[data-page=select] .roost-purse strong { font-size: 20px }
+  .cw-dialog[data-page=select] .companion-slots > .companion-empty { flex: 0 1 48px }
+  .cw-dialog[data-page=shop] .moon-roost .companion-slots > .moon-empty-slot { flex-shrink: 1 }
+  .cw-dialog[data-page=select] .blind-board { padding-block: 12px 18px }
+  .cw-dialog[data-page=select] .blind-ticket {
+    min-height: clamp(290px,53dvh,530px);
+    padding-bottom: 16px;
+    justify-content: space-between;
+  }
+  .cw-dialog[data-page=select] .blind-ticket header { font-size: 22px; padding-block: 10px }
+  .cw-dialog[data-page=select] .blind-stamp { width: clamp(54px,10dvh,96px) }
+  .cw-dialog[data-page=select] .blind-goal { font-size: clamp(30px,5dvh,46px) }
+  .cw-dialog[data-page=select] .blind-prize { font-size: 19px }
+  .cw-dialog[data-page=select] .blind-actions { gap: 8px; padding: 8px 6px 0; margin-top: 0 }
+  .cw-dialog[data-page=select] .blind-actions .cw-btn { min-height: 48px; border-radius: 9px }
+  .cw-dialog[data-page=select] .blind-actions .cw-primary,
+  .cw-dialog[data-page=shop] .cw-footer .moon-next, .game .action-btn.play {
+    background: var(--phone-gold);
+    color: #2c1b28;
+    text-shadow: none;
+    border: 1px solid #ffdf9b;
+    box-shadow: 0 3px #865832;
+  }
+  .cw-dialog[data-page=select] .blind-actions .tag-bonus { font-size: 14px; line-height: 1.35 }
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-footer {
+    display: grid;
+    grid-template-columns: auto auto auto minmax(0,1fr);
+  }
+  .cw-dialog[data-page=shop] .cw-footer .cw-btn { padding: 5px; font-size: 13px }
+  .cw-dialog[data-page=shop] .cw-footer .moon-next { margin: 0; width: 100%; padding-inline: 4px }
+
+  /* Booster choices share a single column. Keep the hand and inventory docked. */
+  .cw-dialog[data-page=pack]:not(.constellation-pack) .cw-head {
+    padding: max(6px,env(safe-area-inset-top)) 10px 6px;
+    gap: 6px;
+  }
+  .cw-dialog[data-page=pack]:not(.constellation-pack) .cw-footer {
+    padding-bottom: max(6px,env(safe-area-inset-bottom));
+  }
+  .cw-dialog[data-page=pack]:not(.casting-pack,.constellation-pack) .cw-body { padding: 6px 10px }
+  .cw-dialog[data-page=pack]:not(.casting-pack) .pack-status { flex-direction: row; gap: 6px }
+  .cw-dialog[data-page=pack]:not(.casting-pack) .pack-spread {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    padding: 4px 0;
+    gap: 8px;
+  }
+  .cw-dialog[data-page=pack]:not(.casting-pack) .pack-slot { width: 100%; transform: none }
+  .pack-stage .pack-slot .cw-offer:is(.pack-offer-standard,.pack-offer-familiar) {
+    display: grid;
+    grid-template-columns: clamp(46px,9dvh,76px) minmax(0,1fr) auto;
+    gap: 3px 7px;
+    align-items: center;
+    text-align: left;
+    padding: 7px;
+  }
+  .cw-dialog .pack-stage .pack-slot .cw-offer > :is(.card-display,.pack-familiar-preview) {
+    grid-area: 1 / 1 / span 5;
+    width: 100%;
+    height: clamp(65px,12dvh,106px);
+    margin: 0;
+  }
+  .pack-stage .pack-slot .cw-offer:is(.pack-offer-standard,.pack-offer-familiar) > .cw-btn {
+    grid-area: 1 / 3 / span 5;
+    margin: 0;
+    min-height: 44px;
+    padding: 4px 7px;
+  }
+  .pack-stage .pack-slot .cw-offer:is(.pack-offer-standard,.pack-offer-familiar) > :is(h3,p,.cw-item-type,.cw-badges,.pack-deck-context,.pack-covenant-pill) {
+    grid-column: 2;
+    margin: 0;
+  }
+  .pack-stage .pack-slot .cw-offer:is(.pack-offer-standard,.pack-offer-familiar) p {
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .cw-dialog.casting-pack .pack-stage-hand .pack-playing-cards:not(.rank-stencil-hand) {
+    padding-block: 18px 10px;
+  }
+  .cw-dialog.casting-pack .pack-slot .cw-offer .cw-btn { min-height: 34px; grid-row: 1 / 3 }
+  .cw-dialog.casting-pack .pack-slot .cw-offer .pack-spell-tags { grid-column: 2; margin: 0 }
+}
+
+@media (max-width: 480px) and (orientation: portrait) {
+  .game .spell-zone { flex-basis: 27%; min-width: 91px }
+  .game .slot-title > span { white-space: nowrap }
+  .game .spell-zone .slot-title > i { display: none }
+  .game .action-bar { padding: 5px 0 6px; gap: 8px; background: none; border: 0; box-shadow: none }
+  .game .action-btn { border-radius: 11px; min-height: 52px }
+  .game .action-btn.discard {
+    background: #422335;
+    border: 1px solid #e28d91;
+    color: #ffb2ad;
+    text-shadow: none;
+    box-shadow: 0 3px #782f46;
+  }
+  .action-bar .selection-meta { position: relative; min-width: 56px }
+  .game .action-bar .clear-sel-btn { min-height: 44px; font-size: 12px; width: 100% }
+  .selection-meta:has(.clear-sel-btn:not([hidden])) .selected-count { position: absolute; bottom: 100% }
+  .game .felt-foot .sort button { min-width: 44px; min-height: 44px; font-size: 13px }
+  .game .hand-label { gap: 3px }
+  .game .hand-label i { display: none }
+  .game .cast-prompt h3 { font-size: clamp(17px,5.1vw,23px) }
+  .game .cast-hand-level { font-size: 13px; color: #edcf9c }
+}
+
+@media (max-width: 480px) and (min-height: 650px) and (orientation: portrait) {
+  .side .run-box .micro { font-size: 10px }
+  .side .run-box strong, .side .resource-box strong { font-size: 17px }
+  .side .blind-identity h2 { font-size: 17px }
+  .side .blind-target strong { font-size: 20px }
+  .side .resource-box span, .side .blind-target, .side .reward-line { font-size: 12px }
+  .side .round-score { font-size: 27px }
+  .side .progress { height: 6px }
+  .side .score-components > .score-vessel { height: 40px }
+  .side .score-components .score-vessel > strong { font-size: min(16px,calc(92cqi / var(--score-digits,2))) }
+  .game .felt-foot { margin: 10px 10px 8px }
+  /* Give the cards more height without reducing their exposed tap area. */
+  #hand .playing-card { aspect-ratio: 1 / 1.7 }
+  #hand .playing-card[aria-pressed=true] { --lift: 20px }
+}
+
+/* A tap moves the tutorial spotlight to Play Hand. Keep the selected ranks visible. */
+.felt:has(#hand [aria-pressed=true]) .cast-zone:has(.cw-walkthrough[data-placement=inline]) {
+  grid-template-rows: 1fr;
+  padding-block: 0;
+}
+.felt:has(#hand [aria-pressed=true]) .cw-walkthrough[data-placement=inline] { display: none }
+
+@media (max-width: 600px) and (max-height: 700px) and (orientation: portrait) {
+  .cw-dialog[data-page=pack]:not(.constellation-pack) .cw-head .cw-kicker { display: none }
+  .cw-dialog[data-page=pack]:not(.constellation-pack) .cw-head h2 { font-size: 19px }
+  .cw-dialog[data-page=pack]:not(.constellation-pack) .cw-footer { --card-width: 36px; padding-top: 3px }
+  .cw-dialog[data-page=pack] .pack-inventory-fan { padding-block: 6px 8px }
+  .cw-dialog[data-page=pack] .pack-stage .pack-slot .cw-offer { padding: 4px; gap: 1px 5px }
+  .cw-dialog[data-page=pack] .pack-stage .pack-slot .cw-offer p { font-size: 12px; line-height: 1.15 }
+  .cw-dialog[data-page=pack] .pack-stage .pack-slot .cw-offer h3 { font-size: 14px }
+  .cw-dialog.casting-pack .pack-stage-hand .pack-playing-cards { --face: 44px }
+  .cw-dialog.casting-pack .spell-hand-heading { min-height: 24px }
+  .cw-dialog.casting-pack .pack-stage-hand .pack-playing-cards:not(.rank-stencil-hand) { padding-block: 15px 6px }
+  .cw-dialog.casting-pack .pack-slot .cw-offer .cw-item-image { height: 38px }
+  .cw-dialog.casting-pack .pack-stage .pack-slot .cw-offer { padding-block: 2px }
+  .parlor-hero .parlor-logo { margin: 0 0 10px }
+  .parlor-hero .parlor-logo em, .parlor-hero .parlor-logo strong { display: inline; font-size: 36px }
+  .parlor-hero .parlor-logo em { margin-right: 8px }
+  .parlor-actions { gap: 6px }
+  .parlor-hero .deck-carousel { margin-bottom: 8px }
+  .cw-dialog .deck-slide { grid-template-columns: 48px 1fr }
+  .cw-dialog .deck-caption h3 { margin: 2px 0; font-size: 17px }
+  .cw-dialog .deck-record { font-size: 12px }
+  .cw-dialog:is([data-page=restart],[data-page=guide],[data-page=deck],[data-page=settings]) .cw-head {
+    padding: 5px 10px;
+  }
+  .in-parlor .cw-dialog[data-page=restart] .cw-head h2 { font-size: 20px }
+  .cw-dialog[data-page=restart] :is(.cw-body,.cw-footer) { padding: 6px 10px }
+  #cw-new-run .deck-description, #cw-new-run .stake-rule { margin: 5px 0; line-height: 1.25 }
+  #cw-new-run .deck-companions { padding: 4px 0 }
+  #cw-new-run .deck-difficulties { margin: 4px 0 }
+  #cw-new-run .difficulty-chip { min-height: 44px; padding: 3px 0 }
+  [data-page=restart] .cw-explain { margin: 4px 0; font-size: 12px }
+  .cw-dialog[data-page=select] .blind-ticket { min-height: 0; padding-bottom: 7px }
+  .cw-dialog[data-page=select] .blind-board { padding-block: 6px }
+  .cw-dialog[data-page=select] .blind-ticket header { font-size: 18px; padding: 5px }
+  .cw-dialog[data-page=select] .blind-stamp { width: 40px; margin: 4px 0 }
+  .cw-dialog[data-page=select] .blind-actions { gap: 5px; padding-top: 2px }
+  .cw-dialog[data-page=select] .blind-actions .cw-btn { min-height: 44px }
+  .cw-dialog[data-page=select] .blind-actions .tag-bonus { font-size: 12px }
+  .cw-dialog[data-page=select] .companion-rail { padding-block: 3px; margin-bottom: 5px }
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .cw-dialog[data-page=select] .cw-body:has(.ferry-invitation,.grimoire-curse-toggle) .blind-ticket {
+    display: grid;
+    min-height: clamp(0px,calc(100dvh - 360px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),450px);
+    grid-template-columns: 1fr 1fr;
+    align-content: space-between;
+    justify-items: center;
+  }
+  .cw-dialog[data-page=select] .blind-ticket > :is(header,.blind-actions,.boss-brief,.grimoire-curse-card) {
+    grid-column: 1 / -1;
+  }
+  .cw-dialog[data-page=select] .cw-body:has(.ferry-invitation,.grimoire-curse-toggle) .blind-stamp {
+    grid-row: 2 / 4;
+  }
+  .cw-dialog[data-page=select] .cw-body:has(.ferry-invitation,.grimoire-curse-toggle) .blind-actions {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    width: 100%;
+  }
+  .blind-actions > :is(:only-child,.tag-bonus,.blind-state,.cw-boss-tools) { grid-column: 1 / -1 }
+  .cw-dialog[data-page=select] .ferry-invitation { margin-block: 0 4px }
+  .cw-dialog[data-page=select] .ferry-invitation img { width: 36px }
+  .cw-dialog[data-page=select] .cw-body:has(.ferry-invitation) .companion-rail h3 { font-size: 13px }
+  .cw-dialog[data-page=select] .cw-body:has(.ferry-invitation) .companion-slots { padding-block: 1px }
+}
+
+@media (max-width: 600px) and (max-height: 700px) and (orientation: portrait) {
+  .cw-dialog[data-page=payout] {
+    grid-template-rows: minmax(145px,1fr) auto auto auto;
+    padding-bottom: max(8px,env(safe-area-inset-bottom));
+  }
+  .cw-dialog[data-page=payout] .cw-head { padding-block: max(6px,env(safe-area-inset-top)) 2px }
+  .cw-dialog[data-page=payout] .cw-head h2 { font-size: 23px }
+  .cw-dialog[data-page=payout] .cw-body { padding-top: 6px }
+  .cw-dialog[data-page=payout] .spoils-total strong { font-size: 38px }
+  .cw-dialog[data-page=payout] .spoils-line { padding-block: 4px }
+  .at-verdict .cw-dialog:has(.cw-end-showcase) .cw-footer { gap: 5px; padding: 6px 10px }
+  .at-verdict .cw-dialog:has(.cw-end-showcase) .cw-head { padding-top: 6px }
+  .at-verdict .cw-dialog:has(.cw-end-showcase) .verdict-art { height: 62px }
+}
+
+/* A boss, curse or Prismatic upgrade can leave less room than the viewport
+   height suggests. Reserve the top line for feedback and the rest for cards. */
+@media (max-width: 480px) and (orientation: portrait) {
+  @container (max-height: 210px) {
+    .felt .hand-area { height: clamp(44px,calc(100cqh - 90px),86px); padding-bottom: 5px }
+    .felt #hand { max-height: 100% }
+    .felt #hand .playing-card { max-height: 100% }
+    .felt #hand .playing-card[aria-pressed=true] { --lift: 9px }
+    .felt .deck-stack {
+      display: grid;
+      top: 0;
+      right: 5px;
+      min-height: 38px;
+      min-width: 48px;
+      align-items: center;
+      transform: none;
+    }
+    .felt .deck-art { display: none }
+    .felt .deck-count { transform: none; font-size: 10px; padding: 4px }
+    .game .felt .felt-foot { margin-block: 0 2px }
+    .game .felt .felt-foot .sort button { min-height: 36px }
+    .game .felt .cast-prompt { margin-top: 0 }
+    .game .felt .cast-prompt h3 { margin: 0; font-size: 14px }
+    .felt .cast-ornament { display: none }
+    .felt .cast-zone:has(.cw-walkthrough[data-placement=inline]) { padding: 0 60px 0 6px; grid-template-rows: auto }
+    .felt .cw-walkthrough[data-placement=inline] .cw-wt-card { padding: 0 4px; font-size: 11px }
+    .felt .cw-walkthrough[data-placement=inline] .cw-wt-close { min-height: 32px; height: 32px }
+  }
+}
+
+@media (max-width: 480px) and (max-height: 540px) and (orientation: portrait) {
+  .game .felt .deck-stack { display: none }
+  .game .felt .cast-zone:has(.cw-walkthrough[data-placement=inline]) { padding-inline: 4px }
+}
