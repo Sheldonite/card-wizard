@@ -58,6 +58,84 @@
     ctx.drawImage(atlas, s.x, s.y, s.w, s.h, x, y, s.w * sc, s.h * sc);
   }
 
+  // The desktop dealer moves independently of the painted phone cover.
+  // Draw in head-atlas coordinates so the cap follows every nod and tilt.
+  function drawChristmasHead(swing) {
+    ctx.save();
+    ctx.translate(-128, -140);
+    ctx.scale(SCALE, SCALE);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#47142a";
+    ctx.fillStyle = "#ce1837";
+    ctx.beginPath();
+    ctx.moveTo(67, 68);
+    ctx.bezierCurveTo(111, -18, 247, -62, 267, 62);
+    ctx.quadraticCurveTo(232, 29, 201, 99);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#87112f";
+    ctx.beginPath();
+    ctx.moveTo(142, 65);
+    ctx.quadraticCurveTo(222, 4, 263, 57);
+    ctx.quadraticCurveTo(232, 31, 200, 99);
+    ctx.fill();
+    ctx.strokeStyle = "#ff9c6c";
+    ctx.beginPath();
+    ctx.moveTo(120, 20);
+    ctx.quadraticCurveTo(173, -17, 218, 0);
+    ctx.stroke();
+    // Fur band, behind both ears.
+    ctx.strokeStyle = "#e5b8af";
+    ctx.lineWidth = 28;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(74, 58);
+    ctx.quadraticCurveTo(150, 21, 206, 87);
+    ctx.stroke();
+    ctx.strokeStyle = "#fff4de";
+    ctx.lineWidth = 20;
+    ctx.stroke();
+    // Mirror the visible ear from the atlas for the far side.
+    ctx.save();
+    ctx.translate(285, 22);
+    ctx.scale(-1, 1);
+    ctx.beginPath();
+    ctx.moveTo(59, 56);
+    ctx.lineTo(63, 23);
+    ctx.lineTo(72, 4);
+    ctx.lineTo(136, 47);
+    ctx.closePath();
+    ctx.clip();
+    drawSprite(SPRITES.head, 0, 0, 1);
+    ctx.restore();
+    // Keep the face and near ear, clipping away the old pointed hat.
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(57, 77);
+    ctx.lineTo(62, 25);
+    ctx.lineTo(72, 4);
+    ctx.lineTo(137, 48);
+    ctx.quadraticCurveTo(188, 66, 211, 134);
+    ctx.lineTo(163, 166);
+    ctx.lineTo(68, 151);
+    ctx.quadraticCurveTo(43, 113, 57, 77);
+    ctx.closePath();
+    ctx.clip();
+    drawSprite(SPRITES.head, 0, 0, 1);
+    ctx.restore();
+    ctx.translate(262, 53);
+    ctx.rotate(swing);
+    ctx.fillStyle = "#fff4df";
+    ctx.strokeStyle = "#ebb9ab";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 12, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawEyelid(cx, cy, rx, ry, rot, close, happy) {
     if (close <= 0.01) return;
     ctx.save();
@@ -329,13 +407,13 @@
     drawSprite(SPRITES.body, -130, -110);
     ctx.restore();
 
-    // 1c. Head + starry witch hat + animated eyelids + swinging moon charm
+    // 1c. Head, hat and animated eyes
     ctx.save();
     const neckX = 194 + p.headX;
     const neckY = 166 + p.headY;
     ctx.translate(neckX, neckY);
     ctx.rotate(p.headRot);
-    drawSprite(SPRITES.head, -128, -140);
+    drawChristmasHead(p.moonRot);
 
     // Eye highlights (subtle upward gaze toward the player) & blinking eyelids
     // Eye centers relative to head sprite origin (-128, -140):
@@ -345,13 +423,6 @@
     drawEyeHighlight(5, -48, p.gazeX, p.gazeY, p.blink);
     drawEyelid(-41, -54, 13.5, 11.5, -0.18, p.blink, p.happyBlink);
     drawEyelid(6, -47, 15.0, 12.0, 0.22, p.blink, p.happyBlink);
-
-    // Golden crescent moon charm dangling from hat tip with pendulum physics
-    ctx.save();
-    ctx.translate(106, -77);
-    ctx.rotate(p.moonRot);
-    drawSprite(SPRITES.moon, -16, -2);
-    ctx.restore();
 
     ctx.restore(); // end head
     ctx.restore(); // end behind-table clip

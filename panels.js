@@ -1034,7 +1034,7 @@
       '<span class="parlor-lantern" aria-hidden="true"></span>'+
       '<span class="parlor-candle-glow" style="--x:67%;--y:49%" aria-hidden="true"></span>'+
       '<span class="parlor-candle-glow right" style="--x:93%;--y:44%" aria-hidden="true"></span>'+
-      '<span class="parlor-motes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>'+
+      '<span class="parlor-snow" aria-hidden="true"></span>'+
       '<button type="button" class="dealer-window" data-cw="deal-trick" aria-label="Ask the market cat to deal a poker hand"><canvas class="dealer-cat-canvas" width="420" height="320" aria-hidden="true"></canvas></button>'+
       '<div class="dealer-hand" aria-hidden="true"></div>'+
       '<output class="dealer-call" aria-live="polite"></output></div></div>';

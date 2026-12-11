@@ -61,7 +61,7 @@
     width:100%;
     height:100%;
     transform:none;
-    background:url("assets/cat-cover.webp") center 8% / cover no-repeat;
+    background:url("assets/christmas-cover.webp") center 8% / cover no-repeat;
   }
   .cw-body .parlor-scene::after { background:linear-gradient(transparent 87%,#210f27); pointer-events:none }
   .parlor-painting .dealer-window { left:30%; top:36%; width:49%; height:55% }

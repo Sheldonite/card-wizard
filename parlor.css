@@ -111,6 +111,24 @@ body.panel-fullscreen {overflow:hidden}
   display:grid;grid-template-rows:1fr;
 }
 .parlor-scene {position:absolute;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
+/* Move two seamless tiles instead of animating individual flakes. */
+.parlor-snow {position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+.parlor-snow::before,.parlor-snow::after {
+  content:"";position:absolute;inset:-320px -22px 0;
+  background:url("assets/parlor-snow.svg") repeat;
+}
+.parlor-snow::after {
+  background-size:206px 206px;background-position:74px 10px;opacity:.52;
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.still) .parlor-snow::before {animation:parlor-snowfall 8s linear infinite}
+  body:not(.still) .parlor-snow::after {animation:parlor-snowfall 12s linear -6s infinite;--drop:206px;--wind:-15px}
+}
+@keyframes parlor-snowfall {
+  from {transform:translate3d(0,0,0)}
+  50% {transform:translate3d(var(--wind,20px),calc(var(--drop,320px) / 2),0)}
+  to {transform:translate3d(0,var(--drop,320px),0)}
+}
 .parlor-painting {
   position:absolute;width:max(100%,177.68dvh);aspect-ratio:1672/941;left:50%;top:50%;transform:translate(-50%,-50%);
   background:var(--art-parlor) center/100% 100%;
