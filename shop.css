@@ -277,11 +277,11 @@
 }
 .moon-empty-slot>span {display:grid;place-items:center;width:1.15em;aspect-ratio:1;border:1px solid #a88dae45;border-radius:50%;}
 @media (max-width:650px) {
-  .moon-roost .companion-slots:has(.moon-empty-slot) {
+  .moon-roost .companion-slots.has-open-slots {
     display:flex;flex-wrap:nowrap;align-items:center;gap:4px;padding-inline:2px;
   }
-  .moon-roost .companion-slots:has(.moon-empty-slot)>* {left:auto;min-width:0}
-  .moon-roost .companion-slots:has(.moon-empty-slot)>.moon-companion-slot {flex:0 1 75px}
+  .moon-roost .companion-slots.has-open-slots>* {left:auto;min-width:0}
+  .moon-roost .companion-slots.has-open-slots>.moon-companion-slot {flex:0 1 75px}
   .moon-roost .companion-slots>.moon-empty-slot {flex:0 1 44px;height:66px;z-index:auto;font-size:17px}
 }
 .moon-reward-ticket {
@@ -336,8 +336,7 @@
 }
 
 /* Keep the entire encounter picker in view, including optional boss actions. */
-:root:has(.cw-backdrop:not([hidden]) [data-page=select]),
-body:has(.cw-backdrop:not([hidden]) [data-page=select]) {overflow:hidden}
+:root.trial-open, .trial-open body {overflow:hidden}
 .cw-backdrop:has([data-page=select]) {
   grid-template: minmax(0,1fr) / minmax(0,1fr);
   padding:clamp(6px,1.8dvh,20px) clamp(8px,2vw,32px);overflow:clip;

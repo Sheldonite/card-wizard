@@ -12,8 +12,8 @@
     }));
   }
 
-  const form = (handSize, hands, discards, money, starter, extra = {}) => ({
-    handSize, hands, discards, money, starter, ...extra
+  const form = (handSize, hands, discards, money, emblem, extra = {}) => ({
+    handSize, hands, discards, money, emblem, ...extra
   });
 
   const courts = composition((_, rank) => rank >= 11 ? 2 : Number(rank >= 9));
@@ -49,74 +49,74 @@
   const decks = {
     gossip: {
       name: "Court Gossip",
-      description: "Only 9s and up, with doubled Jacks through Aces. Hold 7 cards. Royal Reader replaces Merlin once unlocked.",
-      ...form(7, 4, 3, 5, ["royal_reader"], { composition: courts }),
+      description: "Only 9s and up, with doubled Jacks through Aces. Hold 7 cards.",
+      ...form(7, 4, 3, 5, "royal_reader", { composition: courts }),
       unlock: { bestAnte: 2 }, unlockText: "Reach Ante 2."
     },
     thornmail: {
       name: "Thornmail",
-      description: "Double Clubs, full Hearts and sparse Spades and Diamonds. Start with Thornwing and 2 discards.",
-      ...form(8, 4, 2, 4, ["thornwing"], { composition: clubs }),
+      description: "Double Clubs, full Hearts and sparse Spades and Diamonds. Start with 2 discards.",
+      ...form(8, 4, 2, 4, "thornwing", { composition: clubs }),
       unlock: { bestAnte: 2 }, unlockText: "Reach Ante 2."
     },
     cinder: {
       name: "Cinderwright",
-      description: "No 2s through 5s. Double the red 6s through 10s and begin with Ember Moth.",
-      ...form(8, 4, 3, 4, ["ember_moth"], { composition: cinders }),
+      description: "No 2s through 5s. Double the red 6s through 10s.",
+      ...form(8, 4, 3, 4, "ember_moth", { composition: cinders }),
       unlock: { bestAnte: 3 }, unlockText: "Reach Ante 3."
     },
     mosaic: {
       name: "Mosaic",
-      description: "Each rank has two matching copies in two suits. Begin with Two Pair at level 2 and Twin Lights.",
-      ...form(8, 4, 3, 3, ["twin_lights"], { composition: mosaic, handLevels: { "Two Pair": 2 } }),
+      description: "Each rank has two matching copies in two suits. Begin with Two Pair at level 2.",
+      ...form(8, 4, 3, 3, "twin_lights", { composition: mosaic, handLevels: { "Two Pair": 2 } }),
       unlock: { bestAnte: 4 }, unlockText: "Reach Ante 4."
     },
     orchard: {
       name: "Moon Orchard",
-      description: "Double the 2s through 7s. Aces and 8s fill out the rest. Begin with Mooncalf and 2 discards.",
-      ...form(8, 4, 2, 3, ["mooncalf"], { composition: orchard }),
+      description: "Double the 2s through 7s. Aces and 8s fill out the rest. Begin with 2 discards.",
+      ...form(8, 4, 2, 3, "mooncalf", { composition: orchard }),
       unlock: { bestAnte: 3 }, unlockText: "Reach Ante 3."
     },
     inkbound: {
       name: "Inkbound",
-      description: "Straights and Straight Flushes start at level 2. Begin with Dust Scribe, $3 and only 3 hands.",
-      ...form(8, 3, 4, 3, ["dust_scribe"], { handLevels: { Straight: 2, "Straight Flush": 2 } }),
+      description: "Straights and Straight Flushes start at level 2. Begin with $3 and only 3 hands.",
+      ...form(8, 3, 4, 3, "dust_scribe", { handLevels: { Straight: 2, "Straight Flush": 2 } }),
       unlock: { bestAnte: 5 }, unlockText: "Reach Ante 5."
     },
     vault: {
       name: "Vault Charter",
-      description: "Start with $12, Vault Watcher and Treasury Seal. Play with 3 hands and 2 discards.",
-      ...form(8, 3, 2, 12, ["vault_watcher"], { startingVouchers: ["deep_pockets"] }),
+      description: "Start with $12 and Treasury Seal. Play with 3 hands and 2 discards.",
+      ...form(8, 3, 2, 12, "vault_watcher", { startingVouchers: ["deep_pockets"] }),
       unlock: { bestAnte: 6 }, unlockText: "Reach Ante 6."
     },
     forge: {
       name: "Paper Forge",
-      description: "A 46-card deck with no low Hearts or Diamonds. Begin with Paper King and only 1 discard.",
-      ...form(8, 4, 1, 2, ["paper_king"], { composition: forged }),
+      description: "A 46-card deck with no low Hearts or Diamonds. Begin with only 1 discard.",
+      ...form(8, 4, 1, 2, "paper_king", { composition: forged }),
       unlock: { wins: 1 }, unlockText: "Win a run."
     },
     hush: {
       name: "Hushwood",
-      description: "Start without a Familiar. Hold 10 cards and get 4 discards, $7 and only 3 hands.",
-      ...form(10, 3, 4, 7, []),
+      description: "Hold 10 cards and get 4 discards, $7 and only 3 hands.",
+      ...form(10, 3, 4, 7, null),
       unlock: { bestAnte: 4 }, unlockText: "Reach Ante 4."
     },
     emberchain: {
       name: "Emberchain",
-      description: "Begin with Last Leaf and 5 hands. Hold 7 cards and get only 1 discard per blind.",
-      ...form(7, 5, 1, 4, ["last_leaf"]),
+      description: "Begin with 5 hands. Hold 7 cards and get only 1 discard per blind.",
+      ...form(7, 5, 1, 4, "last_leaf"),
       unlock: { bestAnte: 5 }, unlockText: "Reach Ante 5."
     },
     moonlace: {
       name: "Moonlace",
-      description: "Extra Spade 7s, 8s and 9s, and no 4s or 5s. Begin with Night Owl, Ascend and $2.",
-      ...form(8, 4, 3, 2, ["night_owl"], { composition: moonlit, startingConsumables: ["ascend"] }),
+      description: "Extra Spade 7s, 8s and 9s, and no 4s or 5s. Begin with Ascend and $2.",
+      ...form(8, 4, 3, 2, "night_owl", { composition: moonlit, startingConsumables: ["ascend"] }),
       unlock: { wins: 2 }, unlockText: "Win 2 runs."
     },
     prism: {
       name: "Prism Archive",
-      description: "Gain +1 Mult per 30 Chips, up to +8. Each suit favors a different rank range. Play with 3 hands and +8% blind targets. Opal Owl replaces Merlin once unlocked.",
-      ...form(8, 3, 3, 4, ["opal_owl"], { composition: prism, chipToMult: 30, targetScale: 1.08 }),
+      description: "Gain +1 Mult per 30 Chips, up to +8. Each suit favors a different rank range. Play with 3 hands and +8% blind targets.",
+      ...form(8, 3, 3, 4, "opal_owl", { composition: prism, chipToMult: 30, targetScale: 1.08 }),
       unlock: { wins: 3 }, unlockText: "Win 3 runs."
     }
   };

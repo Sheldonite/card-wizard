@@ -30,7 +30,7 @@
   const ownsPrismatic = (s,id) => s.ferryman?.upgrade === id;
 
   const DECKS = {
-    arcane: { name: "Arcane Deck", description: "Begin with Merlin, $4, four hands, and three discards." },
+    arcane: { name: "Arcane Deck", description: "Begin with $4, four hands, and three discards." },
     alchemist: { name: "Alchemist Deck", description: "Start with $10 and three hands per blind.", money:10, hands:3 },
     oracle: { name: "Oracle Deck", description: "Hold nine cards, with two discards per blind.", handSize:9, discards:2 },
     ...catalog.decks
@@ -67,7 +67,7 @@
     return legacyTagFamilies[id] || (effect === "cash" || effect === "bonus" ? "money" : effect);
   };
   const differentReward = (first,pool) => pool.find(id=>tagFamily(id) !== tagFamily(first));
-  const DEFAULT_RULES = {money:4,hands:4,discards:3,handSize:8,starter:["merlin"],anteLimit:8};
+  const DEFAULT_RULES = {money:4,hands:4,discards:3,handSize:8,anteLimit:8};
   const hash = text => {
     let value = 2166136261;
     for (const char of String(text)) value = Math.imul(value ^ char.codePointAt(0), 16777619);
@@ -183,9 +183,9 @@
     if (bought && s.phase === "play" && s.hand.length < held) refill(s);
     return bought;
   }
-  function startingFamiliars(deck, allowed = initialFamiliars, challenge) {
-    const starters = challenge?.rules?.starter ?? deck.starter ?? DEFAULT_RULES.starter;
-    return challenge ? [...starters] : starters.map(id => allowed.includes(id) ? id : "merlin");
+  function startingFamiliars(deck, allowed, challenge) {
+    // Only a challenge can prescribe a starting lineup.
+    return [...(challenge?.rules?.starter ?? [])];
   }
   function newRun(seed, deckId = "arcane", options = {}) {
     if (typeof options === "string") options = {stakeId:options};
@@ -481,22 +481,30 @@
     const need = four ? 4 : 5;
     const flushSuit = Object.keys(SUITS).find(suit=>ranked.filter(c=>suitMatch(c,suit,smeared,wildAllowed(c))).length >= need);
     const flush = flushSuit ? ranked.filter(c=>suitMatch(c,flushSuit,smeared,wildAllowed(c))) : [];
-    let straightRanks = [];
+    let straightRanks = [], crownSkip;
     // An ace can anchor either end, never wrap through the middle of a straight.
     for (let start=1;start<=14;start++) {
       if (!groups.has(start === 1 ? 14 : start)) continue;
       const path = [start];
-      let gap = 0;
+      let gap = 0, freeSkip;
       for (let next=start+1;next<=14;next++) {
         if (next === 14 && start === 1) break;
         if (groups.has(next)) {
           path.push(next);
           gap = 0;
         } else if (!deckRanks || deckRanks.has(next)) {
-          if (++gap > Number(allowGap)) break;
+          // Wayfinder gets one gap per interval. The Crown gets one extra
+          // skip across the whole straight, and absent ranks cost nothing.
+          if (++gap > Number(allowGap)) {
+            if (!deckRanks || freeSkip) break;
+            freeSkip = next;
+          }
         }
       }
-      if (path.length >= need && path.length >= straightRanks.length) straightRanks = path;
+      if (path.length >= need && path.length >= straightRanks.length) {
+        straightRanks = path;
+        crownSkip = freeSkip;
+      }
     }
     const straight = ranked.filter(c=>straightRanks.includes(c.rank) || (c.rank === 14 && straightRanks[0] === 1));
     const contains = {"Pair":many>=2,"Two Pair":second>=2,"Three of a Kind":many>=3,"Four of a Kind":many>=4,
@@ -526,15 +534,17 @@
     else if (name === "Straight Flush") scoring = [...straight,...flush];
     else if (name === "High Card") scoring = ranked.length ? [ranked.reduce((a,b)=>a.rank >= b.rank ? a : b)] : [];
     else scoring = ranked;
-    // Only credit Shortcut for a gap the Crown does not already bridge.
+    // Credit only gaps between cards in the chosen straight.
     let skippedRank;
-    for (let i=1;allowGap && !skippedRank && i<straightRanks.length;i++) {
+    const crownSkips = [];
+    for (let i=1;i<straightRanks.length;i++) {
       for (let rank=straightRanks[i-1]+1;rank<straightRanks[i];rank++) {
-        if (!deckRanks || deckRanks.has(rank)) { skippedRank = rank; break; }
+        if (deckRanks && (!deckRanks.has(rank) || rank === crownSkip)) crownSkips.push(rank);
+        else skippedRank ??= rank;
       }
     }
     return {name,contains,flushSuit,scoring:cards.filter(c=>scoring.includes(c) || c.enhancement === "stone"),
-      ...(skippedRank && {skippedRank})};
+      ...(skippedRank && {skippedRank}),...(crownSkips.length && {crownSkips})};
   }
   const crownRanks = s => ownsPrismatic(s,"hollow_crown") ? new Set(s.deck.map(jokerRules.rankOf)) : null;
   const classify = (s,cards,below,four = hasJoker(s,"Four Fingers"),smeared = hasJoker(s,"Smeared Joker")) =>
@@ -1301,7 +1311,7 @@
     }
   }
   function scorePass(s,ids,cards,hand,echo,glassCandidates = new Set(),primaryName = null) {
-    const {name,skippedRank} = hand;
+    const {name,skippedRank,crownSkips} = hand;
     const contains = primaryName ? classify(s,hand.scoring).contains : hand.contains;
     const gemActivated = !s.playedCount && ownsPrismatic(s,"uncut_gem") && s.ferryman.gemCall === name;
     if (gemActivated) s.levels[name]++;
@@ -1382,6 +1392,8 @@
     mult = HANDS[name].mult + (level-1)*HANDS[name].multStep;
     let money = s.money - balance;
     const steps = [{label:name,text:chips+" chips x "+mult,chips,mult}];
+    if (crownSkips) steps.push({label:ferryman.upgrades.hollow_crown.name,
+      text:"Skipped "+crownSkips.map(rank=>RANKS[rank] || rank).join(", "),chips,mult});
     if (gemActivated) steps.push({label:"The Uncut Gem",text:name+" Lv."+level,chips,mult});
     liveSteps = steps;
     for (const entry of pendingSteps) steps.push(makeFactStep(entry.fact,entry.label,entry.text));
@@ -1542,7 +1554,8 @@
       dispatch(s,"after",handEffects);
       destroyCards(s,broken);
     }
-    return {name,level,baseChips,baseMult,chips,mult,total,money,scoring:[...scoring],suppressed,steps,...(secondary && {primaryTotal,secondary}),
+    return {name,level,baseChips,baseMult,chips,mult,total,money,scoring:[...scoring],suppressed,steps,
+      ...(crownSkips && {crownSkips}),...(secondary && {primaryTotal,secondary}),
       broken:cards.filter(c=>!s.deck.some(card=>card.id===c.id)).map(c=>c.id)};
     } finally {
       scoreFactSink = prevSink;

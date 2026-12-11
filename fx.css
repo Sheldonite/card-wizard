@@ -177,6 +177,7 @@ body span.stat-mult {color:#ff8988;font-weight:700}
 #hand .reorder-preview,#familiars .reorder-preview,.companion-slots .reorder-preview {transition:translate .16s ease-out,transform .16s ease-out;pointer-events:none}
 #hand.is-touch-reordering .touch-drag-source { opacity:0; transition:none }
 body > .playing-card.touch-drag-ghost {
+  left:0; top:0;
   position:fixed; z-index:80; pointer-events:none; user-select:none;
   margin:0; max-height:none; transform:none; translate:none; transition:none;
   outline:2px solid #ffe5a0; outline-offset:1px;

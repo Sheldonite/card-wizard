@@ -2,20 +2,42 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `card-wizard:${encodeURIComponent(scope.href)}:`;
 const cacheName = cachePrefix + release.revision;
+const artCache = cachePrefix + 'art:' + release.artRevision;
+const musicCache = cachePrefix + 'music:' + release.musicRevision;
+const currentCaches = new Set([cacheName, artCache, musicCache]);
 const shell = new URL(release.shell, scope);
 const urlFor = path => new URL(path, scope).href;
 const assets = new Set(release.assets.map(urlFor));
+const art = new Set(release.art.map(urlFor));
 const music = new Set(release.music.map(urlFor));
 const freshRequest = url => new Request(url, { cache: 'reload' });
 
+// Each cache is content-versioned. Resume interrupted installs in small batches.
+async function fillCache(name, urls, batchSize) {
+  const cache = await caches.open(name);
+  const existing = new Set((await cache.keys()).map(request => request.url));
+  const missing = [...urls].filter(url => !existing.has(url));
+  for (let i = 0; i < missing.length; i += batchSize) {
+    try {
+      await cache.addAll(missing.slice(i, i + batchSize).map(freshRequest));
+    } catch (error) {
+      // One unavailable optional song shouldn't block the remaining tracks.
+      if (name !== musicCache) throw error;
+    }
+  }
+}
+
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll([shell.href, ...assets].map(freshRequest))));
+  event.waitUntil(Promise.all([
+    fillCache(cacheName, [shell.href, ...assets], 4),
+    fillCache(artCache, art, 8)
+  ]));
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const versions = await caches.keys();
-    await Promise.all(versions.filter(name => name.startsWith(cachePrefix) && name !== cacheName).map(name => caches.delete(name)));
+    await Promise.all(versions.filter(name => name.startsWith(cachePrefix) && !currentCaches.has(name)).map(name => caches.delete(name)));
     await self.clients.claim();
   })());
 });
@@ -23,9 +45,7 @@ self.addEventListener('activate', event => {
 let warmingMusic;
 self.addEventListener('message', event => {
   if (event.data !== 'cache-soundtrack') return;
-  warmingMusic ??= caches.open(cacheName).then(cache => Promise.allSettled([...music].map(async url => {
-    if (!await cache.match(url)) await cache.add(freshRequest(url));
-  }))).finally(() => { warmingMusic = null; });
+  warmingMusic ??= fillCache(musicCache, music, 1).finally(() => { warmingMusic = null; });
   event.waitUntil(warmingMusic);
 });
 
@@ -33,8 +53,8 @@ async function withRange(response, range) {
   const match = /^bytes=(\d*)-(\d*)$/.exec(range);
   if (!match || (!match[1] && !match[2])) return response;
 
-  const bytes = await response.arrayBuffer();
-  const size = bytes.byteLength;
+  const bytes = await response.blob();
+  const size = bytes.size;
   const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
   const end = match[1] && match[2] ? Math.min(size - 1, Number(match[2])) : size - 1;
   if (start >= size || end < start) {
@@ -50,7 +70,7 @@ async function withRange(response, range) {
 }
 
 async function cacheFirst(request, url, range = null) {
-  const cache = await caches.open(cacheName);
+  const cache = await caches.open(art.has(url) ? artCache : music.has(url) ? musicCache : cacheName);
   const response = await cache.match(url);
   if (!response) return fetch(request);
   return range ? withRange(response, range) : response;
@@ -64,7 +84,7 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate' && (url.pathname === scope.pathname || url.pathname === shell.pathname)) {
     event.respondWith(cacheFirst(request, shell.href));
-  } else if (assets.has(url.href)) {
+  } else if (assets.has(url.href) || art.has(url.href)) {
     event.respondWith(cacheFirst(request, url.href));
   } else if (music.has(url.href)) {
     event.respondWith(cacheFirst(request, url.href, request.headers.get('Range')));

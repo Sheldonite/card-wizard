@@ -532,6 +532,8 @@
     if (!page) {
       if (!layer) return;
       layer.hidden = true;
+      document.documentElement.classList.remove('trial-open');
+      document.body.classList.remove('panel-fullscreen');
       if (focusBefore?.isConnected) focusBefore.focus({preventScroll:true});
       focusBefore = null;
       global.CWWalkthrough?.sync?.({page:'',run:state()});
@@ -594,7 +596,8 @@
     if (!page && now) route(now);
     else if (page) paint(false);
   }
-  function configure(config) { options = config; shell(); sync(); }
+  // The table performs the initial sync after loading settings and the tutorial.
+  function configure(config) { options = config; shell(); }
   function result(kicker,title,body,footer = '') { return {kicker,title,body,footer}; }
   function ferryInvitation(s) {
     const claimed=global.CWFerryman.upgrades[s.ferryman?.upgrade];
@@ -634,11 +637,14 @@
     const view = views[page]?.(s);
     if (!view) return;
     dialog().dataset.page = page;
+    dialog().classList.toggle('has-showcase', Boolean(view.showcase));
     dialog().dataset.packTheme = view.packStageTheme || '';
     dialog().classList.toggle('casting-pack', Boolean(view.castingPack));
     dialog().classList.toggle('constellation-pack', Boolean(view.constellationPack));
     layer.classList.toggle('in-parlor',Boolean(options.wantsLobby?.()));
     layer.classList.toggle('at-verdict',page==='won' || page==='lost');
+    document.documentElement.classList.toggle('trial-open',page==='select');
+    document.body.classList.toggle('panel-fullscreen',layer.classList.contains('in-parlor') || layer.classList.contains('at-verdict'));
     layer.querySelector('.cw-head').innerHTML = '<div><p class="cw-kicker">' + esc(view.kicker) + '</p><h2 id="cw-panel-title">' + esc(view.title) + '</h2></div>' + (view.headerEnd || '') + (isDismissible() ? '<button type="button" class="cw-x" data-cw="close" aria-label="Close panel">×</button>' : '');
     const emblem = {restart:'logo',guide:'grimoire',collection:'orb',career:'blind',settings:'key',profiles:'owl'}[page];
     if (page === 'shop') {
@@ -709,8 +715,8 @@
   function announce(text) { message = text; paint(false); }
   function changed(sound = 'select', sourceRect) {
     options.playSound?.(sound);
-    options.onChange?.();
-    sync();
+    if(options.onChange)options.onChange();
+    else sync();
     options.playFamiliarEvents?.(sourceRect);
   }
   function perform(sourceRect, action, ...args) {
@@ -772,7 +778,7 @@
         ['Draw and discard','Played or discarded cards leave your hand. Draw replacements from the pile until the hand is full or the pile runs out. All deck cards return for the next blind.'],
         ['Stack your familiars','Familiars apply from left to right. Place additive multiplier bonuses before multiplier effects to make the most of both. Drag your familiars to change their order.'],
         ['Spend your winnings','Visit the shop after a blind for familiars, spells, vouchers and boosters. Save cash to earn interest at the end of a round.'],
-        ['Meet the Ferryman','The Ferryman rarely appears at the Small Blind of Ante 2. Tap his portrait above the market to visit his shop, or visit him from the blind. Trade a poker hand from your deck for one permanent Prismatic upgrade. Tap its banner below your hand to see its power.'],
+        ['Meet the Ferryman','The Ferryman visits about 1 in 10 runs, during the Small Blind of one of the last two antes. Visit him from the blind or tap his portrait above the market. Trade a poker hand from your deck for one Prismatic upgrade that lasts the rest of the run. Tap its banner below your hand to see its power.'],
         ['Survive eight antes','Each ante contains a Small Blind, a Big Blind and a Boss Blind with its own rule. Skipping an eligible blind awards its listed bonus. Defeat the eighth boss to win.']
       ];
       const lesson = '<div class="grimoire-lesson"><div class="lesson-hand" aria-hidden="true">'+parlorCard('K','♥','ruby')+parlorCard('K','♣','jade')+'</div><div><b>A pair of kings</b><p>Play two kings together. Both cards score, and your familiar can add its bonus.</p></div></div>';
@@ -942,7 +948,7 @@
     const fixed = Boolean(challenge?.deck);
     const cleared = stakeIds.filter(id => wins[id] > 0);
     const emblem = ({arcane:'grimoire',alchemist:'potion',oracle:'orb'})[deckId] ||
-      (deck.starter?.length ? item(deck.starter[0]).art : 'owl');
+      (deck.emblem ? item(deck.emblem).art : 'owl');
     const art = '<div class="run-deck-art" data-deck="'+esc(deckId)+'" aria-hidden="true"><i></i><i></i><i><img draggable="false" src="' +
       esc(global.CWContent.portrait(emblem)) + '" alt=""></i></div>';
     const record = cleared.length ? '<span class="record-label">Cleared</span>' +
@@ -1433,7 +1439,7 @@
     }).join('');
     return '<section class="companion-rail moon-roost" aria-label="Shop inventory">'+
       '<div class="moon-roost-title"><h3>Your familiars</h3><small class="moon-capacity" aria-label="'+count+' of '+cap.familiars+' familiar slots occupied">'+count+' / '+cap.familiars+'</small></div>'+
-      '<div class="companion-slots" style="--intervals:'+Math.max(1,total-1)+'">'+slots+'</div>'+
+      '<div class="companion-slots'+(count<total?' has-open-slots':'')+'" style="--intervals:'+Math.max(1,total-1)+'">'+slots+'</div>'+
       '<div class="moon-spell-title"><h3>Your spells</h3><small>'+s.consumables.length+' / '+cap.consumables+' stored</small></div>'+
       '<div class="moon-spell-slots">'+spellSlots+'</div>'+marketPurse(s.money)+'</section>';
   }
@@ -1788,7 +1794,7 @@
     const pngBtn = image ? button('download-share-png',verdictImageLabel(image),'','',!image.ready) : '';
     const actions=button('replay','Play Again','verdict-play')+copyBtn+pngBtn+button('show-menu','Main Menu')+
       (won && !s.challengeId?button('endless','Continue Endless','verdict-endless'):'');
-    return result('Ante '+s.ante+'  /  Round '+s.round,won?'You won!':'You lost',crest+summary+stats+showcase,actions);
+    return {...result('Ante '+s.ante+'  /  Round '+s.round,won?'You won!':'You lost',crest+summary+stats+showcase,actions),showcase:Boolean(showcase)};
   }
   const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
 
@@ -1909,8 +1915,8 @@
       if (picker || action==='pick') { targets=[]; detail=''; }
       else if (pack && d.maxTargets) targets=[];
       if (picker) close();
-      options.onChange?.(false);
-      sync();
+      if(options.onChange)options.onChange(false);
+      else sync();
       options.playFamiliarEvents?.(origin);
     }
   }
@@ -2155,13 +2161,13 @@
     if(name==='show-menu') {
       restartDeck='';
       if (options.wantsLobby?.()) { backStack.length=0; return route('lobby'); }
-      if (options.showMenu) { options.showMenu(); return sync(); }
+      if (options.showMenu) return options.showMenu();
       return open('lobby');
     }
     if(name==='continue-run') {
       restartDeck='';
       backStack.length=0;
-      if(options.continueRun) { options.continueRun(); sync(); }
+      if(options.continueRun) options.continueRun();
       else route(readPhase(s));
       return;
     }
@@ -2194,7 +2200,6 @@
       restartSeed='';
       restartDeck='';
       backStack.length=0;
-      sync();
       return;
     }
     if(name==='use-item') {

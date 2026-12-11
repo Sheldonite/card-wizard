@@ -360,8 +360,8 @@
     min-height: 40px;
   }
 
-  .table-column:has(.cw-walkthrough[data-placement="inline"]:not([hidden])) #hand:not(:has([aria-pressed="true"])),
-  .table-column:has(.cw-walkthrough[data-placement="inline"]:not([hidden])):has(#hand [aria-pressed="true"]) .action-btn.play {
+  .table-column:not(.has-selection):has(.cw-walkthrough[data-placement="inline"]:not([hidden])) #hand,
+  .table-column.has-selection:has(.cw-walkthrough[data-placement="inline"]:not([hidden])) .action-btn.play {
     outline: 2px solid #f2cc7e;
     outline-offset: 3px;
     border-radius: 6px;

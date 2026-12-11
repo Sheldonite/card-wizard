@@ -379,9 +379,10 @@
   }
   function selectedInPlayOrder(){return currentHand.filter(c=>selected.has(c.id)).map(c=>c.id);}
   function handTitleMarkup(hand){
-    return esc(hand.name)+' <span class="cast-hand-level">· Level '+esc(hand.level)+'</span>';
+    return esc(hand.name)+' <span class="cast-hand-level"><span class="level-dot">· </span>Level '+esc(hand.level)+'</span>';
   }
-  function renderSelection(){
+  let lastPrompt, promptNode;
+  function renderSelection(refreshRail=false){
     if(swipePreviewFrame){
       cancelAnimationFrame(swipePreviewFrame);
       swipePreviewFrame=0;
@@ -389,28 +390,32 @@
     const selectedIds=selectedInPlayOrder();
     const hasDebt=selected.has(CW.IOU);
     document.querySelector('[data-action="play"]').disabled=busy || run.phase!=='play' || hasDebt;
-    renderPrismaticRail(selectedIds);
-    const view=selected.size?CW.preview(run,selectedIds):null;
+    const view=selected.size && !hasDebt?CW.preview(run,selectedIds):null;
+    if(refreshRail || ['fifth_reflection','hollow_crown'].includes(run.ferryman?.upgrade))renderPrismaticRail(selectedIds,view);
     const baseHand=view && CW.HANDS?.[view.name];
     const baseLv=view ? Math.max(1,view.level ?? run.levels?.[view.name] ?? 1) : 1;
     const baseChips=view ? (view.baseChips ?? (baseHand ? baseHand.chips + (baseLv - 1) * baseHand.chipStep : null)) : null;
     const baseMult=view ? (view.baseMult ?? (baseHand ? baseHand.mult + (baseLv - 1) * baseHand.multStep : null)) : null;
     if(baseChips!=null && baseMult!=null){
       const chipsText=compact(baseChips), multText=compact(baseMult);
-      $('chips').textContent=chipsText;
-      $('mult').textContent=multText;
-      $('chips').style.setProperty('--score-digits',chipsText.length);
-      $('mult').style.setProperty('--score-digits',multText.length);
+      setCounter($('chips'),chipsText);
+      setCounter($('mult'),multText);
     }else{
       $('chips').textContent=$('mult').textContent='\u2014';
       for(const id of ['chips','mult']) $(id).style.removeProperty('--score-digits');
     }
-    $('selected-count').innerHTML=Array.from({length:5},(_,i)=>'<i class="pick-slot'+(i<selected.size?' filled':'')+'" aria-hidden="true"></i>').join('')+'<span class="visually-hidden">'+selected.size+' of 5 selected</span>';
+    const count=$('selected-count');
+    if(!count.firstElementChild)count.innerHTML='<i class="pick-slot" aria-hidden="true"></i>'.repeat(5)+'<span class="visually-hidden"></span>';
+    for(let i=0;i<5;i++)count.children[i].classList.toggle('filled',i<selected.size);
+    count.lastElementChild.textContent=selected.size+' of 5 selected';
     const clearBtn=document.querySelector('[data-action="clear-selection"]');
     if(clearBtn)clearBtn.hidden=busy || selected.size===0 || run.phase!=='play';
     const area=$('cast-prompt');
     area.classList.remove('scoring');
     let prompt=view ? '<h3>'+handTitleMarkup(view)+'</h3>' : '';
+    if(view && !view.blocked && !run.playtest && baseChips!=null && baseMult!=null){
+      prompt+='<div class="hand-base" aria-hidden="true">'+compact(baseChips)+' <span>×</span> '+compact(baseMult)+'</div>';
+    }
     if(hasDebt)prompt='<h3>Repay the IOU</h3><p>Discard your selection to free the slot.</p>';
     if(view?.secondary)prompt+='<p>'+esc(view.name)+' + '+esc(view.secondary.name)+'</p>';
     const warning=selected.size ? CW.selectionWarning?.(run,selectedIds) : null;
@@ -426,9 +431,16 @@
         prompt+='<p class="practice-hint">'+esc(hint)+'</p>';
       }
     }
-    area.innerHTML=prompt || '<div class="cast-ornament">'+icon('cards')+'</div><h3>Pick up to 5</h3>';
+    if(prompt!==lastPrompt || area.firstChild!==promptNode){
+      area.innerHTML=prompt || '<div class="cast-ornament">'+icon('cards')+'</div><h3>Pick up to 5</h3>';
+      lastPrompt=prompt;
+      promptNode=area.firstChild;
+    }
+    hand.closest('.table-column').classList.toggle('has-selection',selected.size>0);
     for(const card of $('hand').children){
       const id=card.dataset.card;
+      const pressed=String(selected.has(id));
+      if(card.getAttribute('aria-pressed')!==pressed)card.setAttribute('aria-pressed',pressed);
       card.classList.toggle('will-score',!!view?.scoring?.includes(id));
       card.querySelector('.boss-partial')?.remove();
       const part=view?.suppressed?.[id];
@@ -438,12 +450,15 @@
           '<span class="boss-partial" aria-label="'+note+'" title="'+note+'">&times;</span>');
       }
     }
-    for(const card of $('hand').children) card.setAttribute('aria-pressed',String(selected.has(card.dataset.card)));
-    const willProc=new Set(selected.size && run.phase==='play' ? (CW.matchingFamiliars?.(run,selectedIds) || []) : []);
+    const willProc=new Set(view && run.familiars.length ? (CW.matchingFamiliars?.(run,selectedIds) || []) : []);
     for(const slot of $('familiars').querySelectorAll('[data-item]')){
       slot.classList.toggle('will-proc',Boolean(slot.dataset.item && willProc.has(slot.dataset.item)));
     }
     updateOrderTools();
+  }
+  function setCounter(node,text){
+    if(node.textContent!==text)node.textContent=text;
+    if(node.style.getPropertyValue('--score-digits')!==String(text.length))node.style.setProperty('--score-digits',text.length);
   }
   function updateOrderTools(){
     const i=currentHand.findIndex(c=>c.id===orderCardId);
@@ -466,7 +481,7 @@
     $('hand-count').textContent=currentHand.length+' / '+CW.handSize(run);
     document.querySelectorAll('[data-sort]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.sort===(run.cardOrderMode || prefs.sort))));
   }
-  function renderPrismaticRail(ids){
+  function renderPrismaticRail(ids,view){
     const rail=$('prismatic-rail'), ferry=run.ferryman;
     const upgrade=window.CWFerryman.upgrades[ferry?.upgrade];
     const atMerchant=window.CWFerryman.docked(run) && !upgrade;
@@ -481,6 +496,11 @@
     const river=ferry.riverId && run.deck.find(card=>card.id===ferry.riverId);
     let action='';
     switch(ferry.upgrade){
+      case 'hollow_crown': {
+        const skips=view?.crownSkips;
+        action=!skips?'1 free skip':skips.length>3?'Skipping '+skips.length+' ranks':'Skipping '+skips.map(rankText).join(', ');
+        break;
+      }
       case 'borrowed_tomorrows':
         action=ferry.iouHeld?'Discard the IOU':ferry.iouIndex!=null?'IOU in draw pile':CW.borrowChoices(run).length?'Peek at the draw':ferry.borrowed?'Repaid':'Draw pile empty';
         break;
@@ -500,13 +520,24 @@
   function shortCard(c){
     return c.enhancement==='stone'?'Stone':rankText(c.rank)+({S:'♠',C:'♣',H:'♥',D:'♦'})[c.suit];
   }
-  function render(shouldSave=true){
-    CWP.dismissPreview();
-    CWP.dismissSell();
+  function renderRoundScore(){
+    const score=compact(run.score);
+    $('round-score').textContent=score;
+    // The portrait scoreboard fits both values on one line, including endless runs.
+    document.querySelector('.side').style.setProperty('--tally-length',score.length+compact(run.target).length+2);
+  }
+  function renderTable(){
+    // Read scroll positions before any writes can force a fresh layout.
+    const familiarRail=$('familiars'), spellRail=$('spells'), grimCov=$('grimoire-covenants');
+    const sameRun=observedRun===run;
+    const familiarScroll=sameRun ? familiarRail.scrollLeft : 0;
+    const spellScroll=sameRun ? spellRail.scrollLeft : 0;
+    const covenantScroll=sameRun && grimCov ? grimCov.scrollLeft : 0;
     const info=CW.blindInfo(run), capacity=CW.capacity(run);
     selected.forEach(id=>{if(!(id===CW.IOU && run.ferryman?.iouHeld) && !run.hand.some(c=>c.id===id))selected.delete(id);});
     $('blind-name').textContent=info.name;$('blind-type').textContent=['Opening blind','Second blind','Boss blind'][run.blind];$('blind-token').className=['','big','boss'][run.blind];
     $('practice-tools').hidden=!run.playtest;
+    document.querySelector('.side').classList.toggle('campaign',!run.playtest);
     if(run.playtest){
       const deal=CWPlaytest.getDeal?.(run.playtest);
       $('blind-type').textContent=deal?.puzzle ? (deal.difficulty ? deal.difficulty+' Puzzle' : 'Arcane Puzzle') : deal?.sandbox ? 'Familiar Sandbox' : 'Practice deal';
@@ -517,7 +548,7 @@
     $('target').textContent=compact(run.target);$('reward').textContent='$'+info.reward;
     $('boss-rule').hidden=run.blind!==2;$('boss-rule').textContent=run.blind===2?info.description:'';
     if(run.blind===2) window.CWContent.colorStats($('boss-rule'));
-    $('round-score').textContent=compact(run.score);$('score-progress').style.width=Math.min(100,100*run.score/run.target)+'%';
+    renderRoundScore();$('score-progress').style.width=Math.min(100,100*run.score/run.target)+'%';
     const progress=$('score-progress').parentElement;progress.setAttribute('aria-valuemax',run.target);progress.setAttribute('aria-valuenow',Math.min(run.score,run.target));
     $('hands').textContent=run.hands;$('discards').textContent=run.discards;$('money').textContent='$'+num(run.money);
     $('ante').textContent=run.ante;$('round').textContent=run.round;
@@ -527,24 +558,16 @@
     $('deck-name').textContent=[deck,stake].filter(Boolean).join(' · ');
     const modePrefix=run.dailyKey?'Daily · ':run.grimoireMode?'Grimoire · ':'';
     $('run-status').textContent=showLobby?'Main menu':run.playtest?'Familiar playtest':modePrefix+(['lost','won'].includes(run.phase)?'Run complete':run.phase==='shop'?'At market':'Run active');
-    const familiarRail=$('familiars'), spellRail=$('spells');
-    const sameRun=observedRun===run;
-    const familiarScroll=sameRun ? familiarRail.scrollLeft : 0;
-    const spellScroll=sameRun ? spellRail.scrollLeft : 0;
     trackFamiliarUpgrades();
     familiarRail.innerHTML=itemSlots('familiars',capacity.familiars);
     spellRail.innerHTML=itemSlots('consumables',capacity.consumables);
     window.CWTacticalHud?.decorateRoost?.(familiarRail, run, { enabled: prefs.roostHints !== false });
-    familiarRail.scrollLeft=familiarScroll;
-    spellRail.scrollLeft=spellScroll;
     $('familiar-count').textContent=run.familiars.length+' / '+capacity.familiars;$('spell-count').textContent=run.consumables.length+' / '+capacity.consumables;describeFamiliar(run.familiars[0]);
-    const grimCov=$('grimoire-covenants'), grimCurse=$('grimoire-curse'), grimBrew=$('grimoire-brew');
+    const grimCurse=$('grimoire-curse'), grimBrew=$('grimoire-brew');
     if(grimCov){
-      const covenantScroll=sameRun ? grimCov.scrollLeft : 0;
       const html=window.CWGrimoire?.renderCovenantBar?.(run) || '';
       grimCov.innerHTML=html;
       grimCov.hidden=!html;
-      grimCov.scrollLeft=covenantScroll;
     }
     if(grimCurse){
       const html=run.phase==='play' ? (window.CWGrimoire?.renderActiveCurseBadge?.(run) || '') : '';
@@ -573,7 +596,22 @@
     renderHand();
     document.querySelector('[data-action="play"]').disabled=busy || run.phase!=='play';
     document.querySelector('[data-action="discard"]').disabled=busy || run.phase!=='play' || run.discards<=0;
-    renderSelection();
+    renderSelection(true);
+    familiarRail.scrollLeft=familiarScroll;
+    spellRail.scrollLeft=spellScroll;
+    if(grimCov)grimCov.scrollLeft=covenantScroll;
+  }
+  const phoneLayout=matchMedia('(max-width:760px), (orientation:landscape) and (max-width:1050px) and (max-height:500px)');
+  const menuCoversTable=()=>run.phase==='shop' || run.phase==='select';
+  phoneLayout.addEventListener('change',()=>{
+    if(!phoneLayout.matches && !showLobby && menuCoversTable())renderTable();
+  });
+  function render(shouldSave=true){
+    CWP.dismissPreview();
+    CWP.dismissSell();
+    // Full-screen menus own their inventory and never expose the table underneath.
+    if(showLobby || (phoneLayout.matches && menuCoversTable()))trackFamiliarUpgrades();
+    else renderTable();
     if(shouldSave)save();
     const atTable = !showLobby && (run.phase === 'select' || run.phase === 'play');
     const bossFight = run.phase === 'play' && run.blind === 2;
@@ -825,13 +863,19 @@
     if(discarding && !moving)return [];
     const count = ids.length;
     const laneWidth = lane?.clientWidth || 0;
-    const width = lane ? Math.max(15, Math.min(74, lane.clientHeight * .55, laneWidth / (1 + (count - 1) * .53))) : 0;
+    const laneHeight=lane?.clientHeight || 0;
+    const width = lane ? Math.max(15, Math.min(74, laneHeight * .55, laneWidth / (1 + (count - 1) * .53))) : 0;
     const spread = Math.min(width + 4, (laneWidth - width) / Math.max(1, count - 1));
     const rowWidth = width + (count - 1) * spread;
+    // Measure the whole deal before inserting any floating cards.
+    const pile=discarding && document.querySelector('[data-action="discard"]').getBoundingClientRect();
+    const destination=!discarding && moving && lane.getBoundingClientRect();
+    const sources=ids.map(id=>nodes.find(node=>node.dataset.card===String(id)));
+    const starts=sources.map(node=>node?.getBoundingClientRect());
     return ids.map((id,i)=>{
-      const source = nodes.find(node=>node.dataset.card === String(id));
+      const source = sources[i];
       if(!source || (!lane && !moving)) return null;
-      const start = source.getBoundingClientRect();
+      const start = starts[i];
       const ghost = source.cloneNode(true);
       ghost.removeAttribute('data-card');
       ghost.removeAttribute('aria-pressed');
@@ -845,7 +889,6 @@
       if(discarding){
         Object.assign(ghost.style,{left:start.left+'px',top:start.top+'px',height:start.height+'px',width:start.width+'px',maxHeight:'none',transform:'none'});
         document.body.append(ghost);
-        const pile=document.querySelector('[data-action="discard"]').getBoundingClientRect();
         const dx=pile.left+pile.width/2-start.left-start.width/2;
         const dy=pile.top+pile.height/2-start.top-start.height/2;
         animation=ghost.animate([
@@ -856,11 +899,12 @@
       }else{
         const height = width / .707;
         ghost.classList.add('cw-fx-card');
-        Object.assign(ghost.style,{left:((laneWidth-rowWidth)/2+i*spread)+'px',top:((lane.clientHeight-height)/2)+'px',height:height+'px',width:width+'px',zIndex:String(i+1)});
+        const left=(laneWidth-rowWidth)/2+i*spread, top=(laneHeight-height)/2;
+        Object.assign(ghost.style,{left:left+'px',top:top+'px',height:height+'px',width:width+'px',zIndex:String(i+1)});
         ghost.style.setProperty('--fx-rank',Math.max(8,width*.29)+'px');
         lane.append(ghost);
         if(moving){
-          const end = ghost.getBoundingClientRect();
+          const end={left:destination.left+left,top:destination.top+top,width,height};
           const flyFrom = 'translate('+(start.left-end.left)+'px,'+(start.top-end.top)+'px) scale('+(start.width/end.width)+','+(start.height/end.height)+')';
           animation = ghost.animate([{transform:flyFrom},{transform:'none'}],{duration:fxTime(195),delay:fxTime(i*12),easing:'cubic-bezier(.2,.77,.3,1)',fill:'backwards'});
         }
@@ -982,10 +1026,10 @@
       const singleHandClear=cleared && result.total>=blindTarget;
       const rewardsHoldMs=moving?2000:450;
       const count=(chips,mult)=>{
-        chipText.textContent=$('chips').textContent=compact(chips);
-        multText.textContent=$('mult').textContent=compact(mult);
-        $('chips').style.setProperty('--score-digits',chipText.textContent.length);
-        $('mult').style.setProperty('--score-digits',multText.textContent.length);
+        chipText.textContent=compact(chips);
+        multText.textContent=compact(mult);
+        setCounter($('chips'),chipText.textContent);
+        setCounter($('mult'),multText.textContent);
         equation.style.setProperty('--fx-digits',chipText.textContent.length+multText.textContent.length+2);
       };
       $('hands').textContent=run.hands;
@@ -1125,7 +1169,7 @@
         equation.style.setProperty('--fx-digits',handTotal.length);
       }
       receipt.classList.toggle('cw-fx-cleared',cleared);
-      $('round-score').textContent=compact(run.score);
+      renderRoundScore();
       $('score-progress').style.width=Math.min(100,100*run.score/run.target)+'%';
       $('score-progress').parentElement.setAttribute('aria-valuenow',Math.min(run.score,run.target));
       if(moving){
@@ -1159,8 +1203,9 @@
         if(discarding && moving){
           const deck=document.querySelector('.deck-art').getBoundingClientRect();
           const incoming=[...$('hand').children].filter(node=>!held.has(node.dataset.card));
+          const positions=incoming.map(node=>node.getBoundingClientRect());
           incoming.forEach((node,i)=>{
-            const slot=node.getBoundingClientRect();
+            const slot=positions[i];
             node.animate([
               {translate:(deck.left-slot.left)+'px '+(deck.top-slot.top)+'px',scale:'.4',rotate:'14deg',opacity:0},
               {opacity:1,offset:.28},
@@ -1259,14 +1304,15 @@
   function positionHeldCard(state,x,y){
     const ghost=state.ghost;
     if(!ghost)return;
-    ghost.style.left=Math.max(4,Math.min(innerWidth-state.ghostWidth-4,x-state.ghostWidth/2))+'px';
-    ghost.style.top=Math.max(4,Math.min(innerHeight-state.ghostHeight-4,y-state.ghostHeight-16))+'px';
+    const left=Math.max(4,Math.min(state.viewportWidth-state.ghostWidth-4,x-state.ghostWidth/2));
+    const top=Math.max(4,Math.min(state.viewportHeight-state.ghostHeight-4,y-state.ghostHeight-16));
+    ghost.style.transform='translate3d('+left+'px,'+top+'px,0)';
   }
   function markDropSlot(state){
-    const slot=state.slots[state.to], target=state.cards[state.to];
+    const slot=state.slots[state.to];
     Object.assign(state.marker.style,{
-      left:(slot.x-target.offsetWidth/2)+'px',top:(slot.y-target.offsetHeight/2)+'px',
-      width:target.offsetWidth+'px',height:target.offsetHeight+'px'
+      left:(slot.x-slot.width/2)+'px',top:(slot.y-slot.height/2)+'px',
+      width:slot.width+'px',height:slot.height+'px'
     });
   }
   function liftTouchCard(state){
@@ -1285,8 +1331,11 @@
     state.ghost.inert=true;
     state.ghost.tabIndex=-1;
     state.ghost.classList.add('touch-drag-ghost');
-    state.ghostWidth=Math.max(44,Math.round(card.offsetWidth*1.12));
-    state.ghostHeight=Math.round(state.ghostWidth*card.offsetHeight/card.offsetWidth);
+    state.viewportWidth=innerWidth;
+    state.viewportHeight=innerHeight;
+    const slot=state.slots[state.from];
+    state.ghostWidth=Math.max(44,Math.round(slot.width*1.12));
+    state.ghostHeight=Math.round(state.ghostWidth*slot.height/slot.width);
     state.ghost.style.width=state.ghostWidth+'px';
     state.ghost.style.height=state.ghostHeight+'px';
     positionHeldCard(state,state.clientX,state.clientY);
@@ -1301,11 +1350,13 @@
     haptic('select');
   }
   function cardAtPoint(cards,clientX,clientY){
-    const handBox=hand.getBoundingClientRect();
+    // Use stable hit areas throughout a swipe, even as selected cards lift.
+    const handBox=drag.handBox ??= hand.getBoundingClientRect();
+    const boxes=drag.hitBoxes ??= cards.map(card=>card.getBoundingClientRect());
     if(clientY<handBox.top-48 || clientY>handBox.bottom+48)return null;
     let fallback=null, bestDist=Infinity;
     for(let i=cards.length-1;i>=0;i--){
-      const box=cards[i].getBoundingClientRect();
+      const box=boxes[i];
       if(clientX>=box.left && clientX<=box.right && clientY>=box.top-24 && clientY<=box.bottom+24){
         return {el:cards[i],index:i};
       }
@@ -1395,6 +1446,7 @@
     const cards=[...card.parentElement.children].filter(el=>el.matches(movable+', .familiar-slot'));
     if(cards.length<2 && !touchHand)return;
     const slots=cards.map(el=>({
+      width:el.offsetWidth,height:el.offsetHeight,
       x:el.offsetLeft+el.offsetWidth/2, y:el.offsetTop+el.offsetHeight/2,
       rotation:el.style.getPropertyValue('--rot'), arc:el.style.getPropertyValue('--arc')
     }));

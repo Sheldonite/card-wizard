@@ -1,5 +1,5 @@
 /* The painted room stays behind the menus that belong to the title screen. */
-body:has(.in-parlor:not([hidden])), body:has(.at-verdict:not([hidden])) {overflow:hidden}
+body.panel-fullscreen {overflow:hidden}
 .cw-backdrop.in-parlor {
   background:linear-gradient(#0e091e9c,#110a20c9), var(--art-parlor) center/cover;
   backdrop-filter:none;

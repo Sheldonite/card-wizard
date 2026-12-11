@@ -1,0 +1,412 @@
+.hand-base {display:none}
+/* Illustrated phone edition. Keep the original play controls and card skins. */
+@media (max-width: 600px) and (orientation: portrait) {
+  :root {
+    --moon-type: Georgia, "Times New Roman", serif;
+    --moon-ink: #211020;
+    --moon-paper: #fff2d8;
+    --moon-edge: #c19356;
+    --moon-panel: linear-gradient(145deg,#371f3deb,#170e22f5);
+    --moon-button: linear-gradient(170deg,#fff3a3,#ffda57 52%,#f8b337);
+  }
+  .game, .cw-backdrop { --pixel: var(--moon-type) }
+  .cw-backdrop.in-parlor {
+    background: linear-gradient(#170c1d4d,#120917bc),url("assets/observatory.webp") center top / auto 50% no-repeat,#140a19;
+  }
+  .cw-backdrop .cw-dialog:not([data-page=lobby],[data-page=payout],[data-page=won],[data-page=lost]) {
+    border-color: var(--moon-edge);
+    background: radial-gradient(ellipse at top,#45244680,transparent 75%),#190f22;
+  }
+  .cw-dialog .cw-head h2, .cw-dialog .cw-subheading {
+    color: var(--moon-paper);
+    font-family: var(--moon-type);
+    letter-spacing: -.035em;
+    text-shadow: 0 2px 5px #120717;
+  }
+  .cw-dialog .cw-head .cw-kicker { color:#f9cd7d; letter-spacing:.16em }
+  .cw-dialog .cw-footer { border-color:#a67b4e; background-color:#1b1024 }
+  .cw-dialog .cw-btn:not(.cw-primary,.cw-danger,.parlor-play):enabled {
+    border-color:#b58858;
+    color: var(--moon-paper);
+  }
+  .cw-backdrop .cw-dialog .cw-btn.cw-primary:enabled,
+  .cw-backdrop .cw-dialog .parlor-play,
+  .game .action-bar .action-btn.play {
+    background: var(--moon-button);
+    border: 1px solid #ffec90;
+    border-radius: 22px;
+    box-shadow: inset 0 0 0 3px #ffdc6b,inset 0 0 0 4px #94602d,0 3px 0 #854725,0 5px 12px #0d071759;
+    color: var(--moon-ink);
+    text-shadow:none;
+  }
+
+  /* The painting fills the space above the deck selector. Its cat still deals. */
+  .in-parlor .cw-dialog[data-page=lobby] .cw-body {
+    background: radial-gradient(ellipse at 50% 60%,#361c39,#120915 80%);
+    padding-top:env(safe-area-inset-top);
+  }
+  .parlor-hero .parlor-logo { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  .cw-body .parlor-scene {
+    position:relative;
+    flex: 1 0 135px;
+    order:-1;
+    z-index:0;
+    inset:auto;
+    width:100%;
+    margin:0;
+  }
+  .parlor-scene .parlor-painting {
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    transform:none;
+    background:url("assets/cat-cover.webp") center 8% / cover no-repeat;
+  }
+  .cw-body .parlor-scene::after { background:linear-gradient(transparent 87%,#210f27); pointer-events:none }
+  .parlor-painting .dealer-window { left:30%; top:36%; width:49%; height:55% }
+  .parlor-painting .dealer-cat-canvas, .parlor-painting .parlor-candle-glow { visibility:hidden }
+  .parlor-painting .parlor-lantern { left:3%;top:57%;width:21% }
+  .parlor-painting .dealer-hand { left:43%;top:59%;width:14% }
+  .parlor-painting .dealer-call { left:50%;top:80%;border-radius:12px;z-index:1 }
+  .cw-body .parlor-hero { margin:0 auto; flex:none; padding:4px 16px max(8px,env(safe-area-inset-bottom)) }
+  .parlor-hero .deck-carousel {
+    border:1px solid #c3985f;
+    background:var(--moon-panel);
+    border-radius:15px;
+    padding-block:4px;
+    margin-bottom:10px;
+  }
+  .parlor-hero .deck-slide { grid-template-columns:50px 1fr }
+  .parlor-hero .deck-caption h3 { font: bold 20px/1 var(--moon-type);margin:2px 0;color:var(--moon-paper) }
+  .parlor-hero .deck-folio { color:#eec58b }
+  .parlor-hero .parlor-actions { gap:9px }
+  .parlor-hero .parlor-actions .parlor-play {
+    font: bold clamp(20px,6vw,27px)/1 var(--moon-type);
+    text-transform:uppercase;
+    letter-spacing:.055em;
+    min-height:clamp(50px,7.6dvh,72px);
+  }
+  .parlor-hero .parlor-play::before, .parlor-hero .parlor-play::after {
+    position:absolute;content:"✦";font:20px var(--moon-type);
+  }
+  .parlor-hero .parlor-play::before { left:20px }
+  .parlor-hero .parlor-actions .parlor-secondary {
+    border:1px solid #e2b76d;
+    border-radius:14px;
+    font:600 15px/1.1 var(--sans);
+    background:linear-gradient(#351e38,#211129);
+    min-height:clamp(44px,6.8dvh,64px);
+  }
+  .parlor-actions:has([data-cw=continue-run]) :is([data-value=restart],[data-value=playtest]) {grid-column:auto;grid-row:2}
+  .parlor-hero .parlor-actions [data-cw^=start-daily] {color:#f6deb0}
+  .parlor-hero .parlor-links { grid-template-columns:1.2fr 1fr 1fr .7fr;border-color:#ad855d }
+  .parlor-hero .parlor-links .cw-btn {font-size:12px;line-height:1.2;padding:2px;white-space:normal}
+  .parlor-hero .resume-detail {color:#e7cda6;font-size:12px}
+
+  /* Moonlit table */
+  .game {
+    background: url("assets/observatory.webp") center calc(36px + env(safe-area-inset-top)) / 100% auto no-repeat,#130916;
+  }
+  .game .mast { border:0;background:linear-gradient(#130916 72%,transparent) }
+  .game .wordmark {font: bold clamp(16px,5vw,24px)/1 var(--moon-type);letter-spacing:-.05em;text-shadow:0 2px 4px #080210}
+  .game .wordmark em {color:#ffde90}
+  .game .header-tools button, .game .score-ledger-btn, .game .felt-foot .sort button:not([aria-pressed=true]) {
+    background:#1a0e22de;
+    color:#ffe6b1;
+    border:1px solid #bc8c57;
+    border-radius:50px;
+    box-shadow:0 2px 5px #0e061775;
+  }
+  .game .side .run-box {
+    justify-self:center;
+    border-radius:20px;
+    padding:2px 12px;
+    color:#ffdfa5;
+    background:#190c20e0;
+  }
+  .game .side :is(.score-box,.blind-box), .game .inventory-strip {
+    background:var(--moon-panel);
+    border:1px solid #aa8051;
+    border-radius:14px;
+    box-shadow: inset 0 0 0 3px #140b1d55,0 3px 6px #11061980;
+  }
+  .game .blind-identity h2, .game .round-score, .game #target {color:var(--moon-paper);text-shadow:0 2px 2px #140914}
+  .game .side .round-score {font-family:var(--moon-type);font-variant-numeric:tabular-nums}
+  .game .side .progress {background:#180e1b;border:1px solid #c7a06c;border-radius:9px;height:7px}
+  .game .side #score-progress {background:linear-gradient(#d8ed92,#70a354)}
+  .game .resource-box { background:none; border:none; box-shadow:none }
+  .game .side .resource-box > div {border:1px solid #a47c4f;border-radius:20px;background:#211025e8}
+  .game .inventory-strip .slot-title h2 {font: bold 14px/1 var(--moon-type);color:#ffdf9c;letter-spacing:0;text-transform:none}
+  .game .felt {
+    background:#321533 url("assets/velvet.webp") center/100% 100%;
+    border:1px solid #b98c54;
+    border-radius:18px;
+    box-shadow:inset 0 0 20px #0d061660;
+  }
+  .felt .arcane-seal,.felt .felt-thread,.felt .corner {opacity:0}
+  .game .felt .cast-prompt h3 {
+    color:var(--moon-paper);
+    font-family:var(--moon-type);
+    letter-spacing:-.025em;
+    text-shadow:0 2px 5px #120915;
+  }
+  .game #hand .playing-card[aria-pressed=true] {
+    box-shadow:0 0 0 2px #deffa4,0 0 14px 3px #baff8aa6,0 5px 8px #11051580;
+  }
+  .game .action-bar .action-btn {font:bold clamp(16px,5vw,23px)/1 var(--moon-type);letter-spacing:-.02em}
+  .game .felt-foot .sort button[aria-pressed=true] { border-radius:22px;background:#674367;color:#fff1cf }
+  .game .action-bar .discard {
+    background:linear-gradient(#3a1830,#1f101d);
+    color:#ff9a89;
+    border:2px solid #fa826d;
+    border-radius:22px;
+    box-shadow:inset 0 0 0 3px #321220,inset 0 0 0 4px #a04d53,0 3px #743344;
+  }
+  @container (min-height: 285px) {
+    .game .felt .cast-hand-level .level-dot {display:none}
+    .game .felt .cast-prompt h3 {font-size:clamp(24px,7.5vw,34px)}
+    .game .felt .cast-hand-level {display:block;margin:4px auto;font:600 14px var(--sans);color:#f6cd8a}
+    .game #hand .playing-card {aspect-ratio:1/2}
+  }
+}
+
+
+/* The blind's reward and target stay live on top of the engraved paper. */
+@media (max-width:600px) and (orientation:portrait) {
+  .cw-backdrop .cw-dialog[data-page=select] {
+    background: url("assets/observatory.webp") center top/100% auto no-repeat, url("assets/velvet.webp") center bottom/100% 85% no-repeat,#130916;
+  }
+  .cw-backdrop .cw-dialog[data-page=select] .cw-head {
+    background:linear-gradient(90deg,#15081dec,transparent);
+    border:0;
+  }
+  .cw-dialog[data-page=select] .cw-head h2 {font-size:clamp(24px,7.6vw,36px)}
+  .cw-dialog[data-page=select] .trial-nav { padding:0 5px;align-items:center }
+  .trial-nav:before {content:"✦  ☾  ✦";color:#f9cd7d;letter-spacing:.15em}
+  .trial-nav button:first-child {order:-1}
+  .cw-dialog .trial-nav .cw-btn {border-radius:26px;background:#1b0c23bd}
+  .cw-dialog:is([data-page=select],[data-page=shop]) .companion-rail {
+    background:linear-gradient(120deg,#190d21ed,#301932e6);
+    border:1px solid #af8555;
+    border-radius:16px;
+  }
+  .cw-dialog[data-page=select] .blind-board .blind-ticket {
+    border:1px solid #c89247;
+    outline:none;
+    border-radius:18px;
+    box-shadow:0 6px 9px #15071cb8;
+    background:linear-gradient(#421c43,#1b0c21);
+  }
+  .cw-dialog[data-page=select] .blind-board .blind-ticket.current {box-shadow:0 0 0 2px #ffe3a5,0 5px 12px #150518}
+  .cw-dialog[data-page=select] .blind-ticket header {
+    background:transparent;
+    font:bold clamp(21px,6.8vw,32px)/1 var(--moon-type);
+    color:#fff0d5;
+    letter-spacing:-.04em;
+  }
+  .cw-dialog[data-page=select] .blind-board .blind-actions {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    width:100%;
+    padding:6px 2px 0;
+  }
+  .cw-dialog[data-page=select] .blind-actions .cw-btn {font:bold 16px var(--moon-type);border-radius:19px}
+  .cw-dialog[data-page=select] .blind-actions [data-cw=skip] {background:#2d1832}
+  .cw-dialog[data-page=select] .blind-prize {
+    background:#495026;
+    color:#fff2cf;
+    padding:4px 20px;
+    border:2px solid #e9b762;
+    border-radius:22px;
+    text-shadow:none;
+    font:bold 17px var(--moon-type);
+  }
+  .cw-dialog[data-page=select] .blind-prize:before {content:"REWARD  ";font:700 11px var(--sans);letter-spacing:.1em}
+  .cw-dialog[data-page=select] .blind-goal:before {
+    content:"TARGET";
+    display:block;
+    font:700 11px var(--sans);
+    letter-spacing:.2em;
+    margin-bottom:2px;
+  }
+  .cw-dialog[data-page=select] .blind-goal {font:bold clamp(29px,5.5dvh,52px)/1 var(--moon-type)}
+  .tier-0 {--ticket-art:url("assets/owl-ticket.webp")}
+  .tier-1 {--ticket-art:url("assets/fox-ticket.webp")}
+  .cw-dialog[data-page=select] .blind-board .tier-2 {
+    background:linear-gradient(#210e2699,#180b1ce6),url("assets/velvet.webp") center / 100% 100%;
+  }
+  .cw-dialog[data-page=select] .blind-board .tier-2 .blind-stamp {
+    border:none;background:none;box-shadow:none;display:grid;place-items:center;
+  }
+  .cw-dialog[data-page=select] .blind-board .tier-2 .blind-stamp i {width:100%;border:0;background:none}
+  .cw-dialog[data-page=select] .blind-ticket:is(.tier-0,.tier-1):not(:has(.grimoire-curse-toggle)) {
+    display:flex;
+    background:#fbe1bc var(--ticket-art) center/100% 100%;
+    justify-content:flex-end;
+    gap:clamp(4px,1.1dvh,12px);
+    padding:0 12px clamp(19px,3.5dvh,34px);
+    min-height:clamp(350px,calc(100dvh - 345px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),545px);
+  }
+  .cw-dialog[data-page=select] :is(.tier-0,.tier-1):not(:has(.grimoire-curse-toggle)) .blind-stamp {display:none}
+  .cw-dialog[data-page=select] :is(.tier-0,.tier-1):not(:has(.grimoire-curse-toggle)) :is(header,.blind-goal,.tag-bonus,.blind-state) {
+    color:#341724;
+    text-shadow:none;
+    padding-block:0;
+  }
+  .cw-dialog[data-page=select] :is(.tier-0,.tier-1) .tag-bonus {font-weight:600;max-width:90%;justify-self:center}
+  .cw-dialog[data-page=select] :is(.tier-0,.tier-1) .tag-bonus .stat-money {color:#613013}
+
+  /* Keep the owl visible beside the market name, even when the Ferryman visits. */
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-head:has(#cw-panel-title) {
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:4px;
+    background:#190c20 url("assets/owl-market.webp") left bottom/100% 100% no-repeat;
+    min-height:30vw;
+    padding:calc(6px + env(safe-area-inset-top)) 6px 6px 53%;
+    text-align:center;
+    border-bottom:1px solid #ce9356;
+  }
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-head h2 {font:bold clamp(24px,7.4vw,36px)/.96 var(--moon-type);color:var(--moon-paper)}
+  .cw-dialog[data-page=shop] .cw-head .ferry-invitation {margin:0;min-height:44px;padding:2px 6px;flex:none;max-width:100%;width:100%}
+  .cw-dialog[data-page=shop] .moon-stall-scene::after {display:none}
+  .cw-dialog[data-page=shop] .moon-stall-painting {
+    left:34%;top:71%;width:17%;aspect-ratio:1;
+    border:1px solid #d9ae67;border-radius:50%;
+    background-position:80% 47%;background-size:410% auto;
+    mask-image:none;
+  }
+  .moon-stall-painting :is(.moon-cat-pet,canvas) {
+    inset:0;width:100%;height:100%;border-radius:50%;
+  }
+  .cw-dialog[data-page=shop] .cw-head .ferry-invitation img {width:36px}
+  .cw-dialog[data-page=shop] .cw-head .ferry-invitation strong {font-size:14px}
+  .cw-dialog[data-page=shop] .moon-shelf {
+    border:1px solid #ca965a;
+    border-radius:16px;
+    background:linear-gradient(120deg,#381b3dd9,#1e1127d9),url("assets/velvet.webp") center/cover;
+  }
+  .cw-dialog[data-page=shop] .moon-shelf > header {background:transparent;border-color:#9768408c}
+  .cw-dialog[data-page=shop] .moon-shelf h3 {color:#ffedce;font: bold 20px var(--moon-type)}
+  .cw-dialog[data-page=shop] .moon-price {border-radius:20px;padding:4px 14px;background:#414b28;color:#fff0d6}
+  .moon-stock .moon-display {
+    background:linear-gradient(155deg,#ffefc9,#e7bf8d);
+    box-shadow:inset 0 0 0 3px #ffebbe,inset 0 0 0 4px #aa7544,0 5px 8px #110b1a99;
+    padding:10px 6px;
+    border-radius:12px;
+  }
+  .moon-stock .moon-purchase .moon-title {color:#301827;font-size:15px;min-height:2.3em}
+  .moon-stock .moon-purchase .moon-unavailable {color:#72213a}
+  .cw-dialog[data-page=shop] .moon-stock .moon-goods {--face-height:110px;--face-width:82px}
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-footer .moon-next {font:bold 16px var(--moon-type)}
+}
+
+
+@media (max-width:480px) and (min-height:701px) and (orientation:portrait) {
+  .parlor-hero .parlor-links .cw-btn { font-size:13px;padding-inline:5px }
+  .parlor-hero .deck-carousel {padding-block:8px}
+  .parlor-hero .parlor-actions { gap:12px }
+  .cw-body .parlor-hero { padding:8px 18px max(14px,env(safe-area-inset-bottom)) }
+  .game .side.campaign {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);
+    grid-template-rows:auto auto auto auto auto;
+    align-items:center;
+    gap:4px 0;
+    padding-top:clamp(2px,calc(15dvh - 104px),42px);
+  }
+  .game .side.campaign :is(.blind-box,.score-box) {display:contents}
+  .game .side.campaign .blind-identity {
+    grid-area:1 / 1 / 2 / 3;
+    justify-self:start;
+    background:#1a0c21e8;
+    border:1px solid var(--moon-edge);
+    border-radius:30px;
+    padding:4px 12px 4px 5px;
+  }
+  .game .side.campaign .run-box {grid-area:1 / 3 / 2 / -1;justify-self:end;border:1px solid var(--moon-edge);padding:6px 10px}
+  .game .side.campaign .score-box .section-caption {display:none}
+  .game .side.campaign .score-box .round-score, .game .side.campaign .blind-target {
+    font:bold min(10vw,calc(74vw / var(--tally-length,8)))/1 var(--moon-type);
+    background:#180c20e6;
+    text-shadow:0 2px 8px #080210;
+    text-align:right;
+    padding:8px 0 8px 9px;
+    margin:0;
+    border:0;
+    border-radius:28px 0 0 28px;
+    align-self:stretch;
+    align-content:center;
+    white-space:nowrap;
+  }
+  .game .side.campaign .score-box .round-score {grid-area:2 / 2}
+  .game .side.campaign .blind-target {
+    grid-area:2 / 3;
+    padding-inline:0 9px;
+    justify-content:flex-start;
+    gap:0;
+    border-radius:0 28px 28px 0;
+    text-align:left;
+  }
+  .game .side.campaign .blind-target > span {position:absolute;clip-path:inset(50%);width:1px}
+  .game .side.campaign .blind-target strong {display:inline;font:inherit}
+  .game .side.campaign .blind-target strong::before {content:"/";padding:0 6px;color:#e8b475;font-weight:400}
+  .game .side.campaign .reward-line {grid-area:2 / 1;flex-direction:column;justify-self:center;text-shadow:0 1px 3px #140817;background:#1d0c21dd;border-radius:14px;padding:5px 9px}
+  .game .reward-line .reward-money {font-size:18px}
+  .game .side.campaign .score-components {grid-area:2 / 4;margin:0 0 0 3px;justify-self:center;width:min(82px,100%);background:#1d0c21dd;border-radius:14px;padding:4px 2px}
+  .game .side.campaign .progress {grid-area:3 / 1 / 4 / -1;margin:0 10%;height:9px}
+  .game .side.campaign .blind-details:not([hidden]) {grid-area:4 / 1 / 5 / -1}
+  .game .side.campaign .resource-box {grid-area:5 / 1 / 6 / -1;padding-left:0}
+  .game .side.campaign .score-ledger-btn {grid-area:5 / 1 / 6 / -1}
+  .game .side.campaign .resource-box > div {flex-direction:row;gap:6px}
+  .game .action-bar .action-btn {min-height:clamp(52px,7dvh,68px)}
+}
+@media (max-width:600px) and (max-height:780px) and (orientation:portrait) {
+  .cw-dialog[data-page=select] .blind-ticket:is(.tier-0,.tier-1):not(:has(.grimoire-curse-toggle)) {gap:3px;padding-bottom:18px}
+  .cw-dialog[data-page=select] :is(.tier-0,.tier-1) .blind-goal {font-size:30px}
+  .cw-dialog[data-page=select] :is(.tier-0,.tier-1) header {font-size:22px}
+  .cw-dialog[data-page=select] :is(.tier-0,.tier-1) .blind-actions {padding-top:2px}
+}
+
+@media (max-width:600px) and (orientation:portrait) {
+  @container (min-height: 335px) {
+    .game .felt .cast-prompt:not(.scoring):not(:has(p)) .hand-base {
+      display:block;
+      margin:7px auto 0;
+      color:#ffedc9;
+      text-shadow:0 2px 6px #130716;
+      font:bold clamp(22px,6vw,29px)/1 var(--moon-type);
+    }
+    .hand-base span {color:#ffd274}
+  }
+  .game .action-bar .selection-meta .selected-count {position:static}
+  .game .action-bar .clear-sel-btn:not([hidden]) {min-height:40px}
+  .game .prismatic-rail button {border-radius:16px;background:linear-gradient(125deg,#30172f,#232637) padding-box,linear-gradient(90deg,#ffe090,#bd93fa,#f4cc85) border-box}
+  .game .felt[data-boss-theme] {box-shadow:inset 0 0 45px var(--boss-accent-soft);border-color:var(--boss-accent)}
+  .cw-dialog[data-page=select] .tag-bonus {background:#ffdfa9b0;border-radius:8px}
+  .cw-dialog[data-page=select] .blind-ticket:has(.grimoire-curse-toggle) .tag-bonus {background:transparent;color:var(--moon-paper)}
+  .cw-dialog[data-page=select] .blind-ticket:has(.grimoire-curse-toggle) .stat-money {color:#ffe099}
+}
+
+
+/* Preserve space for the blind actions when Safari's toolbars are expanded. */
+@media (max-width:600px) and (max-height:640px) and (orientation:portrait) {
+  .cw-backdrop .cw-dialog[data-page=select] .cw-head {padding-block: max(3px,env(safe-area-inset-top)) 2px}
+  .cw-backdrop .cw-dialog[data-page=select] .cw-body {padding-block:2px max(3px,env(safe-area-inset-bottom))}
+  .cw-dialog[data-page=select] .companion-slots {padding:0}
+  .cw-dialog[data-page=select] .companion-slots > :is(.familiar-slot,.companion-empty) {flex-basis:40px}
+  .cw-dialog[data-page=select] .blind-ticket:is(.tier-0,.tier-1):not(:has(.grimoire-curse-toggle)) {
+    min-height:clamp(285px,calc(100dvh - 220px),360px);
+    padding:0 8px 14px;
+  }
+  .cw-dialog[data-page=select] .cw-body:has(.ferry-invitation) .blind-ticket:is(.tier-0,.tier-1) {
+    min-height:clamp(285px,calc(100dvh - 260px),350px);
+  }
+  .cw-dialog[data-page=select] .blind-ticket .blind-prize {margin:0;font-size:14px;padding:2px 12px}
+  .cw-dialog[data-page=select] .blind-ticket .blind-goal {font-size:24px}
+  .cw-dialog[data-page=select] .blind-actions .cw-btn {font-size:14px}
+  .cw-dialog[data-page=select] .blind-board {padding-block:5px}
+  .game .action-bar .action-btn i {display:none}
+}
+

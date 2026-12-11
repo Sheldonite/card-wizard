@@ -9,6 +9,7 @@
   const IDLE_FRAME_DELAY = 50;
   const TRICK_DURATION = 1150;
   const motionPreference = root.matchMedia("(prefers-reduced-motion:reduce)");
+  const paintedCover = root.matchMedia("(max-width:600px) and (orientation:portrait)");
 
   // Sprite atlas rectangles in assets/parlor-cat.png (512x420)
   const SPRITES = {
@@ -36,7 +37,7 @@
   const still = () =>
     document.body.classList.contains("still") ||
     motionPreference.matches;
-  const visible = () => canvas?.isConnected && !document.hidden;
+  const visible = () => canvas?.isConnected && !document.hidden && !paintedCover.matches;
 
   function rimY(x) {
     const dx = (x - W / 2) / (W / 2);
@@ -473,6 +474,7 @@
   }
 
   motionPreference.addEventListener("change", syncMotion);
+  paintedCover.addEventListener("change", syncMotion);
   document.addEventListener("visibilitychange", syncMotion);
   root.CWParlorCat = { mount, unmount, react, syncMotion };
 })(window);

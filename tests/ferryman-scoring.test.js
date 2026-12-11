@@ -21,26 +21,51 @@ function setup(upgrade, codes, familiars = []) {
 const first = (run,n) => run.hand.slice(0,n).map(c=>c.id);
 const save = run => game.restore(JSON.parse(JSON.stringify(run)));
 
-test("Hollow Crown compresses only ranks gone from the entire deck, including consecutive gaps", () => {
+test("Hollow Crown skips one live rank in addition to all ranks gone from the deck", () => {
   const run = setup("hollow_crown","5H 6D 7C 10H JS");
-  run.deck = run.deck.filter(c=>c.rank !== 8);
   assert.equal(game.preview(run,first(run,5)).name,"High Card");
+  run.deck = run.deck.filter(c=>c.rank !== 8);
+  assert.equal(game.preview(run,first(run,5)).name,"Straight");
+  assert.deepEqual(game.preview(run,first(run,5)).crownSkips,[8,9]);
   run.deck = run.deck.filter(c=>c.rank !== 9);
   assert.equal(game.preview(run,first(run,5)).name,"Straight");
   run.deck.push({id:"nine",rank:9,suit:"D"});
-  assert.equal(game.preview(run,first(run,5)).name,"High Card");
+  assert.equal(game.play(run,first(run,5)).name,"Straight");
 });
 
-test("paying the Hollow Crown with four Jacks, Queens or Kings opens an Ace-high Straight", () => {
+test("Hollow Crown can skip any rank, including a gap in an Ace-low Straight Flush", () => {
+  const run = setup("hollow_crown","AH 2H 4H 5H 6H");
+  const ids = first(run,5);
+  assert.equal(game.evaluate(run.hand).name,"Flush");
+  const preview = game.preview(run,ids);
+  assert.equal(preview.name,"Straight Flush");
+  assert.deepEqual(preview.crownSkips,[3]);
+  const result = game.play(run,ids);
+  assert.equal(result.total,preview.total);
+  assert.deepEqual(result.scoring,ids);
+  assert.ok(result.steps.some(step=>step.label === "The Hollow Crown" && step.text === "Skipped 3"));
+});
+
+test("the Crown's free skip is shared across gaps and stacks with Wayfinder", () => {
+  const run = setup("hollow_crown","3H 5D 6C 8S 9D");
+  assert.equal(game.preview(run,first(run,5)).name,"High Card");
+  const both = setup("hollow_crown","3H 5D 6C 9S 10D",["wayfinder"]);
+  const result = game.play(both,first(both,5));
+  assert.equal(result.name,"Straight");
+  assert.deepEqual(result.crownSkips,[8]);
+  assert.equal(result.steps.find(step=>step.familiarId === "wayfinder").skippedRank,4);
+});
+
+test("paying four face cards opens an Ace-high Straight even if matching cards remain", () => {
   for (const rank of [11,12,13]) {
-    const run = game.newRun("FERRY-0");
-    run.ante = 2;
+    const run = game.newRun("FERRY-25","gossip");
+    run.ante = run.rules.anteLimit;
     game.restore(run);
-    run.ferryman.offers = ["hollow_crown"];
-    const fare = run.deck.filter(c=>c.rank === rank);
+    const fare = run.deck.filter(c=>c.rank === rank).slice(0,4);
     assert.equal(fare.length,4);
     assert.ok(game.buyFerryman(run,"hollow_crown",fare.map(c=>c.id)));
     const restored = save(run);
+    assert.equal(restored.deck.filter(c=>c.rank === rank).length,4);
     restored.familiars = [];
     game.startBlind(restored);
     restored.hand = [14,13,11,12,10,9].filter(r=>r !== rank).map((r,i)=>
@@ -48,11 +73,7 @@ test("paying the Hollow Crown with four Jacks, Queens or Kings opens an Ace-high
     restored.draw = restored.deck.filter(c=>!restored.hand.includes(c));
     const ids = first(restored,5);
     assert.equal(game.preview(restored,ids).name,"Straight");
-    restored.deck.push(fare[0]);
-    restored.draw.push(fare[0]);
-    assert.equal(game.preview(restored,ids).name,"High Card");
-    restored.draw.pop();
-    restored.deck.pop();
+    assert.deepEqual(game.preview(restored,ids).crownSkips,[rank]);
     assert.equal(game.play(restored,ids).name,"Straight");
   }
 });

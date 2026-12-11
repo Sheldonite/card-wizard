@@ -35,7 +35,7 @@
     border-top: 1px solid var(--cw-border);
   }
   .panel-pages .cw-btn { min-width: 92px; min-height: 44px }
-  .at-verdict .cw-dialog:has(.cw-end-showcase) {
+  .at-verdict .cw-dialog.has-showcase {
     max-height: calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));
   }
   .cw-backdrop.at-verdict {
@@ -237,11 +237,11 @@
 }
 
 /* A tap moves the tutorial spotlight to Play Hand. Keep the selected ranks visible. */
-.felt:has(#hand [aria-pressed=true]) .cast-zone:has(.cw-walkthrough[data-placement=inline]) {
+.table-column.has-selection .felt .cast-zone:has(.cw-walkthrough[data-placement=inline]) {
   grid-template-rows: 1fr;
   padding-block: 0;
 }
-.felt:has(#hand [aria-pressed=true]) .cw-walkthrough[data-placement=inline] { display: none }
+.table-column.has-selection .felt .cw-walkthrough[data-placement=inline] { display: none }
 
 @media (max-width: 600px) and (max-height: 700px) and (orientation: portrait) {
   .cw-dialog[data-page=pack]:not(.constellation-pack) .cw-head .cw-kicker { display: none }
@@ -319,9 +319,9 @@
   .cw-dialog[data-page=payout] .cw-body { padding-top: 6px }
   .cw-dialog[data-page=payout] .spoils-total strong { font-size: 38px }
   .cw-dialog[data-page=payout] .spoils-line { padding-block: 4px }
-  .at-verdict .cw-dialog:has(.cw-end-showcase) .cw-footer { gap: 5px; padding: 6px 10px }
-  .at-verdict .cw-dialog:has(.cw-end-showcase) .cw-head { padding-top: 6px }
-  .at-verdict .cw-dialog:has(.cw-end-showcase) .verdict-art { height: 62px }
+  .at-verdict .cw-dialog.has-showcase .cw-footer { gap: 5px; padding: 6px 10px }
+  .at-verdict .cw-dialog.has-showcase .cw-head { padding-top: 6px }
+  .at-verdict .cw-dialog.has-showcase .verdict-art { height: 62px }
 }
 
 /* A boss, curse or Prismatic upgrade can leave less room than the viewport

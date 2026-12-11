@@ -70,8 +70,25 @@ test('ordinary packs and shops roll only available familiars; earning one is dis
   s.offers=[reward]; assert.ok(game.buy(s,0));
   store.saveRun(s);
   assert.equal(store.getProgress().discovered[reward],1);
-  assert.deepEqual(game.newRun(undefined,'gossip').familiars,['merlin']);
-  assert.deepEqual(game.newRun(undefined,'gossip',{unlocked:{familiars:[id('Shoot the Moon')]}}).familiars,[id('Shoot the Moon')]);
+});
+
+test('every deck starts empty regardless of unlocks, while challenges and saves keep their lineups', () => {
+  for (const deck of Object.keys(game.DECKS)) {
+    for (const unlocked of [undefined,{familiars:cards.map(f=>f.id)}]) {
+      const s=game.newRun('EMPTY',deck,{unlocked});
+      assert.equal(s.deckId,deck);
+      assert.deepEqual(s.familiars,[],deck);
+      assert.deepEqual(s.rules.starter,[]);
+      game.startBlind(s);
+      assert.deepEqual(s.familiars,[]);
+    }
+  }
+  const trial=game.newRun('TRIAL','arcane',{challengeId:'ninth_chair'});
+  assert.deepEqual(trial.familiars,['merlin','vesper','cold_reader']);
+  const legacy=game.newRun('LEGACY');
+  legacy.rules.starter=['merlin'];
+  legacy.familiars=['merlin','night_owl'];
+  assert.deepEqual(game.restore(structuredClone(legacy)).familiars,legacy.familiars);
 });
 
 test('loading old shop stock replaces locked offers while preserving purchased inventory and pack picks', () => {
@@ -103,7 +120,7 @@ test('lifetime counters accumulate once across saves, reloads and runs', () => {
   store=createStore(db);
   const next=table([[13,'S'],[2,'H']],[[13,'S'],[2,'H'],[2,'C']]);
   game.play(next,ids(next));
-  next.phase='shop'; next.consumables=['blue_ink'];
+  next.phase='shop'; next.consumables=['blue_ink']; next.familiars=['merlin'];
   assert.ok(game.sellConsumable(next,0));
   expectAwards(store,next,['Acrobat','Sock and Buskin'],['Burnt Joker','Swashbuckler']);
   assert.ok(game.sell(next,0));
@@ -118,7 +135,7 @@ test('milestones use single-hand score, current ante and simultaneous cash', () 
   const store=createStore(storage()), s=game.newRun();
   s.ante=3; s.stats.bestScore=9999; s.score=1e9; s.money=399; s.stats.moneyEarned=5000;
   expectAwards(store,s,[],['Showman','Oops! All 6s','Satellite']);
-  s.ante=4; s.stats.bestScore=10000; s.phase='shop'; s.consumables=['market_favor'];
+  s.ante=4; s.stats.bestScore=10000; s.phase='shop'; s.consumables=['market_favor']; s.familiars=['merlin'];
   assert.ok(game.use(s,0));
   s.money=0;
   expectAwards(store,s,['Showman','Oops! All 6s','Satellite'],['Flower Pot','The Idol']);

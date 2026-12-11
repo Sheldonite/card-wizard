@@ -129,18 +129,25 @@ function writeOfflineRelease(bundles, tracks) {
     writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
   }
 
-  const assets = [manifestFile, ...bundles, ...assetFiles('art'), ...assetFiles('assets')].sort();
+  const assets = [manifestFile, ...bundles];
+  const art = [...assetFiles('art'), ...assetFiles('assets')].sort();
   const worker = read('offline-worker.js');
-  const hash = createHash('sha256').update(worker);
-  for (const file of [shellFile, ...assets, ...tracks]) {
-    hash.update(file).update('\0').update(readFileSync(join(destination, file))).update('\0');
+  function digest(files, seed = '') {
+    const hash = createHash('sha256').update(seed);
+    for (const file of files) {
+      hash.update(file).update('\0').update(readFileSync(join(destination, file))).update('\0');
+    }
+    return hash.digest('hex').slice(0, 20);
   }
 
   const url = path => path.split('/').map(encodeURIComponent).join('/');
   const release = {
-    revision: hash.digest('hex').slice(0, 20),
+    revision: digest([shellFile, ...assets], worker),
+    artRevision: digest(art),
+    musicRevision: digest(tracks),
     shell: url(shellFile),
     assets: assets.map(url),
+    art: art.map(url),
     music: tracks.map(url)
   };
   writeFileSync(join(destination, 'service-worker.js'), `const release = ${JSON.stringify(release)};\n${worker}`);

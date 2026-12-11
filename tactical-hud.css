@@ -340,20 +340,20 @@ button.cw-roost-badge:focus-visible {outline:2px solid #ffe6a2;outline-offset:1p
 /* =========================================================================
    3. End-of-Run Showcase (.cw-end-showcase) & Verdict Layout Fit
    ========================================================================= */
-.at-verdict .cw-dialog:has(.cw-end-showcase) {
+.at-verdict .cw-dialog.has-showcase {
   display: flex;
   flex-direction: column;
   overflow: hidden;
   max-height: calc(100dvh - 24px);
 }
-.at-verdict .cw-dialog:has(.cw-end-showcase) .cw-head {
+.at-verdict .cw-dialog.has-showcase .cw-head {
   flex: none;
   padding: 16px 18px 0;
 }
-.at-verdict .cw-dialog:has(.cw-end-showcase) .cw-head h2 {
+.at-verdict .cw-dialog.has-showcase .cw-head h2 {
   font-size: clamp(34px, 4.6vw, 54px);
 }
-.at-verdict .cw-dialog:has(.cw-end-showcase) .cw-body {
+.at-verdict .cw-dialog.has-showcase .cw-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -362,15 +362,15 @@ button.cw-roost-badge:focus-visible {outline:2px solid #ffe6a2;outline-offset:1p
   scrollbar-width: thin;
   scrollbar-color: #74617f transparent;
 }
-.at-verdict .cw-dialog:has(.cw-end-showcase) .verdict-art {
+.at-verdict .cw-dialog.has-showcase .verdict-art {
   height: clamp(82px, 13vh, 116px);
   margin: 4px 0 2px;
 }
-.at-verdict .cw-dialog:has(.cw-end-showcase) .verdict-stats {
+.at-verdict .cw-dialog.has-showcase .verdict-stats {
   margin: 10px 0 0;
   padding: 8px 0;
 }
-.at-verdict .cw-dialog:has(.cw-end-showcase) .cw-footer {
+.at-verdict .cw-dialog.has-showcase .cw-footer {
   flex: none;
   display: flex;
   flex-wrap: wrap;
@@ -380,17 +380,17 @@ button.cw-roost-badge:focus-visible {outline:2px solid #ffe6a2;outline-offset:1p
   border-top: 1px solid #ac886a44;
   background: #1f172ce8;
 }
-.at-verdict .cw-dialog:has(.cw-end-showcase) .cw-footer button {
+.at-verdict .cw-dialog.has-showcase .cw-footer button {
   flex: 1 1 auto;
   min-width: 112px;
   min-height: 40px;
   padding: 6px 12px;
   font-size: 14px;
 }
-.at-verdict .cw-dialog:has(.cw-end-showcase) .cw-footer .verdict-play {
+.at-verdict .cw-dialog.has-showcase .cw-footer .verdict-play {
   font-size: 19px;
 }
-.at-verdict .cw-dialog:has(.cw-end-showcase) .cw-footer .verdict-endless {
+.at-verdict .cw-dialog.has-showcase .cw-footer .verdict-endless {
   flex: 0 0 100%;
   min-height: 30px;
   padding: 2px 8px;
@@ -406,11 +406,11 @@ button.cw-roost-badge:focus-visible {outline:2px solid #ffe6a2;outline-offset:1p
   grid-column: 1 / -1;
 }
 @media (min-width: 760px) {
-  .at-verdict .cw-dialog:has(.cw-end-showcase) {
+  .at-verdict .cw-dialog.has-showcase {
     width: min(740px, 92vw);
     padding: 0;
   }
-  .at-verdict .cw-dialog[data-page="won"]:has(.cw-end-showcase) .verdict-art {
+  .at-verdict .cw-dialog[data-page="won"].has-showcase .verdict-art {
     height: 150px;
   }
   .cw-end-showcase {

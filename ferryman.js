@@ -3,7 +3,7 @@
   "use strict";
 
   const upgrades = Object.fromEntries([
-    ["hollow_crown", "The Hollow Crown", "Four of a Kind", "Straights can skip every rank missing from your deck."],
+    ["hollow_crown", "The Hollow Crown", "Four of a Kind", "Each Straight can skip one rank still in your deck, plus every rank missing from it."],
     ["borrowed_tomorrows", "Borrowed Tomorrows", "Two Pair", "Once per blind, take one of your next three cards. An IOU fills its place until you discard it."],
     ["painted_river", "The Painted River", "Flush", "The first card you play each blind becomes a shared sixth card for every later hand that blind."],
     ["smugglers_lantern", "Smuggler’s Lantern", "Pair", "See inside shop packs before buying. Once per shop, take one revealed card for half the pack price, rounded up. The rest washes away."],
@@ -25,26 +25,30 @@
 
   const visitChance = 0.10;
 
-  function atLanding(run) {
-    return run.ante === 2 && run.blind === 0;
+  function inVisitWindow(run) {
+    const last = run.rules.anteLimit;
+    return run.ante === last - 1 || run.ante === last;
   }
 
   function onArrival(run, api) {
-    if (!atLanding(run) || !["select", "play", "payout", "shop"].includes(run.phase) ||
+    if (!inVisitWindow(run) || run.blind !== 0 || !["select", "play", "payout", "shop"].includes(run.phase) ||
         run.playtest || run.ferryman?.visit || run.ferryman?.upgrade ||
         run.ferryman?.dockedShop != null) return;
-    // Repeat the same roll on restore and shop entry without advancing gameplay or offer RNG.
-    if (api.random({rng:api.hash(run.seed + ":ferryman-visit")}) >= visitChance) return;
+    // One seeded roll per run decides both whether he visits and which Small Blind.
+    const roll = api.random({rng:api.hash(run.seed + ":ferryman-visit")});
+    if (roll >= visitChance) return;
+    const visitAnte = roll < visitChance / 2 ? run.rules.anteLimit - 1 : run.rules.anteLimit;
+    if (run.ante !== visitAnte) return;
     const rng = {rng:api.hash(run.seed + ":ferryman")};
     run.ferryman ??= {};
-    run.ferryman.visit = "ante2-small";
+    run.ferryman.visit = `ante${visitAnte}-small`;
     run.ferryman.offers = api.shuffle(rng, Object.keys(upgrades)).slice(0, 3);
   }
 
   function docked(run) {
-    if (run.pack || run.playtest) return false;
-    if (run.ferryman?.visit === "ante2-small") {
-      return atLanding(run) && ["select", "play", "shop"].includes(run.phase);
+    if (run.pack || run.playtest || !inVisitWindow(run)) return false;
+    if (run.ferryman?.visit === `ante${run.ante}-small`) {
+      return run.blind === 0 && ["select", "play", "shop"].includes(run.phase);
     }
     // Honor a market encounter already in progress in a save from the old schedule.
     return run.phase === "shop" && run.ferryman?.dockedShop != null && run.shopsVisited === run.ferryman.dockedShop;
@@ -142,8 +146,8 @@
       return '<button class="ferry-offer" type="button" data-cw="ferry-choose" data-value="' + id + '">' +
         '<strong>' + offer.name + '</strong><span>' + offer.description + '</span><b>Fare · ' + offer.fare + ' <i aria-hidden="true">→</i></b></button>';
     }).join("") + '</div>';
-    const timing = run.ferryman.visit === "ante2-small"
-      ? "The Ferryman is here for Ante 2’s Small Blind. "
+    const timing = run.ferryman.visit
+      ? `The Ferryman is here for Ante ${run.ante}’s Small Blind. `
       : "The Ferryman docks only once. ";
     return '<section class="ferry-dock" aria-labelledby="' + (inDialog ? "cw-panel-title" : "ferry-heading") +
       '"><header><img alt="" class="ferry-portrait" src="' + esc(root.CWContent.portrait("ferryman")) + '"><div>' +

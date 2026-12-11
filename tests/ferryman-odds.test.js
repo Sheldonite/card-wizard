@@ -16,13 +16,20 @@ function blind(upgrade, handRanks, drawRanks, tableRanks = []) {
 }
 const outs = (run,kind) => matrix.computeOdds(run,run.hand.map(c=>c.id)).outs.find(out=>out.kind===kind);
 
-test("Hollow Crown outs skip absent ranks and respect four-card Straight rules", () => {
+test("Hollow Crown outs combine one free skip, absent ranks and four-card Straight rules", () => {
   const run = blind("hollow_crown",[5,6,7,9],[4,10,12],[11]);
-  assert.deepEqual(outs(run,"straight").neededRanks,[4,10]);
+  assert.deepEqual(outs(run,"straight").neededRanks,[4,10,11]);
+  assert.equal(outs(run,"straight").outs,2);
   run.hand.pop();
   run.familiars = ["lattice_toad"];
-  assert.deepEqual(outs(run,"straight").neededRanks,[4,9]);
-  assert.equal(outs(run,"straight").outs,1);
+  assert.deepEqual(outs(run,"straight").neededRanks,[4,9,10]);
+  assert.equal(outs(run,"straight").outs,2);
+});
+
+test("Hollow Crown can draw into a Straight across a rank still in the draw pile", () => {
+  const run = blind("hollow_crown",[9,10,11,13],[8,12,14]);
+  assert.deepEqual(outs(run,"straight").neededRanks,[8,12,14]);
+  assert.equal(outs(run,"straight").pct1,100);
 });
 
 test("a Painted River card contributes to Straight outs and has its own location", () => {

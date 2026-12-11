@@ -9,22 +9,23 @@ function enterShop(s) {
   assert.equal(game.cashOut(s), true);
 }
 
-function landingShop(seed = "FERRY-0") {
+function landingShop(seed = "FERRY-0", ante = 7) {
   const s = game.newRun(seed);
-  s.ante = 2;
+  s.ante = ante;
   s.blind = 0;
   s.phase = "shop";
-  s.shopsVisited = 4;
+  s.shopsVisited = (ante - 1) * 3 + 1;
   return game.restore(s);
 }
 
-function visits(seed, expected, skipOptional, challengeId) {
+function visits(seed, expectedAnte, skipOptional, challengeId) {
   const s = game.newRun(seed, "arcane", {challengeId});
   const stops = [];
   while (s.phase !== "won") {
-    const landing = expected && s.ante === 2 && s.blind === 0;
+    const landing = s.ante === expectedAnte && s.blind === 0;
     assert.equal(ferry.docked(s), landing, "blind selection");
     if (landing) {
+      assert.ok(ferry.renderShop(s).includes(`Ante ${expectedAnte}’s Small Blind`));
       stops.push([...s.ferryman.offers]);
       assert.equal(new Set(s.ferryman.offers).size, 3);
       assert.ok(s.ferryman.offers.every(id => ferry.upgrades[id]));
@@ -42,7 +43,7 @@ function visits(seed, expected, skipOptional, challengeId) {
     enterShop(s);
     if (s.phase === "won") break;
     assert.equal(ferry.docked(s), landing, "at the market");
-    if (s.ante === 2 && s.blind === 0) {
+    if (s.blind === 0) {
       if (landing) assert.deepEqual(s.ferryman.offers, stops[0]);
       const restored = game.restore(JSON.parse(JSON.stringify(s)));
       assert.deepEqual(restored.ferryman, s.ferryman);
@@ -51,41 +52,47 @@ function visits(seed, expected, skipOptional, challengeId) {
     }
     assert.equal(game.leaveShop(s), true);
   }
-  if (game.endless(s)) assert.equal(ferry.docked(s), false);
+  if (game.endless(s)) {
+    assert.equal(game.leaveShop(s), true);
+    assert.equal(ferry.docked(s), false);
+  }
   return stops;
 }
 
-test("the Ferryman visits about one in ten seeds and offers all upgrades across runs", () => {
+test("about one in ten seeds get one visit, split evenly between the last two antes", () => {
   const offers = new Set();
-  let count = 0;
+  const counts = {7:0, 8:0};
   for (let i = 0; i < 2000; i++) {
-    const s = landingShop("FERRY-" + i);
-    if (!ferry.docked(s)) continue;
-    count++;
-    for (const id of s.ferryman.offers) offers.add(id);
+    const seed = "FERRY-" + i;
+    // Restore each ante independently to check that both use the same roll.
+    const stops = [landingShop(seed, 7), landingShop(seed, 8)].filter(ferry.docked);
+    assert.ok(stops.length <= 1, seed);
+    if (!stops.length) continue;
+    counts[stops[0].ante]++;
+    for (const id of stops[0].ferryman.offers) offers.add(id);
   }
-  assert.ok(count >= 160 && count <= 240, String(count));
+  for (const count of Object.values(counts)) assert.ok(count >= 80 && count <= 120, String(count));
   assert.equal(offers.size, 10);
 });
 
-test("the seeded visit or absence persists through Ante 2 Small Blind, skips and restores", () => {
-  const short = Object.keys(game.CHALLENGES).find(id => game.CHALLENGES[id].rules?.anteLimit === 5);
-  assert.ok(short);
-  for (const [seed, expected] of [["FERRY-0", true], ["FERRY-2", false]]) {
-    const stops = visits(seed, expected, false);
-    assert.equal(stops.length, Number(expected));
-    assert.deepEqual(visits(seed, expected, false), stops);
-    assert.deepEqual(visits(seed, expected, true, short), stops);
+test("the seeded Small Blind visit follows the run length and survives skips and restores", () => {
+  for (const [seed, normal, fireDrill, blueHour] of [["FERRY-0",7,4,5], ["FERRY-25",8,5,6], ["FERRY-2",null,null,null]]) {
+    const stops = visits(seed, normal, false);
+    assert.equal(stops.length, normal === null ? 0 : 1);
+    assert.deepEqual(visits(seed, normal, true), stops);
+    assert.deepEqual(visits(seed, fireDrill, true, "fire_drill"), stops);
+    assert.deepEqual(visits(seed, blueHour, false, "blue_hour"), stops);
   }
 });
 
-test("legacy saves honor an existing market visit without creating another later", () => {
+test("legacy saves keep existing market visits only in the last two antes", () => {
   const s = game.newRun("OLD-RIVER");
   s.phase = "shop";
-  s.ante = 1;
+  s.ante = 7;
   s.blind = 2;
   s.shopsVisited = 3;
   s.ferryman = {dockedShop:3, offers:["painted_river","uncut_gem","witchlight_wick"]};
+  assert.equal(ferry.docked(game.restore({...s, ante:1})), false);
   game.restore(s);
   assert.equal(ferry.docked(s), true);
   const original = JSON.stringify(s.ferryman);
@@ -93,19 +100,22 @@ test("legacy saves honor an existing market visit without creating another later
   assert.equal(game.reroll(s), true);
   assert.equal(JSON.stringify(s.ferryman), original);
   assert.equal(game.leaveShop(s), true);
-  assert.equal(s.ante, 2);
+  assert.equal(s.ante, 8);
   assert.equal(ferry.docked(s), false);
   enterShop(s);
   assert.equal(ferry.docked(s), false);
   assert.equal(JSON.stringify(s.ferryman), original);
 
-  const past = game.newRun("PAST-CROSSING");
-  past.phase = "shop";
-  past.ante = 3;
+  const past = game.newRun("FERRY-0");
+  past.ante = 2;
+  past.ferryman = {visit:"ante2-small", offers:["painted_river"]};
   game.restore(past);
   assert.equal(ferry.docked(past), false);
-  const owned = game.newRun("PRIOR-PURCHASE");
-  owned.ante = 2;
+  past.ante = 7;
+  game.restore(past);
+  assert.equal(ferry.docked(past), false);
+  const owned = game.newRun("FERRY-0");
+  owned.ante = 7;
   owned.ferryman = {upgrade:"fifth_reflection"};
   game.restore(owned);
   assert.deepEqual(owned.ferryman, {upgrade:"fifth_reflection"});
@@ -165,7 +175,7 @@ test("only docked offers may be paid, using live card properties and whole hands
 test("the same fare can be paid before or during the Small Blind and leaves a playable hand", () => {
   for (const duringPlay of [false, true]) {
     const s = game.newRun("FERRY-0");
-    s.ante = 2;
+    s.ante = 7;
     game.restore(s);
     s.ferryman.offers = ["smugglers_lantern","painted_river","uncut_gem"];
     const pair = ["c1","c14"];
