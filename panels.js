@@ -502,8 +502,10 @@
     const s = state();
     const names = {codex:'guide',info:'run',options:'settings'};
     next = names[next] || next;
-    if (!['menu','guide','deck','run','ledger','cauldron','prismatic','settings','restart','spell','shop-spell','leave-rewards','lobby','career','collection','profiles','playtest','card-styles','style-preview'].includes(next)) return;
+    if (!['menu','guide','deck','run','ledger','cauldron','prismatic','ferryman','ferry-reminder','settings','restart','spell','shop-spell','leave-rewards','lobby','career','collection','profiles','playtest','card-styles','style-preview'].includes(next)) return;
     if (!s && !['menu','lobby','settings','restart','career','collection','profiles','card-styles','style-preview'].includes(next)) return;
+    if ((next==='ferryman' || next==='ferry-reminder') && !global.CWFerryman.docked(s)) return;
+    if (next==='prismatic' && !global.CWFerryman.upgrades[s.ferryman?.upgrade]) return;
     if (page === next && value === detail) return;
     if (page !== next && page) backStack.push([page,detail]);
     if (next === 'cauldron') {
@@ -547,6 +549,13 @@
   }
   function configure(config) { options = config; shell(); sync(); }
   function result(kicker,title,body,footer = '') { return {kicker,title,body,footer}; }
+  function ferryInvitation(s) {
+    const claimed=global.CWFerryman.upgrades[s.ferryman?.upgrade];
+    return '<button type="button" class="ferry-invitation" data-cw="open" data-value="ferryman" aria-haspopup="dialog">'+
+      '<img alt="" src="'+esc(global.CWContent.portrait('ferryman'))+'">'+
+      '<span><strong>The Ferryman</strong><small>'+ (claimed ? 'Claimed · '+esc(claimed.name) : 'Visit upgrade shop') +
+      '</small></span></button>';
+  }
   function paint(reset) {
     dismissPreview();
     dismissSell();
@@ -571,6 +580,8 @@
     views.playtest = playtestView;
     views['playtest-end'] = playtestEndView;
     views.prismatic = prismaticView;
+    views.ferryman = ferrymanView;
+    views['ferry-reminder'] = ferryReminderView;
     views.obol = obolView;
     const view = views[page]?.(s);
     if (!view) return;
@@ -582,7 +593,15 @@
     layer.classList.toggle('at-verdict',page==='won' || page==='lost');
     layer.querySelector('.cw-head').innerHTML = '<div><p class="cw-kicker">' + esc(view.kicker) + '</p><h2 id="cw-panel-title">' + esc(view.title) + '</h2></div>' + (view.headerEnd || '') + (isDismissible() ? '<button type="button" class="cw-x" data-cw="close" aria-label="Close panel">×</button>' : '');
     const emblem = {restart:'logo',guide:'grimoire',collection:'orb',career:'blind',settings:'key',profiles:'owl'}[page];
-    if (page === 'shop') global.CWShopCat.mount(layer.querySelector('.cw-head'),s);
+    if (page === 'shop') {
+      const header=layer.querySelector('.cw-head');
+      if (global.CWFerryman.docked(s)) {
+        global.CWShopCat.unmount();
+        header.insertAdjacentHTML('beforeend',ferryInvitation(s));
+        if (s.catSale) header.firstElementChild.insertAdjacentHTML('beforeend',
+          '<span class="moon-cat-sale" title="All stock and paid rerolls are half price this visit, rounded down to a minimum of $1.">Cat’s favor · 50% off</span>');
+      } else global.CWShopCat.mount(header,s);
+    }
     if (emblem && options.wantsLobby?.()) {
       layer.querySelector('.cw-head').insertAdjacentHTML('afterbegin','<img class="parlor-emblem" alt="" src="'+global.CWContent.portrait(emblem)+'">');
     }
@@ -701,10 +720,11 @@
       const notes = [
         ['Beat the blind','Select one to five cards and play them to add to your round score. Reach the target before your hands run out.'],
         ['Build a scoring hand','The strongest poker combination in your selection sets its base chips and multiplier. Only the cards that form that combination add their rank chips. Aces add 11 chips and face cards add 10.'],
+        ['Arrange your hand','Cards score from left to right. On a touch screen, hold a card until it lifts, drag it to the outlined slot, and release. A quick swipe selects several cards.'],
         ['Draw and discard','Played or discarded cards leave your hand. Draw replacements from the pile until the hand is full or the pile runs out. All deck cards return for the next blind.'],
         ['Stack your familiars','Familiars apply from left to right. Place additive multiplier bonuses before multiplier effects to make the most of both. Drag your familiars to change their order.'],
         ['Spend your winnings','Visit the shop after a blind for familiars, spells, vouchers and boosters. Save cash to earn interest at the end of a round.'],
-        ['Meet the Ferryman','At one market per run, the Ferryman offers three Prismatic upgrades. Permanently surrender the pictured poker hand from your deck to claim one. Its power lasts for the run and uses no Familiar slot.'],
+        ['Meet the Ferryman','The Ferryman docks at the Small Blind of Ante 2. Tap his portrait above the market to visit his shop, or visit him from the blind. Trade a poker hand from your deck for one permanent Prismatic upgrade. Tap its banner below your hand to see its power.'],
         ['Survive eight antes','Each ante contains a Small Blind, a Big Blind and a Boss Blind with its own rule. Skipping an eligible blind awards its listed bonus. Defeat the eighth boss to win.']
       ];
       const lesson = '<div class="grimoire-lesson"><div class="lesson-hand" aria-hidden="true">'+parlorCard('K','♥','ruby')+parlorCard('K','♣','jade')+'</div><div><b>A pair of kings</b><p>Play two kings together. Both cards score, and your familiar can add its bonus.</p></div></div>';
@@ -800,6 +820,20 @@
     }
     return result('Prismatic upgrade',gift.name,'<p class="cw-explain">'+esc(gift.description)+'</p>'+
       (note?'<p>'+esc(note)+'</p>':'')+'<div class="prismatic-options">'+choices+'</div>',button('close','Back to table'));
+  }
+  function ferrymanView(s) {
+    const back={shop:'Back to market',select:'Back to blinds',play:'Back to hand'}[s.phase];
+    const owned=global.CWFerryman.upgrades[s.ferryman?.upgrade];
+    return result('Prismatic upgrades','The Ferryman',global.CWFerryman.renderShop(s,true)+
+      (owned?'<p class="cw-explain">'+esc(owned.description)+'</p>':''),button('close',back,'cw-primary'));
+  }
+  function ferryReminderView(s) {
+    const leavingBlind=s.phase==='select';
+    const consequence=leavingBlind?'Skipping this blind ends his visit.':'The Ferryman leaves when you advance to the next blind.';
+    return result('The Ferryman','Leave your upgrade behind?',
+      '<p class="cw-explain">You can still trade a poker hand for one of three Prismatic upgrades. '+consequence+'</p>',
+      button('pass-ferry',leavingBlind?'Skip without upgrade':'Leave without upgrade')+
+      button('open','Visit the Ferryman','cw-primary','ferryman'));
   }
   function ledgerView(s) {
     const body = global.CWTacticalHud?.renderScoreLedger?.(s) || '<p class="cw-explain">Play a hand to see its scoring breakdown.</p>';
@@ -1480,7 +1514,7 @@
     const brewBtn=global.CWGrimoire?.renderBrewButton?.(s) || '';
     const grimoireRow=(covenants || brewBtn) ? '<div class="grimoire-shop-bar">'+covenants+brewBtn+'</div>' : '';
     const footer=button('show-menu','Menu')+button('open','Deck','','deck')+button('open','Hand guide','','guide')+button('leave-shop','Next blind →','cw-primary moon-next');
-    return result('Shop · Ante '+s.ante,'Moonlit Market',global.CWFerryman.renderShop(s)+rewards+marketInventory(s,cap)+grimoireRow+'<div class="moon-shelves">'+stock+packs+voucher+'</div>',footer);
+    return result('Shop · Ante '+s.ante,'Moonlit Market',rewards+marketInventory(s,cap)+grimoireRow+'<div class="moon-shelves">'+stock+packs+voucher+'</div>',footer);
   }
   function packInventoryFan(s,category,capacity) {
     const familiar=category==='familiars';
@@ -1637,7 +1671,8 @@
       '<button type="button" class="cw-btn" data-trial-step="-1" aria-controls="blind-options">‹ Previous</button>'+
       '<button type="button" class="cw-btn" data-trial-step="1" aria-controls="blind-options">Next ›</button></nav>';
     const carousel='<div class="blind-board" id="blind-options" role="region" tabindex="'+(mobileTrials.matches?0:-1)+'" aria-label="Blind options">'+tickets+'</div>';
-    return {...result('Choose your blind · Ante '+s.ante,'The Astral Trials',companionRail(s)+navigation+carousel,''),headerEnd:button('show-menu','Menu')};
+    const ferry=global.CWFerryman.docked(s) && !s.ferryman.upgrade ? ferryInvitation(s) : '';
+    return {...result('Choose your blind · Ante '+s.ante,'The Astral Trials',ferry+companionRail(s)+navigation+carousel,''),headerEnd:button('show-menu','Menu')};
   }
   function bossCost(action,s) {
     const cost=api()[action]?.(s);
@@ -1825,10 +1860,19 @@
     if (casting) return;
     const s=state() || {};
     const index=Number(value);
-    if(page==='shop' && name.startsWith('ferry-')){
+    if(page==='ferryman' && name.startsWith('ferry-')){
       const action=global.CWFerryman.handle(s,name,value,api());
       if(action==='bought')return changed('buy',control?.getBoundingClientRect());
       return paint(false);
+    }
+    if(page==='ferry-reminder'){
+      if(name==='open' && value==='ferryman'){close();return open('ferryman');}
+      if(name==='pass-ferry'){
+        close();
+        if(s.phase==='select')return perform(null,'skipBlind');
+        if(hasFreeReward(s))return open('leave-rewards');
+        return perform(null,'leaveShop');
+      }
     }
     if(page==='obol'){
       if(name==='obol-select'){detail=value;return paint(false);}
@@ -2140,6 +2184,7 @@
       changed('buy',sourceRect);
       return;
     }
+    if ((name==='skip' || name==='leave-shop') && global.CWFerryman.docked(s) && !s.ferryman.upgrade) return open('ferry-reminder');
     if (name==='leave-shop' && hasFreeReward(s)) return open('leave-rewards');
     const commands={
       'buy':['buy',index],'close-pack':['closePack'],reroll:['reroll'],'reward-pack':['claimRewardPack'],

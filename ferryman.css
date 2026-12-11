@@ -88,3 +88,40 @@
   .ferry-pay { align-items: stretch; flex-direction: column; }
   .ferry-receipt { flex-wrap: wrap; }
 }
+.cw-backdrop .ferry-invitation {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; max-width: 100%;
+  padding: 5px 14px 5px 5px; border: 1px solid #857664; border-radius: 7px;
+  background: linear-gradient(105deg,#26373c,#202a35); color: #fff0d4;
+  text-align: left; cursor: pointer;
+}
+.ferry-invitation img {
+  width: clamp(50px,7vw,83px); height: auto; aspect-ratio: 1; flex: none;
+  border-radius: 3px; object-fit: cover;
+}
+.ferry-invitation span { min-width: 0; }
+.ferry-invitation strong { display: block; font: 600 clamp(17px,2vw,27px)/1.1 Georgia,serif; }
+.ferry-invitation small {
+  display: block; margin-top: 5px; color: #c7ece8; font: 700 13px/1.2 var(--sans, sans-serif);
+}
+.ferry-invitation:focus-visible { outline: 2px solid #ffe5a8; outline-offset: 2px; }
+.cw-backdrop .cw-dialog[data-page="shop"] .cw-head:has(.ferry-invitation) {
+  background: radial-gradient(ellipse at top right,#394955,transparent 60%),linear-gradient(110deg,#1b1829,#26373d);
+}
+.cw-head .ferry-invitation {
+  flex-direction: row-reverse; padding: 4px 4px 4px 14px; text-align: right;
+}
+.cw-dialog[data-page="select"] .ferry-invitation {
+  width: 100%; margin-bottom: 10px;
+}
+.cw-dialog[data-page="select"] .ferry-invitation img { width: 48px; }
+@media (hover: hover) {
+  .cw-backdrop .ferry-invitation:hover { border-color: #e9c687; background: #31414a; }
+}
+@media (max-width: 650px), (max-height: 500px) {
+  .cw-backdrop .ferry-invitation { gap: 7px; padding: 3px 8px 3px 3px; }
+  .cw-head .ferry-invitation { padding: 3px 3px 3px 8px; flex: 0 1 195px; max-width: 55%; }
+  .ferry-invitation img { width: 45px; }
+  .ferry-invitation strong { font-size: 16px; }
+  .ferry-invitation small { margin-top: 3px; font-size: 11px; }
+  .cw-head:has(.ferry-invitation) { gap: 8px; }
+}

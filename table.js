@@ -455,6 +455,7 @@
     for(const card of $('hand').children) card.classList.toggle('order-target',canMove && card.dataset.card===orderCardId);
   }
   function renderHand(){
+    if(drag?.isHandCard)finishDrag(false);
     currentHand=sortedHand();
     run.hand=currentHand;
     if(run.ferryman?.iouHeld && run.phase==='play')currentHand=[...currentHand,{id:CW.IOU}];
@@ -468,10 +469,17 @@
   function renderPrismaticRail(ids){
     const rail=$('prismatic-rail'), ferry=run.ferryman;
     const upgrade=window.CWFerryman.upgrades[ferry?.upgrade];
-    rail.hidden=!upgrade || run.phase!=='play';
+    const atMerchant=window.CWFerryman.docked(run) && !upgrade;
+    rail.hidden=run.phase!=='play' || (!upgrade && !atMerchant);
     if(rail.hidden)return;
-    const river=run.deck.find(card=>card.id===ferry.riverId);
-    let action='View ability';
+    const button=rail.querySelector('button');
+    button.disabled=busy;
+    button.dataset.action=atMerchant?'ferryman':'prismatic';
+    button.querySelector('.prism-kind').textContent=atMerchant?'Prismatic upgrades':'Prismatic upgrade';
+    button.querySelector('.prism-title').textContent=atMerchant?'The Ferryman':upgrade.name;
+    button.querySelector('.prism-link').textContent=atMerchant?'Visit shop':'Details';
+    const river=ferry.riverId && run.deck.find(card=>card.id===ferry.riverId);
+    let action='';
     switch(ferry.upgrade){
       case 'borrowed_tomorrows':
         action=ferry.iouHeld?'Discard the IOU':ferry.iouIndex!=null?'IOU in draw pile':CW.borrowChoices(run).length?'Peek at the draw':ferry.borrowed?'Repaid':'Draw pile empty';
@@ -481,16 +489,13 @@
       case 'witchlight_wick': action=ferry.wickStage==='asleep'?'Wick snuffed':ferry.wickStage==='lit'?'Next hand ×3':ferry.wickStage==='spent'?'Wick spent':'Snuff a Familiar'; break;
       case 'fifth_reflection': action=CW.reflectionChoices(run,ids).length?'Choose a retrigger':'Play four suits'; break;
     }
-    const label=rail.querySelector('button');
-    label.disabled=busy;
-    label.querySelector('b').textContent=upgrade.name;
-    const face=label.querySelector('.prismatic-river-face');
+    const face=button.querySelector('.prismatic-river-face');
     face.hidden=!river;
     if(river){
       face.textContent=shortCard(river);
       face.style.color=river.enhancement==='stone'?'#555':suitSpec(river.suit,cardSet).color;
     }
-    label.querySelector('small').textContent=action;
+    button.querySelector('.prism-status').textContent=action;
   }
   function shortCard(c){
     return c.enhancement==='stone'?'Stone':rankText(c.rank)+({S:'♠',C:'♣',H:'♥',D:'♦'})[c.suit];
@@ -1247,10 +1252,54 @@
     }
   });
   // Capture the pointer so overlapping cards and gaps remain valid drop positions.
-  let drag=null, longPress=null, suppressClick=false;
+  let drag=null, suppressClick=false;
+  const touchHoldMs=250, inspectHoldMs=450, touchSlop=10;
   const movable='#hand [data-card], #familiars [data-item], .companion-slots [data-companion]';
-  function clearLongPress(){if(longPress){clearTimeout(longPress.timer);longPress=null;}}
   function capturePointer(control,id){try{control.setPointerCapture(id);}catch{}}
+  function positionHeldCard(state,x,y){
+    const ghost=state.ghost;
+    if(!ghost)return;
+    ghost.style.left=Math.max(4,Math.min(innerWidth-state.ghostWidth-4,x-state.ghostWidth/2))+'px';
+    ghost.style.top=Math.max(4,Math.min(innerHeight-state.ghostHeight-4,y-state.ghostHeight-16))+'px';
+  }
+  function markDropSlot(state){
+    const slot=state.slots[state.to], target=state.cards[state.to];
+    Object.assign(state.marker.style,{
+      left:(slot.x-target.offsetWidth/2)+'px',top:(slot.y-target.offsetHeight/2)+'px',
+      width:target.offsetWidth+'px',height:target.offsetHeight+'px'
+    });
+  }
+  function liftTouchCard(state){
+    if(drag!==state || state.mode!=='pending')return;
+    if(busy || CWP.isOpen() || !state.card.isConnected){finishDrag(false);return;}
+    clearTimeout(state.holdTimer);
+    state.active=true;
+    state.mode='held';
+    // A lone card or the pinned IOU can still be inspected on release.
+    if(state.card.dataset.card===CW.IOU || run.hand.length<2)return;
+    const card=state.card;
+    state.ghost=card.cloneNode(true);
+    state.ghost.removeAttribute('data-card');
+    state.ghost.removeAttribute('data-card-tip');
+    state.ghost.setAttribute('aria-hidden','true');
+    state.ghost.inert=true;
+    state.ghost.tabIndex=-1;
+    state.ghost.classList.add('touch-drag-ghost');
+    state.ghostWidth=Math.max(44,Math.round(card.offsetWidth*1.12));
+    state.ghostHeight=Math.round(state.ghostWidth*card.offsetHeight/card.offsetWidth);
+    state.ghost.style.width=state.ghostWidth+'px';
+    state.ghost.style.height=state.ghostHeight+'px';
+    positionHeldCard(state,state.clientX,state.clientY);
+    state.marker=document.createElement('span');
+    state.marker.className='touch-drop-slot';
+    state.marker.setAttribute('aria-hidden','true');
+    markDropSlot(state);
+    hand.classList.add('is-touch-reordering');
+    card.classList.add('touch-drag-source');
+    hand.append(state.marker);
+    document.body.append(state.ghost);
+    haptic('select');
+  }
   function cardAtPoint(cards,clientX,clientY){
     const handBox=hand.getBoundingClientRect();
     if(clientY<handBox.top-48 || clientY>handBox.bottom+48)return null;
@@ -1323,7 +1372,6 @@
   document.addEventListener('pointerdown',e=>{
     if(!e.isPrimary || e.button!==0 || drag)return;
     suppressClick=false;
-    clearLongPress();
     if(busy)return;
     const grip=e.target.closest('#familiars .familiar-drag-handle');
     const control=grip?.parentElement.querySelector('[data-item]') || e.target.closest(movable);
@@ -1341,21 +1389,11 @@
     }
     if(card.closest('.moon-roost') && window.CWShopRoost)return;
     const isHandCard=card.dataset.card!==undefined;
+    const touchHand=isHandCard && e.pointerType==='touch';
+    if(isHandCard && (CWP.isOpen() || run.phase!=='play'))return;
     if(!isHandCard && e.pointerType==='touch' && !grip)return;
-    if((CWCardTip.mobile || e.pointerType==='touch') && isHandCard){
-      const id=e.pointerId, x=e.clientX, y=e.clientY;
-      longPress={id,x,y,timer:setTimeout(()=>{
-        longPress=null;
-        if(busy || CWP.isOpen() || !card.isConnected)return;
-        if(drag && !drag.active && drag.card===card)finishDrag(false);
-        const handCard=currentHand.find(c=>String(c.id)===card.dataset.card);
-        if(!handCard)return;
-        suppressClick=true;
-        CWP.inspectSelection(card,()=>toggle(handCard),selected.size>=5 && !selected.has(handCard.id));
-      },450)};
-    }
     const cards=[...card.parentElement.children].filter(el=>el.matches(movable+', .familiar-slot'));
-    if(cards.length<2)return;
+    if(cards.length<2 && !touchHand)return;
     const slots=cards.map(el=>({
       x:el.offsetLeft+el.offsetWidth/2, y:el.offsetTop+el.offsetHeight/2,
       rotation:el.style.getPropertyValue('--rot'), arc:el.style.getPropertyValue('--arc')
@@ -1363,14 +1401,22 @@
     const from=cards.indexOf(card);
     const capture=grip || control;
     drag={card,capture,cards,slots,id:e.pointerId,x:e.clientX,y:e.clientY,from,to:from,active:false,
-      isHandCard,mode:isHandCard?'pending':'reorder',startedAt:performance.now(),
+      isHandCard,touchHand,clientX:e.clientX,clientY:e.clientY,moved:false,mode:isHandCard?'pending':'reorder',startedAt:performance.now(),
       paintSelect:isHandCard?!selected.has(card.dataset.card):true,visited:new Set(),lastSwipeIndex:null,warnedLimit:false};
+    if(touchHand){
+      const state=drag;
+      state.holdTimer=setTimeout(()=>liftTouchCard(state),touchHoldMs);
+    }
     capturePointer(capture,e.pointerId);
   });
   function updateDrag(e){
-    if(longPress && longPress.id===e.pointerId && Math.hypot(e.clientX-longPress.x,e.clientY-longPress.y)>=6)clearLongPress();
     if(!drag || drag.id!==e.pointerId)return;
     const {card,cards,slots,from}=drag, dx=e.clientX-drag.x, dy=e.clientY-drag.y, dist=Math.hypot(dx,dy);
+    if(drag.touchHand){
+      drag.clientX=e.clientX;
+      drag.clientY=e.clientY;
+      if(dist>=touchSlop)drag.moved=true;
+    }
     if(drag.mode==='swipe-edge'){
       if(Math.abs(dx)<8 || Math.abs(dx)<Math.abs(dy))return;
       drag.active=true;
@@ -1378,14 +1424,17 @@
       hand.classList.add('is-swiping');
     }
     if(drag.mode==='pending'){
-      if(dist<6)return;
-      clearLongPress();
+      if(dist<(drag.touchHand?touchSlop:6))return;
       const elapsed=performance.now()-drag.startedAt;
       const hit=cardAtPoint(cards,e.clientX,e.clientY);
       const crossedCard=Boolean(hit && hit.index!==from);
-      if((Math.abs(dy)>=10 && Math.abs(dy)>=Math.abs(dx)*0.65) || (elapsed>=200 && !crossedCard && Math.abs(dx)<22)){
+      if(drag.touchHand && (elapsed>=touchHoldMs || Math.abs(dy)>Math.abs(dx))){
+        liftTouchCard(drag);
+        if(!drag)return;
+      }else if(!drag.touchHand && ((Math.abs(dy)>=10 && Math.abs(dy)>=Math.abs(dx)*0.65) || (elapsed>=200 && !crossedCard && Math.abs(dx)<22))){
         drag.mode='reorder';
-      }else if((crossedCard && Math.abs(dx)>Math.abs(dy)*1.25) || (Math.abs(dx)>=22 && Math.abs(dx)>Math.abs(dy)*1.6)){
+      }else if(drag.touchHand || (crossedCard && Math.abs(dx)>Math.abs(dy)*1.25) || (Math.abs(dx)>=22 && Math.abs(dx)>Math.abs(dy)*1.6)){
+        clearTimeout(drag.holdTimer);
         drag.mode='swipe';
         drag.active=true;
         hand.classList.add('is-swiping');
@@ -1402,14 +1451,22 @@
       return;
     }
     if(!drag.active && dist<6)return;
-    clearLongPress();
     drag.active=true;
-    card.classList.add('lifted');
-    card.style.translate=dx+'px '+dy+'px';
-    const distances=slots.map(slot=>Math.hypot(slot.x-slots[from].x-dx,slot.y-slots[from].y-dy));
+    let distances;
+    if(drag.mode==='held'){
+      positionHeldCard(drag,e.clientX,e.clientY);
+      if(!drag.marker || !drag.moved)return;
+      // Compare original slot centers, independent of the fan animation and finger height.
+      distances=slots.slice(0,run.hand.length).map(slot=>Math.abs(slot.x-slots[from].x-dx));
+    }else{
+      card.classList.add('lifted');
+      card.style.translate=dx+'px '+dy+'px';
+      distances=slots.map(slot=>Math.hypot(slot.x-slots[from].x-dx,slot.y-slots[from].y-dy));
+    }
     const to=distances.indexOf(Math.min(...distances));
-    if(to===drag.to)return;
+    if(to===drag.to || (drag.marker && distances[drag.to]-distances[to]<5))return;
     drag.to=to;
+    if(drag.marker)markDropSlot(drag);
     const order=cards.slice();
     order.splice(to,0,order.splice(from,1)[0]);
     order.forEach((el,position)=>{
@@ -1424,9 +1481,13 @@
   document.addEventListener('pointermove',updateDrag);
   function finishDrag(drop){
     if(!drag)return;
-    const {card,capture,id,cards,slots,from,to,active,mode}=drag;
+    const {card,capture,id,cards,slots,from,to,active,mode,ghost,marker,moved,startedAt,holdTimer}=drag;
     drag=null;
-    hand.classList.remove('is-swiping');
+    clearTimeout(holdTimer);
+    ghost?.remove();
+    marker?.remove();
+    card.classList.remove('touch-drag-source');
+    hand.classList.remove('is-swiping','is-touch-reordering');
     if(capture.hasPointerCapture(id))capture.releasePointerCapture(id);
     if(!active)return;
     if(mode==='swipe'){
@@ -1440,13 +1501,17 @@
       if(slots[i].arc)el.style.setProperty('--arc',slots[i].arc);
     });
     suppressClick=true;
+    if(drop && mode==='held' && !moved && performance.now()-startedAt>=inspectHoldMs && !busy && !CWP.isOpen()){
+      const handCard=currentHand.find(c=>c.id===card.dataset.card);
+      if(handCard)CWP.inspectSelection(card,()=>toggle(handCard),selected.size>=5 && !selected.has(handCard.id));
+      return;
+    }
     if(!drop || from===to || busy)return;
     if(card.dataset.card)moveCard(card.dataset.card,to,true);
     else CWP.moveFamiliar(from,to);
   }
   function endDrag(e){
     if(e.pointerId===ffPointerId){ffPointerId=null;syncFastForward();}
-    if(longPress && longPress.id===e.pointerId)clearLongPress();
     if(!drag || drag.id!==e.pointerId)return;
     const drop=e.type==='pointerup';
     if(drop)updateDrag(e);
@@ -1455,7 +1520,6 @@
   for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,endDrag);
   function cancelTableGestures(){
     clearFastForward();
-    clearLongPress();
     finishDrag(false);
   }
   for(const event of ['blur','pagehide'])window.addEventListener(event,cancelTableGestures);

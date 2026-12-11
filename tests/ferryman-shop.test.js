@@ -9,12 +9,12 @@ function enterShop(s) {
   assert.equal(game.cashOut(s), true);
 }
 
-function legacyShop() {
+function landingShop() {
   const s = game.newRun("OLD-RIVER");
-  s.ante = s.rules.anteLimit - 1;
-  s.blind = 2;
+  s.ante = 2;
+  s.blind = 0;
   s.phase = "shop";
-  s.shopsVisited = 8;
+  s.shopsVisited = 4;
   return game.restore(s);
 }
 
@@ -22,33 +22,42 @@ function visits(seed, skipOptional, challengeId) {
   const s = game.newRun(seed, "arcane", {challengeId});
   const stops = [];
   while (s.phase !== "won") {
-    if (skipOptional && s.blind < 2) {
-      assert.equal(game.skipBlind(s), true);
-      continue;
-    }
-    enterShop(s);
-    if (s.phase === "won") break;
-    if (ferry.docked(s)) {
-      stops.push({shop:s.shopsVisited, offers:[...s.ferryman.offers]});
+    const landing = s.ante === 2 && s.blind === 0;
+    assert.equal(ferry.docked(s), landing, "blind selection");
+    if (landing) {
+      stops.push([...s.ferryman.offers]);
       assert.equal(new Set(s.ferryman.offers).size, 3);
-      assert.equal(s.ferryman.offers.every(id => ferry.upgrades[id]), true);
-      const rng = s.rng;
+      assert.ok(s.ferryman.offers.every(id => ferry.upgrades[id]));
       const restored = game.restore(JSON.parse(JSON.stringify(s)));
       assert.deepEqual(restored.ferryman, s.ferryman);
-      assert.equal(restored.rng, rng);
+      assert.equal(restored.rng, s.rng);
+    }
+    if (skipOptional && s.blind < 2) {
+      assert.equal(game.skipBlind(s), true);
+      if (landing) assert.equal(ferry.docked(s), false);
+      continue;
+    }
+    assert.equal(game.startBlind(s), true);
+    assert.equal(ferry.docked(s), landing, "at the table");
+    enterShop(s);
+    if (s.phase === "won") break;
+    assert.equal(ferry.docked(s), landing, "at the market");
+    if (landing) {
+      assert.deepEqual(s.ferryman.offers, stops[0]);
+      const restored = game.restore(JSON.parse(JSON.stringify(s)));
+      assert.deepEqual(restored.ferryman, s.ferryman);
+      assert.equal(restored.rng, s.rng);
       assert.equal(ferry.docked(restored), true);
     }
     assert.equal(game.leaveShop(s), true);
-    assert.equal(ferry.docked(s), false);
   }
   if (game.endless(s)) assert.equal(ferry.docked(s), false);
   return stops;
 }
 
-test("one seeded visit and three stable offers, including skipped shops, short challenges and endless", () => {
+test("the Ferryman always docks at Ante 2 Small Blind, with one set of three seeded offers across the visit", () => {
   const short = Object.keys(game.CHALLENGES).find(id => game.CHALLENGES[id].rules?.anteLimit === 5);
   assert.ok(short);
-  const shops = new Set();
   const offers = new Set();
   for (let i = 0; i < 18; i++) {
     const seed = "FERRY-" + i;
@@ -56,25 +65,42 @@ test("one seeded visit and three stable offers, including skipped shops, short c
     assert.ok(dock);
     assert.deepEqual(later, []);
     assert.deepEqual(visits(seed, false), [dock]);
-    assert.equal(visits(seed, true, short).length, 1);
-    shops.add(dock.shop);
-    for (const id of dock.offers) offers.add(id);
+    assert.deepEqual(visits(seed, true, short), [dock]);
+    for (const id of dock) offers.add(id);
   }
-  assert.ok(shops.size > 1);
   assert.equal(offers.size, 10);
 });
 
-test("legacy shop saves past the landing receive one visit immediately", () => {
-  const s = legacyShop();
+test("legacy saves honor an existing market visit without creating another later", () => {
+  const s = game.newRun("OLD-RIVER");
+  s.phase = "shop";
+  s.ante = 1;
+  s.blind = 2;
+  s.shopsVisited = 3;
+  s.ferryman = {dockedShop:3, offers:["painted_river","uncut_gem","witchlight_wick"]};
+  game.restore(s);
   assert.equal(ferry.docked(s), true);
   const original = JSON.stringify(s.ferryman);
   s.money = 100;
   assert.equal(game.reroll(s), true);
   assert.equal(JSON.stringify(s.ferryman), original);
   assert.equal(game.leaveShop(s), true);
+  assert.equal(s.ante, 2);
+  assert.equal(ferry.docked(s), false);
   enterShop(s);
   assert.equal(ferry.docked(s), false);
   assert.equal(JSON.stringify(s.ferryman), original);
+
+  const past = game.newRun("PAST-CROSSING");
+  past.phase = "shop";
+  past.ante = 3;
+  game.restore(past);
+  assert.equal(ferry.docked(past), false);
+  const owned = game.newRun("PRIOR-PURCHASE");
+  owned.ante = 2;
+  owned.ferryman = {upgrade:"fifth_reflection"};
+  game.restore(owned);
+  assert.deepEqual(owned.ferryman, {upgrade:"fifth_reflection"});
 });
 
 test("every listed fare accepts exactly its required cards and rejects duplicates, missing cards and kickers", () => {
@@ -85,7 +111,7 @@ test("every listed fare accepts exactly its required cards and rejects duplicate
     Straight:["c13","c1","c15","c3","c4"]
   };
   for (const [id, offer] of Object.entries(ferry.upgrades)) {
-    const s = legacyShop();
+    const s = landingShop();
     s.ferryman.offers = [id];
     const fare = examples[offer.fare];
     const before = JSON.stringify(s);
@@ -104,7 +130,7 @@ test("every listed fare accepts exactly its required cards and rejects duplicate
 });
 
 test("only docked offers may be paid, using live card properties and whole hands", () => {
-  const s = legacyShop();
+  const s = landingShop();
   s.ferryman.offers = ["painted_river"];
   const flush = ["c1","c2","c3","c4","c19"];
   assert.equal(game.buyFerryman(s, "painted_river", flush), false);
@@ -128,12 +154,37 @@ test("only docked offers may be paid, using live card properties and whole hands
   assert.deepEqual(game.capacity(s), slots);
 });
 
+test("the same fare can be paid before or during the Small Blind and leaves a playable hand", () => {
+  for (const duringPlay of [false, true]) {
+    const s = game.newRun("ON-THE-WATER");
+    s.ante = 2;
+    game.restore(s);
+    s.ferryman.offers = ["smugglers_lantern","painted_river","uncut_gem"];
+    const pair = ["c1","c14"];
+    if (duringPlay) {
+      game.startBlind(s);
+      s.hand = pair.map(id => s.deck.find(c => c.id === id));
+      s.draw = [];
+      assert.equal(game.buyFerryman(s, "smugglers_lantern", pair), false, "cannot leave the blind unplayable");
+      s.draw = s.deck.filter(c => !pair.includes(c.id));
+    }
+    assert.equal(game.buyFerryman(s, "smugglers_lantern", pair), true);
+    if (duringPlay) assert.equal(s.hand.length, game.handSize(s));
+    else game.startBlind(s);
+    assert.ok(!s.hand.some(c => pair.includes(c.id)));
+    enterShop(s);
+    assert.equal(game.buyFerryman(s, "uncut_gem", ["c4","c17","c30"]), false);
+  }
+});
+
 test("shop picker discloses enhanced cards, previews payment, and confirms the chosen hand only once", () => {
-  const s = legacyShop();
+  const s = landingShop();
   s.ferryman.offers = ["smugglers_lantern", "hollow_crown", "uncut_gem"];
   s.deck[0].edition = "foil";
   assert.equal((ferry.renderShop(s).match(/data-cw="ferry-choose"/g) || []).length, 3);
   assert.match(ferry.renderShop(s), /art\/ferryman.png/);
+  assert.match(ferry.renderShop(s, true), /aria-labelledby="cw-panel-title"/);
+  assert.doesNotMatch(ferry.renderShop(s, true), /id="ferry-heading"/);
   ferry.handle(s, "ferry-choose", "smugglers_lantern", game);
   ferry.handle(s, "ferry-sort", "suit", game);
   ferry.handle(s, "ferry-card", "c1", game);

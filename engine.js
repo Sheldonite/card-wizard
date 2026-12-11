@@ -178,7 +178,10 @@
     return !s.hand.length && !(s.ferryman?.iouHeld && s.discards && s.draw.length);
   }
   function buyFerryman(s,upgrade,ids) {
-    return ferryman.buy(s,upgrade,ids,{evaluate,destroyCards});
+    const held = s.hand.length;
+    const bought = ferryman.buy(s,upgrade,ids,{evaluate,destroyCards});
+    if (bought && s.phase === "play" && s.hand.length < held) refill(s);
+    return bought;
   }
   function startingFamiliars(deck, allowed = initialFamiliars, challenge) {
     const starters = challenge?.rules?.starter ?? deck.starter ?? DEFAULT_RULES.starter;
@@ -288,10 +291,8 @@
     s.stats.spellsCast ??= Math.max(s.tarotsUsed || 0,
       Object.entries(itemUses).reduce((n,[id,times])=>n+(content.get(id)?.kind === "spell" ? times : 0),0));
     if (s.pack && !s.pack.hand && ["spell","spectral"].includes(s.pack.pool)) s.pack.hand = drawPackHand(s);
-    if (s.phase === "shop") {
-      refreshLockedOffers(s);
-      ferryman.onShop(s,marketApi);
-    }
+    if (s.phase === "shop") refreshLockedOffers(s);
+    ferryman.onArrival(s,marketApi);
     return s;
   }
   function startBlind(s) {
@@ -363,6 +364,7 @@
   const advance = s => {
     if (s.blind === 2) { s.ante++; s.blind = 0; setupAnte(s); } else s.blind++;
     s.target = blindInfo(s).target;
+    ferryman.onArrival(s,marketApi);
   };
   function skipBlind(s) {
     if (s.phase !== "select" || s.blind === 2 || s.rules.noSkip) return false;
@@ -1879,7 +1881,7 @@
     s.offers = [];
     s.offers = [...stock(s),...packs,s.voucherSold ? null : s.anteVoucher];
     s.shopsVisited++;
-    ferryman.onShop(s,marketApi);
+    ferryman.onArrival(s,marketApi);
     dispatch(s,"shop");
   }
   function cashOut(s) {

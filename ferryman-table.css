@@ -1,12 +1,27 @@
 .prismatic-rail[hidden] { display:none }
 .prismatic-rail button {
-  display:flex; align-items:center; gap:.65rem; width:100%; min-height:34px;
-  border:1px solid #756b93; border-radius:7px; padding:5px 12px;
-  color:#f3ebdd; background:linear-gradient(105deg,#34283f,#273743 60%,#322a44);
-  font:inherit; text-align:left; cursor:pointer;
+  display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:5px 14px;
+  border:1px solid transparent; border-radius:8px; color:#f9f1e1;
+  background:linear-gradient(104deg,#30243d,#1e343c 70%,#2c293b) padding-box,
+    linear-gradient(105deg,#d7a5f1,#a4e5e0 55%,#e2bc88) border-box;
+  box-shadow:inset 0 1px 0 #ffffff19,0 2px 0 #17131e;
+  font:inherit; text-align:start; cursor:pointer;
 }
-.prismatic-rail button > span { color:#a4e4d9; font-size:1.15em }
-.prismatic-rail button small { margin-inline-start:auto; color:#e4d4b8; text-align:right }
+.prism-emblem {
+  flex:0 0 27px; height:30px; clip-path:polygon(50% 0,100% 36%,50% 100%,0 36%);
+  background:conic-gradient(from 0deg at 50% 36%,#e9e1ff 0 90deg,#a1ddd4 90deg 180deg,#ae89cc 180deg 270deg,#e7b4cf 270deg);
+}
+.prism-caption { display:grid; gap:2px; flex:1; min-width:0; line-height:1.1 }
+.prism-kind { font:700 9px/1.1 var(--mono,monospace); letter-spacing:.09em; text-transform:uppercase; color:#b8e8de }
+.prism-title { font:bold clamp(15px,1.6vw,19px)/1.12 Georgia,serif }
+.prism-link,.prism-status { font:600 12px/1.2 var(--sans,sans-serif) }
+.prism-status { max-width:35%; color:#dbcfde }
+.prism-status:empty { display:none }
+.prism-link { color:#f1dfb4 }
+.prism-chevron { color:#f1dfb4; font:22px/1 Georgia,serif }
+@media (hover:hover) {
+  .prismatic-rail button:hover { filter:brightness(1.12) }
+}
 .prismatic-river-face:not([hidden]) {
   display:inline-grid; place-items:center; min-width:22px; min-height:28px;
   padding:1px 3px; border-radius:3px; border:1px solid #c6b99f;
@@ -23,5 +38,8 @@
 .prismatic-iou b { font-size:clamp(16px,2.4vw,32px); letter-spacing:.04em }
 .prismatic-iou small { max-width:8ch; font-size:clamp(9px,.85vw,13px); line-height:1.15 }
 @media (max-width:740px), (max-height:600px) {
-  .prismatic-rail button { min-height:28px; padding:3px 8px; font-size:12px }
+  .prismatic-rail button { min-height:44px; gap:6px; padding:4px 8px }
+  .prism-emblem { flex-basis:20px; height:24px }
+  .prism-status { max-width:24%; font-size:10px }
+  .prism-link { font-size:11px }
 }

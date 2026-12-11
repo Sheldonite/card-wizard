@@ -23,25 +23,36 @@
   const drafts = new WeakMap();
   const esc = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));
 
-  function onShop(run, api) {
-    if (run.phase !== "shop" || run.playtest || run.ferryman?.dockedShop != null || run.ferryman?.upgrade) return;
-    // Even if every optional blind is skipped, the penultimate boss still has a shop.
-    // A legacy save which passed the landing point meets him at its next open shop.
-    const latest = Math.max(1, ((run.rules.anteLimit || 8) - 1) * 3);
+  function atLanding(run) {
+    return run.ante === 2 && run.blind === 0;
+  }
+
+  function onArrival(run, api) {
+    if (!atLanding(run) || !["select", "play", "payout", "shop"].includes(run.phase) ||
+        run.playtest || run.ferryman?.visit || run.ferryman?.upgrade ||
+        run.ferryman?.dockedShop != null) return;
     const rng = {rng:api.hash(run.seed + ":ferryman")};
-    const landing = 1 + Math.floor(api.random(rng) * latest);
-    if ((run.ante - 1) * 3 + run.blind + 1 < landing) return;
     run.ferryman ??= {};
-    run.ferryman.dockedShop = run.shopsVisited;
+    run.ferryman.visit = "ante2-small";
     run.ferryman.offers = api.shuffle(rng, Object.keys(upgrades)).slice(0, 3);
   }
 
   function docked(run) {
-    return run.phase === "shop" && !run.pack && run.ferryman?.dockedShop != null && run.shopsVisited === run.ferryman.dockedShop;
+    if (run.pack || run.playtest) return false;
+    if (run.ferryman?.visit === "ante2-small") {
+      return atLanding(run) && ["select", "play", "shop"].includes(run.phase);
+    }
+    // Honor a market encounter already in progress in a save from the old schedule.
+    return run.phase === "shop" && run.ferryman?.dockedShop != null && run.shopsVisited === run.ferryman.dockedShop;
   }
 
   function available(run, id) {
     return docked(run) && !run.ferryman.upgrade && Object.hasOwn(upgrades, id) && run.ferryman.offers.includes(id);
+  }
+
+  function keepsCardInPlay(run, ids) {
+    if (run.phase === "select") return ids.length < run.deck.length;
+    return run.phase !== "play" || [...run.hand, ...run.draw].some(card => !ids.includes(card.id));
   }
 
   function fareCards(run, id, cardIds, evaluate) {
@@ -50,6 +61,7 @@
     if (cardIds.length !== fareSizes[fare] || new Set(cardIds).size !== cardIds.length) return null;
     const cards = cardIds.map(cardId => run.deck.find(c => c.id === cardId));
     if (cards.some(c => !c || c.enhancement === "stone")) return null;
+    if (!keepsCardInPlay(run, cardIds)) return null;
     const hand = evaluate(cards);
     // Five suited consecutive cards pay either a Straight or a Flush. The fare
     // uses the cards' own ranks, enhancements and suits, independently of Familiars.
@@ -99,7 +111,7 @@
     const selected = draft.ids.map(id => run.deck.find(c => c.id === id)).filter(Boolean);
     const ready = Boolean(fareCards(run, draft.id, draft.ids, root.CW.evaluate));
     const status = selected.length === limit
-      ? (ready ? "Fare accepted." : "These cards do not form the fare.")
+      ? (ready ? "Fare accepted." : keepsCardInPlay(run, draft.ids) ? "These cards do not form the fare." : "Keep one card to play this blind.")
       : "Choose " + (limit - selected.length) + " more.";
     const sorts = ["rank", "suit"].map(sort => '<button type="button" data-cw="ferry-sort" data-value="' + sort +
       '" aria-pressed="' + (sort === draft.sort) + '">' + (sort === "rank" ? "Rank" : "Suit") + '</button>').join("");
@@ -114,7 +126,7 @@
       '>Surrender ' + limit + ' cards</button></div></div>';
   }
 
-  function renderShop(run) {
+  function renderShop(run, inDialog = false) {
     if (!docked(run)) return "";
     const bought = upgrades[run.ferryman.upgrade];
     if (bought) return '<section class="ferry-receipt" aria-label="Ferryman purchase"><b>' + bought.name +
@@ -126,9 +138,13 @@
       return '<button class="ferry-offer" type="button" data-cw="ferry-choose" data-value="' + id + '">' +
         '<strong>' + offer.name + '</strong><span>' + offer.description + '</span><b>Fare · ' + offer.fare + ' <i aria-hidden="true">→</i></b></button>';
     }).join("") + '</div>';
-    return '<section class="ferry-dock" aria-labelledby="ferry-heading"><header><img alt="" class="ferry-portrait" src="' +
-      esc(root.CWContent.portrait("ferryman")) + '"><div><h3 id="ferry-heading">The Ferryman</h3>' +
-      '<p>He docks only once. Trade a poker hand from your deck for one Prismatic upgrade to keep this run.</p></div></header>' + offers + '</section>';
+    const timing = run.ferryman.visit === "ante2-small"
+      ? "The Ferryman docks for Ante 2’s Small Blind. "
+      : "The Ferryman docks only once. ";
+    return '<section class="ferry-dock" aria-labelledby="' + (inDialog ? "cw-panel-title" : "ferry-heading") +
+      '"><header><img alt="" class="ferry-portrait" src="' + esc(root.CWContent.portrait("ferryman")) + '"><div>' +
+      (inDialog ? '' : '<h3 id="ferry-heading">The Ferryman</h3>') +
+      '<p>' + timing + 'Trade a poker hand from your deck for one Prismatic upgrade to keep this run.</p></div></header>' + offers + '</section>';
   }
 
   function handle(run, name, value, api) {
@@ -150,7 +166,7 @@
     if (name === "ferry-pay" && api.buyFerryman(run, draft.id, draft.ids)) return "bought";
   }
 
-  const api = {upgrades, onShop, docked, fareCards, buy, renderShop, handle};
+  const api = {upgrades, onArrival, docked, fareCards, buy, renderShop, handle};
   root.CWFerryman = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : window);

@@ -138,7 +138,7 @@
           </div>
           <button type="button" class="deck-stack" data-action="deck" aria-label="Inspect deck" aria-describedby="deck-suits"><span id="deck-suits" role="tooltip"></span><span class="deck-art"></span><span class="deck-count" id="deck-count">44 / 52</span></button>
           <div class="hand-area"><div class="hand" id="hand" aria-label="Your hand" aria-describedby="hand-help"></div></div>
-          <span class="visually-hidden" id="hand-help">Cards score from left to right. Swipe horizontally across cards to multi-select. Lift and drag to reorder, or focus a card and press Alt with an arrow key. You can also select a card and use the move buttons.</span>
+          <span class="visually-hidden" id="hand-help">Cards score from left to right. Tap to select, or swipe across cards to select several. Hold a card until it lifts, drag it sideways, and release to move it. For details, hold still a little longer and release. You can also move a focused card with Alt and an arrow key or the move buttons.</span>
           <div class="felt-foot">
             <span class="hand-label"><i data-icon="cards"></i>Your hand <b id="hand-count">8 / 8</b></span>
             <div class="hand-tools">
@@ -147,7 +147,14 @@
             </div>
           </div>
         </section>
-        <section class="prismatic-rail" id="prismatic-rail" aria-label="Prismatic upgrade" hidden><button type="button" data-action="prismatic" aria-haspopup="dialog"><span aria-hidden="true">◇</span><b></b><i class="prismatic-river-face" aria-hidden="true" hidden></i><small></small></button></section>
+        <div class="prismatic-rail" id="prismatic-rail" hidden>
+          <button type="button" data-action="prismatic" aria-haspopup="dialog">
+            <span class="prism-emblem" aria-hidden="true"></span>
+            <span class="prism-caption"><small class="prism-kind">Prismatic upgrade</small><strong class="prism-title"></strong></span>
+            <i class="prismatic-river-face" aria-hidden="true" hidden></i>
+            <span class="prism-status"></span><span class="prism-link">Details</span><span class="prism-chevron" aria-hidden="true">›</span>
+          </button>
+        </div>
         <div class="action-bar"><div class="selection-meta"><span class="selected-count" id="selected-count">0 / 5 selected</span><button type="button" class="clear-sel-btn" data-action="clear-selection" aria-label="Clear selected cards" hidden>Clear</button></div><button class="action-btn play" data-action="play"><i data-icon="play"></i>Play Hand</button><button class="action-btn discard" data-action="discard"><i data-icon="discard"></i>Discard</button><span class="action-spacer"></span></div>
       </div>
     </main>
