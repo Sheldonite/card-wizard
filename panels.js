@@ -2011,11 +2011,12 @@
       const d = item(ref);
       const canBuy = api().canBuyLanternCard(s,slot,choice);
       let reason = 'Buying this card washes away the rest of its pack.';
-      if (pack.spent) reason = 'Your Lantern purchase for this shop has been used.';
+      if (pack.spent) reason = 'You can still choose the full pack at its regular shop price.';
       else if (!api().affordable(s,pack.cost)) reason = 'Need '+cash(pack.cost-api().funds(s))+' more.';
       else if (!canBuy) reason = d.kind==='familiar' ? 'Roost full.' : 'Spell slots full.';
       else if (d.kind==='spell') reason = 'Store this card in a spell slot. The rest of the pack washes away.';
-      return inspect(control,[{label:'Buy card · '+cash(pack.cost), disabled:!canBuy,
+      const label = pack.spent ? 'Lantern used · Resets next shop' : 'Buy card · '+cash(pack.cost);
+      return inspect(control,[{label, disabled:!canBuy,
         run:()=>perform(control.getBoundingClientRect(),'buyLanternCard',slot,choice)}],
         {text:global.CWCardTip.details(d,false),type:item(s.offers[slot]).name,reason});
     }
