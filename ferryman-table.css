@@ -1,0 +1,27 @@
+.prismatic-rail[hidden] { display:none }
+.prismatic-rail button {
+  display:flex; align-items:center; gap:.65rem; width:100%; min-height:34px;
+  border:1px solid #756b93; border-radius:7px; padding:5px 12px;
+  color:#f3ebdd; background:linear-gradient(105deg,#34283f,#273743 60%,#322a44);
+  font:inherit; text-align:left; cursor:pointer;
+}
+.prismatic-rail button > span { color:#a4e4d9; font-size:1.15em }
+.prismatic-rail button small { margin-inline-start:auto; color:#e4d4b8; text-align:right }
+.prismatic-river-face:not([hidden]) {
+  display:inline-grid; place-items:center; min-width:22px; min-height:28px;
+  padding:1px 3px; border-radius:3px; border:1px solid #c6b99f;
+  background:#f1eadb; font:bold 14px/1 Georgia,serif; box-shadow:1px 2px 0 #151120;
+}
+.prismatic-rail button:focus-visible, .prismatic-options button:focus-visible { outline:2px solid #c4f4e9; outline-offset:2px }
+.prismatic-options { display:flex; flex-wrap:wrap; gap:8px; margin-block:1rem }
+.prismatic-options .cw-btn { min-height:40px }
+.playing-card.prismatic-iou {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.4rem;
+  background:linear-gradient(145deg,#ded1aa,#f8eac7 55%,#c6b3a4); color:#493b4c;
+  border:2px dashed #76627c; font-family:Georgia,serif; font-weight:bold; text-align:center;
+}
+.prismatic-iou b { font-size:clamp(16px,2.4vw,32px); letter-spacing:.04em }
+.prismatic-iou small { max-width:8ch; font-size:clamp(9px,.85vw,13px); line-height:1.15 }
+@media (max-width:740px), (max-height:600px) {
+  .prismatic-rail button { min-height:28px; padding:3px 8px; font-size:12px }
+}

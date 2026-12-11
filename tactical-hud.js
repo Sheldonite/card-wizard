@@ -529,9 +529,11 @@
       "</div>";
 
     const headScore = '<div class="cw-ledger-final">' +
+      (lastScore.secondary ? '<span>'+esc(summary.name)+' '+esc(fmtNum(lastScore.primaryTotal))+'</span> + <span>'+
+        esc(lastScore.secondary.name)+' '+esc(fmtNum(lastScore.secondary.total))+'</span>' :
       '<span class="stat-chips">' + esc(fmtNum(summary.chips)) + "</span>" +
       '<span class="cw-ledger-op" aria-hidden="true">×</span>' +
-      '<span class="stat-mult">' + esc(fmtNum(summary.mult)) + "</span>" +
+      '<span class="stat-mult">' + esc(fmtNum(summary.mult)) + "</span>") +
       '<span class="cw-ledger-op" aria-hidden="true">=</span>' +
       '<b class="cw-ledger-total">' + esc(fmtNum(summary.total)) + "</b>" +
       (summary.money > 0 ? ' <span class="cw-ledger-pill stat-money">+$' + esc(fmtNum(summary.money)) + "</span>" : "") +

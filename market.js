@@ -274,34 +274,38 @@
     return options.length ? api.choose(s, options).id : null;
   }
 
-  function openPack(s, def, api) {
-    const choices = [];
+  function packChoices(s, def, api, previous = []) {
+    const choices = [...previous];
     const count = def.choices + power(s, "packOptions", api);
     if (def.pool === "familiar") {
-      for (let i = 0; i < count; i++) {
+      for (let i = previous.length; i < count; i++) {
         const next = api.randomFamiliar(s, choices.map(ref => splitVariant(ref).id));
         if (next) choices.push(variant(s, next, "familiar", api));
       }
     } else if (def.pool === "standard") {
-      for (let i = 0; i < count; i++) {
+      for (let i = previous.length; i < count; i++) {
         const next = cardRef(s, api, choices);
         if (next) choices.push(next);
       }
     } else {
       const options = api.shuffle(s, spellChoices(s, def.pool, api));
       if (api.hasJoker?.(s,"Showman") && options.length) {
-        for (let i=0;i<count;i++) choices.push(api.choose(s,options));
-      } else choices.push(...options.slice(0, count));
+        for (let i=previous.length;i<count;i++) choices.push(api.choose(s,options));
+      } else choices.push(...options.filter(ref=>!previous.includes(ref)).slice(0,count - previous.length));
       if (def.pool === "spell" || def.pool === "spectral") {
         const showman = api.hasJoker?.(s,"Showman");
-        let canSummon = showman || !(s.consumables || []).some(ref => splitVariant(ref).id === "old_name");
-        for (let i=0; i<choices.length && canSummon; i++) {
+        let canSummon = showman || (!previous.includes("old_name") && !(s.consumables || []).some(ref => splitVariant(ref).id === "old_name"));
+        for (let i=previous.length; i<choices.length && canSummon; i++) {
           if (api.random(s) >= 0.003) continue;
           choices[i] = "old_name";
           canSummon = showman;
         }
       }
     }
+    return choices;
+  }
+
+  function openPack(s, def, api, choices = packChoices(s, def, api)) {
     const targeted = def.pool === "spell" || def.pool === "spectral";
     return {id:def.id, name:def.name, pool:def.pool, choices, remaining:Math.min(def.picks, choices.length),
       hand:targeted && api.drawPackHand ? api.drawPackHand(s) : []};
@@ -309,7 +313,7 @@
 
   const canDirectUse = def => def?.kind === "spell" && def.minTargets === 0;
   const api = {spells:cards, retiredSpells, vouchers:upgrades, packs:boosters, enhancements, seals, editions, stickers, voucherPower,
-    splitVariant, withVariant, variant, stock, packsForShop, voucherOffer, openPack, canDirectUse};
+    splitVariant, withVariant, variant, stock, packsForShop, voucherOffer, packChoices, openPack, canDirectUse};
   root.CWMarket = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : window);

@@ -213,6 +213,37 @@ test("spellTargetPreview covers enhancements, suits, rank wrap-around, removal, 
   assert.equal(stages.spellTargetPreview(content.get("unwrite"), stoneCard), "→ Destroyed");
 });
 
+test("enhancement previews match the card before and after casting without changing its edition or seal", () => {
+  const s = game.newRun("enhancement-preview");
+  game.startBlind(s);
+  const card = s.hand[0];
+  Object.assign(card, { enhancement: "lucky", edition: "foil", seal: "red" });
+  s.consumables = ["prism_dye", "rabbit_chalk"];
+
+  for (const [spell, change, result] of [
+    ["prism_dye", "Lucky → Wild", "wild"],
+    ["rabbit_chalk", "Wild → Lucky", "lucky"]
+  ]) {
+    const def = content.get(spell);
+    assert.equal(stages.replacesEnhancement(def, [card]), true);
+    assert.ok(stages.renderSpellPreviewBar(def, [card]).includes(change));
+    assert.equal(game.use(s, 0, [card.id]), true);
+    for (const zone of [s.hand, s.deck]) {
+      const updated = zone.find(c => c.id === card.id);
+      assert.equal(updated.enhancement, result);
+      assert.equal(updated.edition, "foil");
+      assert.equal(updated.seal, "red");
+    }
+    assert.equal(stages.replacesEnhancement(def, [card]), false);
+    assert.match(stages.spellTargetPreview(def, card), /^Already /);
+  }
+
+  const wild = { ...card, id: "other", enhancement: "wild" };
+  assert.match(stages.spellTargetPreview(content.get("jackpot_comet"), wild), /Wild → Lucky Ace/);
+  assert.match(stages.renderSpellPreviewBar(content.get("mantle_exchange"), [card, wild]), /Lucky ↔ Wild/);
+  assert.equal(stages.replacesEnhancement(content.get("silver_beam"), [card]), false);
+});
+
 test("renderSpellPreviewBar renders idle, waiting, ready, swap, invalid, and risk states cleanly", () => {
   const idle = stages.renderSpellPreviewBar(null, []);
   assert.ok(idle.includes("is-idle"));

@@ -7,6 +7,8 @@
   const jokerRules = root.CWJokerRules || (typeof require === "function" && require("./joker-rules.js"));
   const familiarUnlocks = root.CWFamiliarUnlocks || (typeof require === "function" && require("./familiar-unlocks.js"));
   const grimoire = root.CWGrimoire || (typeof require === "function" && require("./grimoire.js"));
+  const ferryman = root.CWFerryman || (typeof require === "function" && require("./ferryman.js"));
+  const IOU = "ferryman-iou";
   const initialFamiliars = Object.values(content.familiars).filter(f => !f.unlock).map(f => f.id);
   const HANDS = {};
   const hand = (name, chips, mult, chipStep, multStep, secret = false) => {
@@ -24,6 +26,8 @@
   hand("Five of a Kind", 120, 12, 35, 3, true);
   hand("Flush House", 140, 14, 40, 4, true);
   hand("Flush Five", 160, 16, 50, 3, true);
+  const handOrder = Object.keys(HANDS);
+  const ownsPrismatic = (s,id) => s.ferryman?.upgrade === id;
 
   const DECKS = {
     arcane: { name: "Arcane Deck", description: "Begin with Merlin, $4, four hands, and three discards." },
@@ -149,7 +153,32 @@
       Number(boss(s) && s.bossId === "moon") - bossValue(s,"reduceHand"));
   }
   function refill(s) {
-    while (s.hand.length < handSize(s) && s.draw.length) s.hand.push(s.draw.pop());
+    const ferry = s.ferryman;
+    while (s.hand.length + Number(!!ferry?.iouHeld) < handSize(s)) {
+      // The IOU sits between real cards. It never becomes a poker card or spell target.
+      if (ferry?.iouIndex === s.draw.length) {
+        delete ferry.iouIndex;
+        ferry.iouHeld = true;
+      } else if (s.draw.length) s.hand.push(s.draw.pop());
+      else break;
+    }
+  }
+  function borrowChoices(s) {
+    if (s.phase !== "play" || s.ferryman?.upgrade !== "borrowed_tomorrows" || s.ferryman.borrowed) return [];
+    return s.draw.slice(-3).reverse();
+  }
+  function borrowTomorrow(s,id) {
+    if (!borrowChoices(s).some(card=>card.id === id)) return false;
+    const index = s.draw.findIndex(card=>card.id === id);
+    s.hand.push(s.draw.splice(index,1)[0]);
+    Object.assign(s.ferryman,{borrowed:true,iouIndex:index});
+    return true;
+  }
+  function noPlayableCards(s) {
+    return !s.hand.length && !(s.ferryman?.iouHeld && s.discards && s.draw.length);
+  }
+  function buyFerryman(s,upgrade,ids) {
+    return ferryman.buy(s,upgrade,ids,{evaluate,destroyCards});
   }
   function startingFamiliars(deck, allowed = initialFamiliars, challenge) {
     const starters = challenge?.rules?.starter ?? deck.starter ?? DEFAULT_RULES.starter;
@@ -259,7 +288,10 @@
     s.stats.spellsCast ??= Math.max(s.tarotsUsed || 0,
       Object.entries(itemUses).reduce((n,[id,times])=>n+(content.get(id)?.kind === "spell" ? times : 0),0));
     if (s.pack && !s.pack.hand && ["spell","spectral"].includes(s.pack.pool)) s.pack.hand = drawPackHand(s);
-    if (s.phase === "shop") refreshLockedOffers(s);
+    if (s.phase === "shop") {
+      refreshLockedOffers(s);
+      ferryman.onShop(s,marketApi);
+    }
     return s;
   }
   function startBlind(s) {
@@ -269,6 +301,16 @@
       jokerOf(ref) === "Chicot" && (market.splitVariant(ref).sticker !== "perishable" || (s.jokerMemory[memoryKey(ref)]?.age || 0)<5))) s.bossDisabled = true;
     s.target = blindInfo(s).target;
     s.score = 0;
+    if (s.ferryman) {
+      delete s.ferryman.iouIndex;
+      delete s.ferryman.iouHeld;
+      delete s.ferryman.borrowed;
+      delete s.ferryman.obolSpent;
+      if (s.ferryman.upgrade === "gleaming_undertow") {
+        s.score = Math.min(s.ferryman.undertow || 0, Math.floor(s.target / 4));
+        s.ferryman.undertow = 0;
+      }
+    }
     s.blindMods = {hands:0,discards:0,handSize:0,...s.nextBlind};
     s.nextBlind = {};
     s.hands = Math.max(1,s.rules.hands - jokerCount(s,"Troubadour") + power(s,"hands") + s.blindMods.hands - bossValue(s,"reduceHands"));
@@ -282,6 +324,9 @@
     s.handCounts = {};
     s.lastType = "";
     s.playedCount = 0;
+    if (s.ferryman) {
+      for (const field of ["gemCall","riverId","wickRef","wickStage","reflectionId"]) delete s.ferryman[field];
+    }
     s.flushesThisBlind = 0;
     familiarUnlocks.state(s).playedCards = {};
     s.discardCount = 0;
@@ -421,7 +466,7 @@
     return card.enhancement !== "stone" && (card.suit === suit || (wild && card.enhancement === "wild") ||
       (smeared && "HD".includes(card.suit) === "HD".includes(suit)));
   }
-  function evaluate(cards, allowGap = false, four = false, smeared = false, wildAllowed = () => true) {
+  function evaluate(cards, allowGap = false, four = false, smeared = false, wildAllowed = () => true, deckRanks = null, below = null) {
     const ranked = cards.filter(card=>card.enhancement !== "stone");
     const groups = new Map();
     for (const card of ranked) {
@@ -439,31 +484,136 @@
     for (let start=1;start<=14;start++) {
       if (!groups.has(start === 1 ? 14 : start)) continue;
       const path = [start];
+      let gap = 0;
       for (let next=start+1;next<=14;next++) {
         if (next === 14 && start === 1) break;
-        if (next - path.at(-1) > (allowGap ? 2 : 1)) break;
-        if (groups.has(next)) path.push(next);
+        if (groups.has(next)) {
+          path.push(next);
+          gap = 0;
+        } else if (!deckRanks || deckRanks.has(next)) {
+          if (++gap > Number(allowGap)) break;
+        }
       }
       if (path.length >= need && path.length >= straightRanks.length) straightRanks = path;
     }
     const straight = ranked.filter(c=>straightRanks.includes(c.rank) || (c.rank === 14 && straightRanks[0] === 1));
     const contains = {"Pair":many>=2,"Two Pair":second>=2,"Three of a Kind":many>=3,"Four of a Kind":many>=4,
       Straight:!!straight.length,Flush:!!flush.length};
-    let name = "High Card", scoring = sets[0] || [];
-    if (many === 5) { name = flush.length ? "Flush Five" : "Five of a Kind"; scoring=ranked; }
-    else if (many === 3 && second === 2) { name = flush.length ? "Flush House" : "Full House"; scoring=ranked; }
-    else if (flush.length && straight.length) { name="Straight Flush"; scoring=[...straight,...flush]; }
-    else if (many === 4) name="Four of a Kind";
-    else if (flush.length) { name="Flush"; scoring=flush; }
-    else if (straight.length) { name="Straight"; scoring=straight; }
-    else if (many === 3) name="Three of a Kind";
-    else if (second === 2) { name="Two Pair"; scoring=[...sets[0],...sets[1]]; }
-    else if (many === 2) name="Pair";
-    const gap = straightRanks.find((rank,i)=>straightRanks[i+1] === rank+2);
+    const ceiling = below ? handOrder.indexOf(below) : handOrder.length;
+    const allowed = name => handOrder.indexOf(name) < ceiling;
+    const sizes = {"Five of a Kind":5,"Four of a Kind":4,"Three of a Kind":3,Pair:2};
+    let name;
+    if (many === 5 && flush.length && allowed("Flush Five")) name = "Flush Five";
+    else if (many === 3 && second === 2 && flush.length && allowed("Flush House")) name = "Flush House";
+    else if (many >= 5 && allowed("Five of a Kind")) name = "Five of a Kind";
+    else if (flush.length && straight.length && allowed("Straight Flush")) name = "Straight Flush";
+    else if (many >= 4 && allowed("Four of a Kind")) name = "Four of a Kind";
+    else if (many === 3 && second === 2 && allowed("Full House")) name = "Full House";
+    else if (flush.length && allowed("Flush")) name = "Flush";
+    else if (straight.length && allowed("Straight")) name = "Straight";
+    else if (many >= 3 && allowed("Three of a Kind")) name = "Three of a Kind";
+    else if (second >= 2 && allowed("Two Pair")) name = "Two Pair";
+    else if (many >= 2 && allowed("Pair")) name = "Pair";
+    else if (allowed("High Card")) name = "High Card";
+    else return null;
+    let scoring;
+    if (sizes[name]) scoring = sets[0].slice(0,sizes[name]);
+    else if (name === "Two Pair") scoring = [...sets[0].slice(0,2),...sets[1].slice(0,2)];
+    else if (name === "Flush") scoring = flush;
+    else if (name === "Straight") scoring = straight;
+    else if (name === "Straight Flush") scoring = [...straight,...flush];
+    else if (name === "High Card") scoring = ranked.length ? [ranked.reduce((a,b)=>a.rank >= b.rank ? a : b)] : [];
+    else scoring = ranked;
+    // Only credit Shortcut for a gap the Crown does not already bridge.
+    let skippedRank;
+    for (let i=1;allowGap && !skippedRank && i<straightRanks.length;i++) {
+      for (let rank=straightRanks[i-1]+1;rank<straightRanks[i];rank++) {
+        if (!deckRanks || deckRanks.has(rank)) { skippedRank = rank; break; }
+      }
+    }
     return {name,contains,flushSuit,scoring:cards.filter(c=>scoring.includes(c) || c.enhancement === "stone"),
-      ...(gap && {skippedRank:gap+1})};
+      ...(skippedRank && {skippedRank})};
   }
-  const classify = (s,cards) => evaluate(cards,hasJoker(s,"Shortcut"),hasJoker(s,"Four Fingers"),hasJoker(s,"Smeared Joker"),c=>!debuffed(s,c));
+  const crownRanks = s => ownsPrismatic(s,"hollow_crown") ? new Set(s.deck.map(jokerRules.rankOf)) : null;
+  const classify = (s,cards,below,four = hasJoker(s,"Four Fingers"),smeared = hasJoker(s,"Smeared Joker")) =>
+    evaluate(cards,hasJoker(s,"Shortcut"),four,smeared,c=>!debuffed(s,c),crownRanks(s),below);
+  function riverStrength(hand) {
+    const ranks = hand.scoring.filter(c=>c.enhancement !== "stone").map(c=>c.rank);
+    const groups = new Map();
+    for (const rank of ranks) groups.set(rank,1+(groups.get(rank) || 0));
+    if (hand.name.includes("Straight") && groups.has(14) && Math.min(...groups.keys()) <= 3) {
+      groups.set(1,groups.get(14));
+      groups.delete(14);
+    }
+    const ranked = [...groups].sort(([a,aCount],[b,bCount])=>bCount-aCount || b-a);
+    return [handOrder.indexOf(hand.name),...ranked.map(([rank])=>rank),hand.scoring.length];
+  }
+  function strongerRiverHand(candidate,current) {
+    const a = riverStrength(candidate), b = riverStrength(current);
+    for (let i=0;i<Math.max(a.length,b.length);i++) {
+      if (a[i] !== b[i]) return (a[i] || 0) > (b[i] || 0);
+    }
+    return false;
+  }
+  const riverCard = s => ownsPrismatic(s,"painted_river") && s.deck.find(card=>card.id === s.ferryman.riverId);
+  function classifyPlay(s,played,below,four,smeared) {
+    const river = riverCard(s);
+    const read = cards => classify(s,cards,below,four,smeared);
+    if (!river) return read(played);
+    const six = [...played,river];
+    if (six.length <= 5) return read(six);
+    // Keep all five played cards on ties. Otherwise use the strongest poker hand available.
+    let best = read(played);
+    for (const dropped of played) {
+      const candidate = read(six.filter(card=>card !== dropped));
+      if (!candidate) continue;
+      if (!best || strongerRiverHand(candidate,best)) best = candidate;
+    }
+    return best;
+  }
+  function callGem(s,name) {
+    if (s.phase !== "play" || s.playedCount || s.discardCount || !ownsPrismatic(s,"uncut_gem") ||
+        !Object.hasOwn(HANDS,name) || (HANDS[name].secret && !s.seenHands[name])) return false;
+    s.ferryman.gemCall = name;
+    return true;
+  }
+  function reflectionChoices(s,ids) {
+    if (s.phase !== "play" || !ownsPrismatic(s,"fifth_reflection")) return [];
+    const cards = matching(ids,1,5,s.hand);
+    if (!cards || cards.length < 4) return [];
+    const smeared = hasJoker(s,"Smeared Joker");
+    const suited = (c,suit)=>suitMatch(c,suit,smeared,!debuffed(s,c));
+    if (!jokerRules.suitsCovered({suited},Object.keys(SUITS),cards)) return [];
+    const scoring = hasJoker(s,"Splash") ? cards : classify(s,cards).scoring;
+    return scoring.filter(card=>!debuffed(s,card)).map(card=>card.id);
+  }
+  function reflectCard(s,ids,id) {
+    if (!reflectionChoices(s,ids).includes(id)) return false;
+    s.ferryman.reflectionId = id;
+    return true;
+  }
+  const scoringRuns = new WeakSet();
+  function wickChoices(s) {
+    if (s.phase !== "play" || !ownsPrismatic(s,"witchlight_wick") || s.ferryman.wickStage) return [];
+    return s.familiars.filter((ref,index)=>{
+      if (!activeFamiliar(s,index)) return false;
+      const owner = resolvedOwner(s,ref);
+      const name = owner && jokerOf(owner);
+      const rule = jokerRules.rules[name];
+      const edition = market.splitVariant(ref).edition;
+      return rule?.hand || rule?.scoredCard || rule?.heldCard || rule?.before || name === "Baseball Card" ||
+        (edition && edition !== "negative");
+    });
+  }
+  function snuffWick(s,ref) {
+    if (!wickChoices(s).includes(ref)) return false;
+    s.ferryman.wickRef = ref;
+    s.ferryman.wickStage = "asleep";
+    return true;
+  }
+  function wickLit(s,ref) {
+    return scoringRuns.has(s) && ownsPrismatic(s,"witchlight_wick") && s.ferryman.wickStage === "lit" && s.ferryman.wickRef === ref;
+  }
   function debuffed(s, card) {
     const guard = boss(s);
     if (!guard || !card) return false;
@@ -490,6 +640,7 @@
   function activeFamiliar(s,index) {
     const ref = s.familiars[index];
     if (!ref || bossSilences(s,index) || s.rules.noFamiliarEffects) return false;
+    if (scoringRuns.has(s) && ownsPrismatic(s,"witchlight_wick") && s.ferryman.wickStage === "asleep" && s.ferryman.wickRef === ref) return false;
     return market.splitVariant(ref).sticker !== "perishable" || (s.jokerMemory[memoryKey(ref)]?.age || 0) < 5;
   }
   const jokerCount = (s,name) => s.familiars.filter((ref,i)=>jokerOf(ref) === name && activeFamiliar(s,i)).length;
@@ -534,6 +685,9 @@
     const ids = new Set(cards.map(c=>c.id));
     const destroyed = s.deck.filter(c=>ids.has(c.id));
     if (!destroyed.length) return;
+    if (s.ferryman?.iouIndex != null) {
+      s.ferryman.iouIndex -= s.draw.slice(0,s.ferryman.iouIndex).filter(c=>ids.has(c.id)).length;
+    }
     for (const zone of ["deck","draw","hand","discardPile"]) s[zone] = s[zone].filter(c=>!ids.has(c.id));
     if (s.pack?.hand) s.pack.hand = s.pack.hand.filter(c=>!ids.has(c.id));
     dispatch(s,"destroyed",{cards:destroyed});
@@ -607,6 +761,13 @@
     const jName = jokerOf(owner);
     const handler = jokerRules.rules[jName]?.[event];
     if (!handler) return;
+    const rule = jokerRules.rules[jName];
+    const scoringEvent = ["scoredCard","heldCard","hand"].includes(event) ||
+      (event === "before" && !rule.hand && !rule.scoredCard && !rule.heldCard);
+    const times = scoringEvent && wickLit(s,ref) ? 3 : 1;
+    for (let i=0;i<times;i++) performJoker(s,ref,event,context,receive,owner,jName,handler);
+  }
+  function performJoker(s,ref,event,context,receive,owner,jName,handler) {
     const memory = context.soldMemory || memoryOf(s,owner);
     const copied = ref !== owner;
     const gStat = growthStatOf(jName);
@@ -779,8 +940,8 @@
     if (!guard) return null;
     const cards = matching(selectedIds, 1, 5, s.hand);
     if (!cards) return null;
-    const hand = classify(s, cards);
-    const scored = hasJoker(s, "Splash") ? cards : hand.scoring;
+    const hand = classifyPlay(s,cards);
+    const scored = scoringCards(s,cards,hand);
     if (s.bossId === "lock" && cards.length !== 5) {
       return guard.name + ": Must play exactly 5 cards (scores 0)";
     }
@@ -811,11 +972,19 @@
   }
   function matchingFamiliars(s, selectedIds) {
     if (!s || s.phase !== "play" || !selectedIds?.length || !Array.isArray(s.familiars)) return [];
+    if (ownsPrismatic(s,"witchlight_wick") && s.ferryman.wickStage === "asleep") {
+      scoringRuns.add(s);
+      try { return matchingScoringFamiliars(s,selectedIds); }
+      finally { scoringRuns.delete(s); }
+    }
+    return matchingScoringFamiliars(s,selectedIds);
+  }
+  function matchingScoringFamiliars(s,selectedIds) {
     const cards = matching(selectedIds, 1, 5, s.hand);
     if (!cards) return [];
-    const hand = classify(s, cards);
+    const hand = classifyPlay(s,cards);
     const {name, contains, skippedRank} = hand;
-    const scored = hasJoker(s, "Splash") ? cards : hand.scoring;
+    const scored = scoringCards(s,cards,hand);
     const guard = boss(s);
     const previous = s.handCounts?.[name] || 0;
     const blocked = Boolean(guard && ((s.bossId === "lock" && cards.length !== 5) ||
@@ -1066,7 +1235,7 @@
           return Boolean(skippedRank);
         case "Four Fingers":
           if (fourFingersHelps === null) {
-            const plain = evaluate(cards, hasJoker(s, "Shortcut"), false, smeared, c => !debuffed(s, c));
+            const plain = classifyPlay(s,cards,null,false,smeared);
             fourFingersHelps = plain.name !== name || plain.scoring.length !== hand.scoring.length;
           }
           return fourFingersHelps;
@@ -1074,7 +1243,7 @@
           return cards.length > hand.scoring.length;
         case "Smeared Joker":
           if (smearedHelps === null) {
-            const plain = evaluate(cards, hasJoker(s, "Shortcut"), hasJoker(s, "Four Fingers"), false, c => !debuffed(s, c));
+            const plain = classifyPlay(s,cards,null,hasJoker(s,"Four Fingers"),false);
             smearedHelps = plain.name !== name;
           }
           return smearedHelps;
@@ -1110,24 +1279,43 @@
     }
     return matched;
   }
+  function scoringCards(s,cards,hand) {
+    if (!hasJoker(s,"Splash")) return hand.scoring;
+    const river = riverCard(s);
+    return river ? [...cards,river] : cards;
+  }
   function scoreHand(s,ids) {
     if (s.phase !== "play") return null;
     const cards = matching(ids,1,5,s.hand);
     if (!cards) return null;
-    const hand = classify(s,cards);
-    const {name,contains,skippedRank} = hand;
+    scoringRuns.add(s);
+    try {
+      const hand = classifyPlay(s,cards);
+      const echo = ownsPrismatic(s,"double_exposure") && !s.playedCount && classifyPlay(s,cards,hand.name);
+      return scorePass(s,ids,cards,hand,echo);
+    } finally {
+      scoringRuns.delete(s);
+    }
+  }
+  function scorePass(s,ids,cards,hand,echo,glassCandidates = new Set(),primaryName = null) {
+    const {name,skippedRank} = hand;
+    const contains = primaryName ? classify(s,hand.scoring).contains : hand.contains;
+    const gemActivated = !s.playedCount && ownsPrismatic(s,"uncut_gem") && s.ferryman.gemCall === name;
+    if (gemActivated) s.levels[name]++;
     const baseLevel = s.levels[name];
     const baseChips = HANDS[name].chips + (baseLevel-1)*HANDS[name].chipStep;
     const baseMult = HANDS[name].mult + (baseLevel-1)*HANDS[name].multStep;
-    const scored = hasJoker(s,"Splash") ? cards : hand.scoring;
+    const scored = scoringCards(s,cards,hand);
     const guard = boss(s);
     const previous = s.handCounts[name] || 0;
-    const blocked = guard && ((s.bossId === "lock" && cards.length !== 5) ||
+    const blocked = !primaryName && guard && ((s.bossId === "lock" && cards.length !== 5) ||
       (s.bossId === "mirror" && s.lastType === name) ||
       (guard.rule === "capCards" && cards.length > guard.value) ||
       (guard.rule === "minCards" && cards.length < guard.value) ||
       (guard.rule === "uniqueHands" && previous >= guard.value));
     const active = scored.filter(c=>!debuffed(s,c));
+    const choices = reflectionChoices(s,ids);
+    const reflected = choices.includes(s.ferryman?.reflectionId) ? s.ferryman.reflectionId : choices[0];
     const held = s.hand.filter(c=>!ids.includes(c.id));
     const handEffects = {name,contains,cards,scoring:active,scoringSet:scored,held,lastHand:s.hands === 1,
       bossTriggered:!!(blocked || scored.some(c=>debuffed(s,c)) ||
@@ -1137,6 +1325,7 @@
     if (blocked) {
       let money = 0;
       const steps = [{label:guard.name,text:guard.description}];
+      if (gemActivated) steps.unshift({label:"The Uncut Gem",text:name+" Lv."+baseLevel,chips:baseChips,mult:baseMult});
       for (const ref of s.familiars) {
         const owner = resolvedOwner(s,ref);
         if (jokerOf(owner) === "Matador") {
@@ -1181,12 +1370,13 @@
     sink.count = () => liveSteps ? liveSteps.length : pendingSteps.length;
     scoreFactSink = sink;
     try {
-    dispatch(s,"before",handEffects);
+    if (!primaryName) dispatch(s,"before",handEffects);
     const level = s.levels[name];
     chips = HANDS[name].chips + (level-1)*HANDS[name].chipStep;
     mult = HANDS[name].mult + (level-1)*HANDS[name].multStep;
     let money = s.money - balance;
     const steps = [{label:name,text:chips+" chips x "+mult,chips,mult}];
+    if (gemActivated) steps.push({label:"The Uncut Gem",text:name+" Lv."+level,chips,mult});
     liveSteps = steps;
     for (const entry of pendingSteps) steps.push(makeFactStep(entry.fact,entry.label,entry.text));
     const suppressed = {};
@@ -1210,8 +1400,8 @@
     }
     const fourFingersRef = s.familiars.find((r,i)=>jokerOf(r) === "Four Fingers" && activeFamiliar(s,i));
     if (fourFingersRef) {
-      const plain = evaluate(cards,hasJoker(s,"Shortcut"),false,hasJoker(s,"Smeared Joker"),c=>!debuffed(s,c));
-      if (plain.name !== name || plain.scoring.length !== hand.scoring.length) {
+      const plain = classifyPlay(s,cards,primaryName,false);
+      if (plain?.name !== name || plain.scoring.length !== hand.scoring.length) {
         const ffFact = {
           event:"hand",familiarId:fourFingersRef,pass:0,passiveRule:"fourFingers",
           handName:name,contributors:hand.scoring.map(cardContributor)
@@ -1240,6 +1430,10 @@
       const suppressRank = !isHeld && enhancement !== "stone" && cardIndex < bossValue(s,"noCardChips");
       if (suppressRank) suppressed[card.id]="rank";
       let repeats = card.seal === "red" ? 1 : 0;
+      if (!isHeld && card.id === reflected) {
+        repeats++;
+        apply({retriggers:1},"The Fifth Reflection",{cardId:card.id,event:"scoredCard",pass:0});
+      }
       for (let pass=0;pass<=repeats;pass++) {
         const fact = {cardId:card.id,event,pass};
         if (isHeld) {
@@ -1287,15 +1481,16 @@
       const {edition} = market.splitVariant(ref);
       const finish = market.editions[edition];
       const editionFact = {event:"edition",familiarId:ref,pass:0};
-      if (finish && edition !== "polychrome") apply(finish,finish.name,editionFact);
+      const times = wickLit(s,ref) ? 3 : 1;
+      if (finish && edition !== "polychrome") for (let i=0;i<times;i++) apply(finish,finish.name,editionFact);
       callJoker(s,ref,"hand",ctx,(effect,id,owner)=>apply(effect,item(id).name,
         {event:"hand",familiarId:id,pass:0,...(owner!==id && {copiedFrom:owner})}));
       if (item(ref).rarity === "Uncommon") for (const other of s.familiars) {
         const bOwner = resolvedOwner(s,other);
-        if (jokerOf(bOwner) === "Baseball Card")
+        if (jokerOf(bOwner) === "Baseball Card") for (let i=0;i<(wickLit(s,other) ? 3 : 1);i++)
           apply({xmult:1.5},item(other).name,{event:"hand",familiarId:other,pass:0,...(bOwner!==other && {copiedFrom:bOwner})});
       }
-      if (finish && edition === "polychrome") apply(finish,finish.name,editionFact);
+      if (finish && edition === "polychrome") for (let i=0;i<times;i++) apply(finish,finish.name,editionFact);
     }
     if (grimoire?.isActive(s)) {
       const cov = grimoire.scoreBonus(s);
@@ -1322,11 +1517,26 @@
       if (chips !== before[0] || mult !== before[1]) steps.push({label:guard.name,text:guard.description,chips,mult});
     }
     fired.forEach(ref=>countUse(s,ref));
-    const broken = scored.filter((c,i)=>!debuffed(s,c) && c.enhancement === "glass" &&
-      i >= bossValue(s,"noEnhancements") && ctx.chance(4));
-    dispatch(s,"after",handEffects);
-    destroyCards(s,broken);
-    return {name,level,baseChips,baseMult,chips,mult,total:Math.floor(chips*mult),money,scoring:active.map(c=>c.id),suppressed,steps,
+    scored.forEach((c,i)=>{
+      if (!debuffed(s,c) && c.enhancement === "glass" && i >= bossValue(s,"noEnhancements")) glassCandidates.add(c);
+    });
+    const primaryTotal = Math.floor(chips*mult);
+    let secondary, total = primaryTotal;
+    const scoring = new Set(active.map(c=>c.id));
+    if (echo) {
+      const second = scorePass(s,ids,cards,echo,null,glassCandidates,name);
+      secondary = {name:second.name,chips:second.chips,mult:second.mult,total:second.total};
+      total += second.total;
+      money += second.money;
+      second.scoring.forEach(id=>scoring.add(id));
+      steps.push({label:"Double Exposure",text:second.name+" · +"+second.total+" chips",chips:second.chips,mult:second.mult},...second.steps);
+    }
+    if (!primaryName) {
+      const broken = [...glassCandidates].filter(()=>ctx.chance(4));
+      dispatch(s,"after",handEffects);
+      destroyCards(s,broken);
+    }
+    return {name,level,baseChips,baseMult,chips,mult,total,money,scoring:[...scoring],suppressed,steps,...(secondary && {primaryTotal,secondary}),
       broken:cards.filter(c=>!s.deck.some(card=>card.id===c.id)).map(c=>c.id)};
     } finally {
       scoreFactSink = prevSink;
@@ -1334,6 +1544,9 @@
   }
 
   function clearBlind(s,result,heldCards) {
+    if (s.ferryman?.upgrade === "gleaming_undertow") {
+      s.ferryman.undertow = Math.floor(Math.max(0,s.score - s.target) / 2);
+    }
     s.stats.roundsWon++;
     familiarUnlocks.roundWon(s,result.name);
     if (s.blind === 2) {
@@ -1380,6 +1593,12 @@
     familiarUnlocks.played(s,used,c=>isFace(s,c) && !debuffed(s,c),
       c=>suitMatch(c,"C",hasJoker(s,"Smeared Joker"),!debuffed(s,c)));
     const result = scoreHand(s,ids);
+    if (ownsPrismatic(s,"painted_river") && !s.playedCount && s.deck.some(c=>c.id === used[0].id)) s.ferryman.riverId = used[0].id;
+    if (ownsPrismatic(s,"witchlight_wick")) {
+      if (s.ferryman.wickStage === "asleep") s.ferryman.wickStage = "lit";
+      else if (s.ferryman.wickStage === "lit") s.ferryman.wickStage = "spent";
+    }
+    if (ownsPrismatic(s,"fifth_reflection")) delete s.ferryman.reflectionId;
     s.hands--;
     s.score += result.total;
     if (!result.blocked) {
@@ -1401,35 +1620,58 @@
       for (const c of used) updateCard(s,c,{tallyChips:(c.tallyChips || 0) + s.tallyPerPlay});
     }
     const held = s.hand.filter(c=>!ids.includes(c.id));
-    s.discardPile.push(...used.filter(c=>!result.broken.includes(c.id)));
+    s.discardPile.push(...used.filter(c=>!result.broken.includes(c.id) && c.id !== s.ferryman?.riverId));
     s.hand = held;
     s.lastScore = result;
     if (s.score >= s.target) clearBlind(s,result,held);
     else {
-      refill(s);
-      if (s.hands === 0 || !s.hand.length) {
+      const crossing = s.hands === 0 && s.blind === 2 && s.ferryman?.upgrade === "charons_obol" &&
+        !s.ferryman.obolSpent && held.length > 0 && (held.length > 1 || s.draw.length > 0);
+      if (!crossing) refill(s);
+      if (s.hands === 0 || noPlayableCards(s)) {
         const bones = s.familiars.find((ref,i)=>jokerOf(ref) === "Mr. Bones" && activeFamiliar(s,i));
         if (bones && s.score >= s.target / 4) { removeFamiliar(s,bones); clearBlind(s,result,held); }
+        else if (crossing) s.phase = "obol";
         else { s.phase = "lost"; grimoire?.clearActiveCurse?.(s); }
       }
     }
-    if (s.phase === "lost" || (s.phase === "payout" && s.blind === 2 && s.ante === s.rules.anteLimit)) {
+    if (s.phase === "lost" || s.phase === "obol" || (s.phase === "payout" && s.blind === 2 && s.ante === s.rules.anteLimit)) {
       result.finalCards = used.map(({rank,suit,enhancement,edition,seal,tallyChips}) => ({rank,suit,enhancement,edition,seal,tallyChips}));
     }
     return result;
   }
+  function redeemObol(s,id) {
+    if (s.phase !== "obol" || s.ferryman?.upgrade !== "charons_obol" || s.ferryman.obolSpent) return false;
+    const fare = s.hand.find(card=>card.id === id);
+    if (!fare) return false;
+    s.ferryman.obolSpent = true;
+    s.phase = "play";
+    s.hands = 1;
+    destroyCards(s,[fare]);
+    refill(s);
+    return true;
+  }
+  function declineObol(s) {
+    if (s.phase !== "obol") return false;
+    s.phase = "lost";
+    grimoire?.clearActiveCurse?.(s);
+    return true;
+  }
   function discard(s,ids) {
     if (s.phase !== "play" || s.discards === 0) return false;
-    const cards = matching(ids,1,5,s.hand);
+    const payDebt = Array.isArray(ids) && ids.includes(IOU);
+    if (payDebt && (!s.ferryman?.iouHeld || ids.length > 5 || new Set(ids).size !== ids.length)) return false;
+    const cards = payDebt ? matching(ids.filter(id=>id !== IOU),0,4,s.hand) : matching(ids,1,5,s.hand);
     if (!cards) return false;
+    if (payDebt) delete s.ferryman.iouHeld;
     s.discards -= Math.min(s.discards,!s.discardCount && bossValue(s,"firstDiscard") || 1);
     s.money -= Math.min(Math.max(0,s.money),bossValue(s,"taxDiscard"));
     if (grimoire?.isActive(s)) grimoire.onDiscard(s);
     s.discardCount++;
     s.stats.discardsUsed++;
-    const hand = classify(s,cards);
-    familiarUnlocks.discarded(s,cards,hand);
-    dispatch(s,"discard",{cards,name:hand.name});
+    const hand = cards.length ? classify(s,cards) : null;
+    if (hand) familiarUnlocks.discarded(s,cards,hand);
+    dispatch(s,"discard",{cards,name:hand?.name});
     for (let i = 0; i < s.familiars.length; i++) {
       const ref = s.familiars[i];
       if (jokerOf(ref) === "Drunkard" && activeFamiliar(s,i)) {
@@ -1443,7 +1685,7 @@
     s.discardPile.push(...cards.filter(c=>s.deck.some(card=>card.id === c.id)));
     s.hand = s.hand.filter(c=>!ids.includes(c.id));
     refill(s);
-    if (!s.hand.length) s.phase = "lost";
+    if (noPlayableCards(s)) s.phase = "lost";
     return true;
   }
   const countNegative = refs => refs.reduce((n,ref)=>n + Number(market.splitVariant(ref).edition === "negative"),0);
@@ -1637,6 +1879,7 @@
     s.offers = [];
     s.offers = [...stock(s),...packs,s.voucherSold ? null : s.anteVoucher];
     s.shopsVisited++;
+    ferryman.onShop(s,marketApi);
     dispatch(s,"shop");
   }
   function cashOut(s) {
@@ -1706,8 +1949,12 @@
     for (const key of ["enhancement","edition","seal","tallyChips"]) if (card[key]) copy[key] = card[key];
     s.deck.push(copy);
     if (s.phase === "play") {
-      if (zone === "hand" || (!zone && s.hand.length < handSize(s))) s.hand.push(copy);
-      else if (zone === "deck") s.draw.splice(Math.floor(random(s)*(s.draw.length+1)),0,copy);
+      if (zone === "hand" || (!zone && s.hand.length + Number(!!s.ferryman?.iouHeld) < handSize(s))) s.hand.push(copy);
+      else if (zone === "deck") {
+        const index = Math.floor(random(s)*(s.draw.length+1));
+        if (s.ferryman?.iouIndex != null && index < s.ferryman.iouIndex) s.ferryman.iouIndex++;
+        s.draw.splice(index,0,copy);
+      }
       else s.draw.push(copy);
     }
     discoverCard(s,copy);
@@ -1764,8 +2011,8 @@
     const def = shopItem(s,index);
     return Boolean(def && space(s,def));
   }
-  function openPack(s,def) {
-    s.pack = market.openPack(s,def,marketApi);
+  function openPack(s,def,choices) {
+    s.pack = market.openPack(s,def,marketApi,choices);
     if (!s.pack.remaining) s.pack = null;
     s.stats.packsOpened++;
     discover(s,def.id);
@@ -1778,23 +2025,60 @@
     openPack(s,def);
     return true;
   }
-  function purchase(s,index,def) {
-    const cost = price(s,def.id);
+  function purchase(s,index,def,cost = price(s,def.id)) {
     const before = s.money;
     s.money -= cost;
     if (cost > 0 && s.money < 0 && s.money < before) emitCreditDebt(s,"buy",before,s.money,def.id);
     s.offers[index] = null;
     s.stats.purchases++;
   }
+  function lanternPack(s,index) {
+    if (s.ferryman?.upgrade !== "smugglers_lantern" || s.phase !== "shop" || s.pack || !Number.isInteger(index)) return null;
+    const def = item(s.offers[index]);
+    if (def?.kind !== "pack") return null;
+    if (s.ferryman.lantern?.shop !== s.shopsVisited) {
+      s.ferryman.lantern = {shop:s.shopsVisited, packs:{}, spent:false};
+    }
+    const lantern = s.ferryman.lantern;
+    const cached = lantern.packs[index];
+    const count = def.choices + power(s,"packOptions");
+    if (cached?.id !== def.id || cached.count < count) {
+      // Opening a face-up pack later must reveal exactly these cards. Browsing
+      // the shop has its own seed so it never advances the run's random draws.
+      const roll = {...s, rng:hash([s.seed,"lantern",s.shopsVisited,index,def.id,count].join(":"))};
+      const previous = cached?.id === def.id ? cached.choices : [];
+      lantern.packs[index] = {id:def.id, count, choices:market.packChoices(roll,def,marketApi,previous)};
+    }
+    return {choices:lantern.packs[index].choices, cost:Math.ceil(price(s,def.id) / 2), spent:lantern.spent};
+  }
+  function canBuyLanternCard(s,index,choice) {
+    const pack = lanternPack(s,index);
+    if (!pack || pack.spent || !Number.isInteger(choice) || !affordable(s,pack.cost)) return false;
+    const def = item(pack.choices[choice]);
+    return Boolean(def && space(s,def));
+  }
+  function buyLanternCard(s,index,choice) {
+    if (!canBuyLanternCard(s,index,choice)) return false;
+    const pack = lanternPack(s,index);
+    const def = item(pack.choices[choice]);
+    const packId = s.offers[index];
+    purchase(s,index,def,pack.cost);
+    s.ferryman.lantern.spent = true;
+    acquire(s,def.id);
+    discover(s,packId);
+    dispatch(s,"buy",{item:def});
+    return true;
+  }
   function buy(s,index) {
     if (!canBuy(s,index)) return false;
     const def = shopItem(s,index);
+    const revealed = def.kind === "pack" && lanternPack(s,index);
     purchase(s,index,def);
     if (def.kind === "voucher") {
       s.vouchers.push(def.id);
       discover(s,def.id);
       s.voucherSold = true;
-    } else if (def.kind === "pack") openPack(s,def);
+    } else if (def.kind === "pack") openPack(s,def,revealed?.choices);
     else acquire(s,def.id);
     dispatch(s,"buy",{item:def});
     return true;
@@ -2013,8 +2297,11 @@
   }
 
   const api = {HANDS,DECKS,STAKES,CHALLENGES,SUITS,BOSSES,TAGS,startingFamiliars,newRun,restore,blindInfo,handSize,startBlind,skipBlind,debuffed,
+    evaluateRunHand:classify,
+    buyFerryman,borrowChoices,borrowTomorrow,IOU,redeemObol,declineObol,
+    callGem,snuffWick,wickChoices,reflectCard,reflectionChoices,
     resolvedOwner,evaluate,preview,matchingFamiliars,selectionWarning,play,discard,cashOut,endless,leaveShop,item,ownedItem,price,sellPrice,rerollPrice,reroll,drainFamiliarEvents,
-    capacity,funds,affordable,canBuy,buy,canBuyAndUse,buyAndUse,canPick,pick,closePack,claimRewardPack,canSell,sell,sellConsumable,reorder,
+    capacity,funds,affordable,canBuy,buy,lanternPack,canBuyLanternCard,buyLanternCard,canBuyAndUse,buyAndUse,canPick,pick,closePack,claimRewardPack,canSell,sell,sellConsumable,reorder,
     canTarget,canUse,use,canRerollBoss,rerollBoss,bossRerollPrice,canDisableBoss,disableBoss};
   root.CW = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

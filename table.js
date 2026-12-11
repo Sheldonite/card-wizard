@@ -289,6 +289,10 @@
   const enhancementIcons={bonus:'chip',mult:'mult',wild:'stars',glass:'diamond',steel:'steel',stone:'diamond',gold:'coin',lucky:'lucky'};
   const sealIcons={red:'repeat',gold:'coin',blue:'stars',purple:'scroll'};
   function cardMarkup(c,i,n,preview=false,packTarget=null,themeOverride=null){
+    if(c.id===CW.IOU) {
+      const note='Borrowed Tomorrows · IOU\nDiscard this IOU alone or with other cards to free its hand slot.';
+      return '<button type="button" class="playing-card prismatic-iou" data-card="'+CW.IOU+'" aria-label="IOU, discard to repay" aria-pressed="'+selected.has(c.id)+'" '+CWCardTip.attribute(note)+'><b>IOU</b><small>Discard to repay</small></button>';
+    }
     const activeStyle=themeOverride && 'cardStyle' in themeOverride ? themeOverride.cardStyle : cardStyle;
     const activeSet=themeOverride && 'cardSet' in themeOverride ? themeOverride.cardSet : cardSet;
     const courtFace=c.rank>=11 && c.rank<=13 ? faceNames[c.rank].toLowerCase() : '';
@@ -383,6 +387,9 @@
       swipePreviewFrame=0;
     }
     const selectedIds=selectedInPlayOrder();
+    const hasDebt=selected.has(CW.IOU);
+    document.querySelector('[data-action="play"]').disabled=busy || run.phase!=='play' || hasDebt;
+    renderPrismaticRail(selectedIds);
     const view=selected.size?CW.preview(run,selectedIds):null;
     const baseHand=view && CW.HANDS?.[view.name];
     const baseLv=view ? Math.max(1,view.level ?? run.levels?.[view.name] ?? 1) : 1;
@@ -404,6 +411,8 @@
     const area=$('cast-prompt');
     area.classList.remove('scoring');
     let prompt=view ? '<h3>'+handTitleMarkup(view)+'</h3>' : '';
+    if(hasDebt)prompt='<h3>Repay the IOU</h3><p>Discard your selection to free the slot.</p>';
+    if(view?.secondary)prompt+='<p>'+esc(view.name)+' + '+esc(view.secondary.name)+'</p>';
     const warning=selected.size ? CW.selectionWarning?.(run,selectedIds) : null;
     if(warning){
       prompt+='<p class="boss-warning'+(view?.blocked?' is-blocked':'')+'" role="status">'+esc(warning)+'</p>';
@@ -438,28 +447,59 @@
   }
   function updateOrderTools(){
     const i=currentHand.findIndex(c=>c.id===orderCardId);
-    const canMove=!busy && run.phase==='play' && i>=0;
+    const canMove=!busy && run.phase==='play' && i>=0 && orderCardId!==CW.IOU;
     for(const control of document.querySelectorAll('[data-move]')){
       const next=i+Number(control.dataset.move);
-      control.disabled=!canMove || next<0 || next>=currentHand.length;
+      control.disabled=!canMove || next<0 || next>=run.hand.length;
     }
     for(const card of $('hand').children) card.classList.toggle('order-target',canMove && card.dataset.card===orderCardId);
   }
   function renderHand(){
     currentHand=sortedHand();
     run.hand=currentHand;
+    if(run.ferryman?.iouHeld && run.phase==='play')currentHand=[...currentHand,{id:CW.IOU}];
     if(!currentHand.some(c=>c.id===orderCardId))orderCardId=null;
     const hand=$('hand');
     hand.style.setProperty('--cards',Math.max(8,currentHand.length));
     hand.innerHTML=currentHand.map((c,i)=>cardMarkup(c,i,currentHand.length)).join('');
-    $('hand-count').textContent=run.hand.length+' / '+CW.handSize(run);
+    $('hand-count').textContent=currentHand.length+' / '+CW.handSize(run);
     document.querySelectorAll('[data-sort]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.sort===(run.cardOrderMode || prefs.sort))));
+  }
+  function renderPrismaticRail(ids){
+    const rail=$('prismatic-rail'), ferry=run.ferryman;
+    const upgrade=window.CWFerryman.upgrades[ferry?.upgrade];
+    rail.hidden=!upgrade || run.phase!=='play';
+    if(rail.hidden)return;
+    const river=run.deck.find(card=>card.id===ferry.riverId);
+    let action='View ability';
+    switch(ferry.upgrade){
+      case 'borrowed_tomorrows':
+        action=ferry.iouHeld?'Discard the IOU':ferry.iouIndex!=null?'IOU in draw pile':CW.borrowChoices(run).length?'Peek at the draw':ferry.borrowed?'Repaid':'Draw pile empty';
+        break;
+      case 'uncut_gem': action=ferry.gemCall?'Called '+ferry.gemCall:!run.playedCount && !run.discardCount?'Call a hand':'Call complete'; break;
+      case 'painted_river': action=river?'River · '+shortCard(river):!run.playedCount?'Set with first play':'River empty'; break;
+      case 'witchlight_wick': action=ferry.wickStage==='asleep'?'Wick snuffed':ferry.wickStage==='lit'?'Next hand ×3':ferry.wickStage==='spent'?'Wick spent':'Snuff a Familiar'; break;
+      case 'fifth_reflection': action=CW.reflectionChoices(run,ids).length?'Choose a retrigger':'Play four suits'; break;
+    }
+    const label=rail.querySelector('button');
+    label.disabled=busy;
+    label.querySelector('b').textContent=upgrade.name;
+    const face=label.querySelector('.prismatic-river-face');
+    face.hidden=!river;
+    if(river){
+      face.textContent=shortCard(river);
+      face.style.color=river.enhancement==='stone'?'#555':suitSpec(river.suit,cardSet).color;
+    }
+    label.querySelector('small').textContent=action;
+  }
+  function shortCard(c){
+    return c.enhancement==='stone'?'Stone':rankText(c.rank)+({S:'♠',C:'♣',H:'♥',D:'♦'})[c.suit];
   }
   function render(shouldSave=true){
     CWP.dismissPreview();
     CWP.dismissSell();
     const info=CW.blindInfo(run), capacity=CW.capacity(run);
-    selected.forEach(id=>{if(!run.hand.some(c=>c.id===id))selected.delete(id);});
+    selected.forEach(id=>{if(!(id===CW.IOU && run.ferryman?.iouHeld) && !run.hand.some(c=>c.id===id))selected.delete(id);});
     $('blind-name').textContent=info.name;$('blind-type').textContent=['Opening blind','Second blind','Boss blind'][run.blind];$('blind-token').className=['','big','boss'][run.blind];
     $('practice-tools').hidden=!run.playtest;
     if(run.playtest){
@@ -524,7 +564,7 @@
     for(const card of run.draw) if(card.enhancement!=='stone') counts[card.suit]++;
     $('deck-suits').innerHTML=Object.entries(counts).map(([suit,n])=>
       '<span data-suit="'+suit+'" aria-label="'+suits[suit].name+': '+n+'">'+pip(suit)+'<b>'+n+'</b>'+(run.phase==='play' && CW.debuffed(run,{suit})?CWCardTip.cross:'')+'</span>').join('');
-    $('deck-count').textContent=run.draw.length+' / '+run.deck.length;
+    $('deck-count').textContent=(run.draw.length+Number(run.phase==='play' && run.ferryman?.iouIndex!=null))+' / '+run.deck.length;
     renderHand();
     document.querySelector('[data-action="play"]').disabled=busy || run.phase!=='play';
     document.querySelector('[data-action="discard"]').disabled=busy || run.phase!=='play' || run.discards<=0;
@@ -590,8 +630,8 @@
   function moveCard(id,position,restoreFocus=false){
     if(busy || CWP.isOpen() || run.phase!=='play')return false;
     const old=currentHand.findIndex(card=>card.id===id);
-    if(old<0 || position<0 || position>=currentHand.length || old===position)return false;
-    const order=[...currentHand];
+    if(id===CW.IOU || old<0 || position<0 || position>=run.hand.length || old===position)return false;
+    const order=[...run.hand];
     order.splice(position,0,order.splice(old,1)[0]);
     run.cardOrderMode='manual';
     run.hand=order;
@@ -863,6 +903,7 @@
     if(busy || run.phase!=='play' || CWP.isOpen())return;
     if(!selected.size){toast(discarding?'Select cards to discard.':'Select up to 5 cards first.');return;}
     if(discarding && !run.discards){toast('No discards left this blind.');return;}
+    if(!discarding && selected.has(CW.IOU)){toast('Discard the IOU to repay it.');return;}
     cancelTableGestures();
     const ids=selectedInPlayOrder();
     const held=new Set(currentHand.map(card=>String(card.id)));
@@ -1071,6 +1112,7 @@
         }
       }else{
         if(result.blocked)call.textContent=steps[0]?.text || 'Blocked by the blind';
+        else if(result.secondary)call.textContent=result.name+' + '+result.secondary.name;
         else if(peak>0){call.textContent=steps[peak].text;window.CWContent.colorStats(call);}
         else call.textContent=compact(result.chips)+' x '+compact(result.mult);
         equation.classList.add('cw-fx-total');

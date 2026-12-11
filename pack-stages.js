@@ -267,6 +267,14 @@
     return card.enhancement !== "stone" || !["rankCopy", "suitCopy", "rank", "suit"].includes(def.effect);
   }
 
+  function replacesEnhancement(def, cards) {
+    if (def?.effect === "swapModifiers") {
+      return cards.length === 2 && (cards[0].enhancement || null) !== (cards[1].enhancement || null);
+    }
+    const next = def?.effect === "enhance" ? def.value : def?.effect === "modify" && def.value?.enhancement;
+    return Boolean(next && cards.some(card => card.enhancement && card.enhancement !== next));
+  }
+
   function spellTargetPreview(def, card, selectedCards) {
     if (!def) return "";
     const effect = def.effect;
@@ -280,7 +288,9 @@
     switch (effect) {
       case "enhance": {
         const label = ENHANCEMENT_PREVIEW[value] || (value ? String(value) : "Enhanced");
-        return "→ " + label;
+        const current = ENHANCEMENT_SHORT[card?.enhancement];
+        if (current && card.enhancement === value) return "Already " + current;
+        return (current ? current + " " : "") + "→ " + label;
       }
       case "suit": {
         const name = SUIT_NAME[value] || String(value || "");
@@ -303,8 +313,13 @@
         const copies = Math.max(1, Number(value) || 1);
         return "→ +" + copies + (copies === 1 ? " Copy" : " Copies");
       }
-      case "swapModifiers":
+      case "swapModifiers": {
+        if (selectedCards && replacesEnhancement(def, selectedCards)) {
+          const names = selectedCards.map(c => ENHANCEMENT_SHORT[c.enhancement] || "Plain");
+          return "Swap modifiers (" + names.join(" ↔ ") + ")";
+        }
         return "→ Swap Modifiers";
+      }
       case "seal": {
         const label = SEAL_PREVIEW[value] || (value ? String(value) + " Seal" : "Sealed");
         return "→ " + label;
@@ -326,7 +341,8 @@
         if (value.suit && SUIT_NAME[value.suit]) bits.push(SUIT_NAME[value.suit] + " " + SUIT_GLYPH[value.suit]);
         if (value.edition) bits.push(EDITION_PREVIEW[value.edition] || value.edition);
         if (value.seal) bits.push(SEAL_SHORT[value.seal] || (value.seal + " Seal"));
-        return "→ " + (bits.length ? bits.join(" + ") : "Transformed");
+        const current = card && replacesEnhancement(def, [card]) ? ENHANCEMENT_SHORT[card.enhancement] : "";
+        return (current ? current + " " : "") + "→ " + (bits.length ? bits.join(" + ") : "Transformed");
       }
       case "rankCopy": {
         const source = Array.isArray(selectedCards) ? selectedCards[0] : null;
@@ -832,6 +848,7 @@
     spectralRiskInfo,
     renderSpectralRiskBadge,
     spellTargetPreview,
+    replacesEnhancement,
     renderSpellPreviewBar,
     updateSpellPreview,
     standardCardContext,

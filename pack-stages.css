@@ -497,12 +497,17 @@
   white-space: nowrap;
 }
 
+.cw-dialog:is([data-page="spell"], [data-page="shop-spell"]) .pack-preview-spell {
+  display: none;
+}
+
 .pack-preview-hint {
   color: #d6cadc;
 }
 
 .pack-preview-chips {
   display: flex;
+  max-width: 100%;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
@@ -511,6 +516,7 @@
 
 .pack-preview-chip {
   display: inline-flex;
+  max-width: 100%;
   align-items: center;
   gap: 5px;
   padding: 2px 7px;
@@ -518,8 +524,7 @@
   border: 1px solid #6f6282;
   background: #231e33;
   color: #f6eedf;
-  font-size: 11px;
-  white-space: nowrap;
+  font-size: 13px;
 }
 
 .pack-preview-chip.is-source {
@@ -536,6 +541,7 @@
 .pack-preview-card {
   font-family: var(--mono, "Cascadia Mono", Consolas, monospace);
   color: #eef5ff;
+  white-space: nowrap;
 }
 
 .pack-preview-card.is-red {
@@ -791,8 +797,7 @@ body.high-contrast .pack-ctx-suit.is-red {
   }
 
   .pack-preview-chip {
-    font-size: 10px;
-    padding: 1px 5px;
+    padding: 3px 7px;
   }
 
   .pack-risk-pill,

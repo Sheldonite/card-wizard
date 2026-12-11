@@ -18,7 +18,8 @@
         const description = field === 'edition' && card.edition === 'negative' && card.kind === 'familiar'
           ? '+1 Familiar slot while equipped. Fits even when your roost is full.'
           : effect.description;
-        lines.push(effect.name+' - '+description);
+        const category = field[0].toUpperCase()+field.slice(1);
+        lines.push(category+' · '+effect.name+' - '+description);
       }
     }
     if (!descriptionVisible && card.perishRounds != null) lines.push(card.perishRounds+' winning blinds remaining.');

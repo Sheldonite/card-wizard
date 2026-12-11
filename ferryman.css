@@ -1,0 +1,90 @@
+.ferry-dock, .ferry-receipt {
+  color: #f6ece0;
+  margin: 0 0 14px;
+  border: 1px solid #726a80;
+  border-radius: 9px;
+  background: linear-gradient(130deg, #20343b 0%, #282a3c 60%, #34283a);
+}
+.ferry-dock { overflow: hidden; padding: clamp(12px, 1.7vw, 22px); }
+.ferry-dock > header {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.6vw, 22px);
+  margin-bottom: 14px;
+}
+.ferry-portrait {
+  width: clamp(64px, 7.8vw, 104px);
+  aspect-ratio: 1;
+  flex: none;
+  border: 1px solid #98877c;
+  border-radius: 5px;
+  box-shadow: 0 2px 7px #0b142694;
+}
+.ferry-dock h3, .ferry-dock h4, .ferry-offer strong, .ferry-receipt b { font-family: Georgia, serif; }
+.ferry-dock h3 { margin: 0 0 5px; color: #fff0ce; font-size: clamp(24px, 3.1vw, 40px); line-height: 1; }
+.ferry-dock header p, .ferry-picker-head p { max-width: 67ch; margin: 0; color: #e2dce2; line-height: 1.4; }
+.ferry-offers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cw-backdrop .ferry-offer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  padding: 13px;
+  border: 1px solid #6c687c;
+  border-top: 3px solid #a0dcd2;
+  border-radius: 5px;
+  background: #17262e;
+  color: #f6eddf;
+  text-align: left;
+}
+.ferry-offer:nth-child(2) { border-top-color: #dac1e3; }
+.ferry-offer:nth-child(3) { border-top-color: #edc993; }
+.ferry-offer strong, .ferry-dock h4 { color: #fff1d4; font-size: clamp(17px, 1.8vw, 23px); line-height: 1.15; }
+.ferry-offer span, .ferry-picker-head p, .ferry-terms span { font-size: 14px; line-height: 1.38; }
+.ferry-offer b { margin-top: auto; padding-top: 4px; color: #bbece4; font-size: 13px; }
+.ferry-offer i { float: right; font-style: normal; }
+.ferry-receipt, .ferry-picker-head, .ferry-terms, .ferry-pay, .ferry-sort { display: flex; align-items: center; gap: 10px; }
+.ferry-receipt { justify-content: space-between; padding: 12px 16px; }
+.ferry-receipt b { color: #fff1d4; font-size: 18px; }
+.ferry-receipt span { color: #c4e9e1; font-size: 13px; }
+.ferry-picker { border-top: 1px solid #777382; padding-top: 13px; }
+.ferry-picker-head, .ferry-pay { justify-content: space-between; }
+.ferry-picker-head h4 { margin: 0 0 4px; }
+.ferry-picker .cw-btn { flex: none; }
+.ferry-terms { flex-wrap: wrap; margin: 14px 0 8px; gap: 3px 12px; }
+.ferry-terms b { color: #aeeadd; }
+.ferry-sort { gap: 4px; margin-bottom: 7px; }
+.ferry-sort span { margin-right: 3px; color: #e2dce2; font-size: 12px; }
+.cw-backdrop .ferry-sort button {
+  min-width: 45px; min-height: 34px; padding: 2px 7px; color: #f1e9e4; background: #25323b;
+  border: 1px solid #756d81; border-radius: 4px; font-size: 12px;
+}
+.ferry-sort button[aria-pressed="true"] { background: #37564f; border-color: #a6d9cc; }
+.ferry-deck { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 5px; }
+.cw-backdrop .ferry-card {
+  min-width: 0; min-height: 44px; padding: 3px; border: 1px solid #85808c; border-radius: 4px;
+  color: #eee9df; background: #202735; line-height: 1;
+}
+.ferry-card b { display: block; font-family: Georgia, serif; font-size: 17px; }
+.ferry-card[data-suit="H"] b, .ferry-card[data-suit="D"] b { color: #ffadad; }
+.ferry-card small { display: block; overflow-wrap: anywhere; margin-top: 2px; font-size: 10px; line-height: 1.1; text-transform: capitalize; }
+.cw-backdrop .ferry-card[aria-pressed="true"] { background: #31514f; color: #fff; border-color: #bcffe2; box-shadow: inset 0 -3px #9fe5ce; }
+.ferry-card:disabled { opacity: .45; cursor: default; }
+.ferry-pay { flex-wrap: wrap; margin-top: 12px; }
+.ferry-pay b, .ferry-pay small { display: block; font-size: 13px; }
+.ferry-pay small { margin-top: 3px; color: #cfe1e3; }
+.ferry-pay .cw-primary { min-height: 44px; }
+@media (hover: hover) {
+  .ferry-dock .ferry-offer:hover, .ferry-dock .ferry-card:enabled:hover { border-color: #ace5dc; background: #2b4146; }
+}
+@media (max-width: 650px) {
+  .ferry-dock { padding: 10px; }
+  .ferry-dock > header { margin-bottom: 10px; }
+  .ferry-dock header p { font-size: 13px; }
+  .ferry-offers { grid-template-columns: 1fr; gap: 6px; }
+  .cw-backdrop .ferry-offer { padding: 10px; gap: 3px; }
+  .ferry-picker-head { align-items: flex-start; }
+  .ferry-picker-head .cw-btn { padding: 4px 7px; }
+  .ferry-pay { align-items: stretch; flex-direction: column; }
+  .ferry-receipt { flex-wrap: wrap; }
+}

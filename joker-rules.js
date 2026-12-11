@@ -207,8 +207,8 @@
     const target = c.choose(c.s.consumables);
     if (target) c.negativeCopy(target);
   });
-  on("Burnt Joker","discard",c => { if (c.s.discardCount === 1) c.s.levels[c.name]++; });
-  const api = {rules,rankOf,rankChips};
+  on("Burnt Joker","discard",c => { if (c.s.discardCount === 1 && c.name) c.s.levels[c.name]++; });
+  const api = {rules,rankOf,rankChips,suitsCovered};
   root.CWJokerRules = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

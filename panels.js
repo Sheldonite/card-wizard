@@ -31,7 +31,7 @@
   const suitNames = { S: 'spades', H: 'hearts', C: 'clubs', D: 'diamonds' };
   const suitOrder = ['S','H','C','D'];
   const pictures = new Set(['merlin', 'owl', 'orb', 'grimoire', 'moth', 'dragon', 'key', 'potion']);
-  const mandatory = new Set(['lobby', 'payout', 'shop', 'select', 'won', 'lost', 'pack']);
+  const mandatory = new Set(['lobby', 'payout', 'shop', 'select', 'won', 'lost', 'pack', 'obol']);
   const numbers = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
   const guideExamples = {
     'High Card': ['AS'], 'Pair': ['KH','KC'], 'Two Pair':['QH','QS','5D','5C'],
@@ -502,7 +502,7 @@
     const s = state();
     const names = {codex:'guide',info:'run',options:'settings'};
     next = names[next] || next;
-    if (!['menu','guide','deck','run','ledger','cauldron','settings','restart','spell','shop-spell','leave-rewards','lobby','career','collection','profiles','playtest','card-styles','style-preview'].includes(next)) return;
+    if (!['menu','guide','deck','run','ledger','cauldron','prismatic','settings','restart','spell','shop-spell','leave-rewards','lobby','career','collection','profiles','playtest','card-styles','style-preview'].includes(next)) return;
     if (!s && !['menu','lobby','settings','restart','career','collection','profiles','card-styles','style-preview'].includes(next)) return;
     if (page === next && value === detail) return;
     if (page !== next && page) backStack.push([page,detail]);
@@ -515,7 +515,8 @@
     }
     if (next === 'spell') {
       const d = ownedItem(s,'consumables',Number(value));
-      targets = (options.getSelection?.(d) || []).filter(id=>usableCards(s).some(c=>c.id===id));
+      const ids = page === 'pack' ? targets : options.getSelection?.(d) || [];
+      targets = selectedTargets(s,ids).map(card=>card.id);
     }
     if (next === 'shop-spell') targets = [];
     if (next === 'shop-spell' || next === 'spell') castSourceRect = sourceRect;
@@ -569,6 +570,8 @@
     views['style-preview'] = stylePreviewView;
     views.playtest = playtestView;
     views['playtest-end'] = playtestEndView;
+    views.prismatic = prismaticView;
+    views.obol = obolView;
     const view = views[page]?.(s);
     if (!view) return;
     dialog().dataset.page = page;
@@ -662,7 +665,7 @@
     } else if (action === 'reorder') {
       global.CWWalkthrough?.onAction?.('reordered');
     }
-    const sounds = {buy:'buy',buyAndUse:'buy',pick:'buy',sell:'buy',sellConsumable:'buy',reroll:'buy',rerollBoss:'buy',cashOut:state().phase==='won'?'win':'shop',startBlind:'deal',endless:'deal'};
+    const sounds = {buy:'buy',buyLanternCard:'buy',buyAndUse:'buy',pick:'buy',sell:'buy',sellConsumable:'buy',reroll:'buy',rerollBoss:'buy',cashOut:state().phase==='won'?'win':'shop',startBlind:'deal',endless:'deal'};
     changed(sounds[action],sourceRect);
     if(origin && amount>0){
       const purse=layer.querySelector('.cw-purse strong, .victory-stat-wallet strong') || document.getElementById('money');
@@ -701,6 +704,7 @@
         ['Draw and discard','Played or discarded cards leave your hand. Draw replacements from the pile until the hand is full or the pile runs out. All deck cards return for the next blind.'],
         ['Stack your familiars','Familiars apply from left to right. Place additive multiplier bonuses before multiplier effects to make the most of both. Drag your familiars to change their order.'],
         ['Spend your winnings','Visit the shop after a blind for familiars, spells, vouchers and boosters. Save cash to earn interest at the end of a round.'],
+        ['Meet the Ferryman','At one market per run, the Ferryman offers three Prismatic upgrades. Permanently surrender the pictured poker hand from your deck to claim one. Its power lasts for the run and uses no Familiar slot.'],
         ['Survive eight antes','Each ante contains a Small Blind, a Big Blind and a Boss Blind with its own rule. Skipping an eligible blind awards its listed bonus. Defeat the eighth boss to win.']
       ];
       const lesson = '<div class="grimoire-lesson"><div class="lesson-hand" aria-hidden="true">'+parlorCard('K','♥','ruby')+parlorCard('K','♣','jade')+'</div><div><b>A pair of kings</b><p>Play two kings together. Both cards score, and your familiar can add its bonus.</p></div></div>';
@@ -720,9 +724,10 @@
   function deckView(s) {
     const inBlind = s.phase === 'play';
     const remaining = inBlind && deckTab === 'draw' ? new Set(s.draw.map(c=>c.id)) : null;
+    const hasOwedDraw = inBlind && s.ferryman?.iouIndex != null;
     const fullLabel = 'Full deck · '+s.deck.length;
     const controls = inBlind
-      ? tab('deck-tab','draw','Draw pile · '+s.draw.length,deckTab) + tab('deck-tab','all',fullLabel,deckTab)
+      ? tab('deck-tab','draw','Draw pile · '+(s.draw.length+Number(hasOwedDraw)),deckTab) + tab('deck-tab','all',fullLabel,deckTab)
       : '<strong>'+fullLabel+'</strong>';
     const legend = remaining && remaining.size < s.deck.length ? '<span class="cw-deck-key">Dimmed = already drawn</span>' : '';
     const rows = suitOrder.map(suit => {
@@ -738,7 +743,8 @@
     }).join('');
     const sel = s.phase === 'play' ? (options.getSelection?.() || []) : [];
     const matrix = global.CWDeckMatrix?.render?.(s, sel) || '';
-    return result('Deck inspection','Your deck',matrix+'<div class="cw-tabs cw-deck-tabs">'+controls+legend+'</div><div class="cw-deck-rows">'+rows+'</div>');
+    const debt = hasOwedDraw && remaining ? '<p class="cw-explain">One IOU in the draw pile · draw '+num(s.draw.length-s.ferryman.iouIndex+1)+' from the top.</p>' : '';
+    return result('Deck inspection','Your deck',matrix+'<div class="cw-tabs cw-deck-tabs">'+controls+legend+'</div>'+debt+'<div class="cw-deck-rows">'+rows+'</div>');
   }
   function road(s) {
     return '<div class="cw-road">'+[0,1,2].map(i=>{
@@ -753,9 +759,47 @@
     const modes = [api().DECKS?.[s.deckId]?.name,api().STAKES?.[s.stakeId]?.name,api().CHALLENGES?.[s.challengeId]?.name].filter(Boolean).join(' · ');
     const stopBoss = api().canDisableBoss?.(s) ? button('disable-boss','Disable boss rule'+bossCost('bossDisablePrice',s),'cw-danger') : '';
     const tally = s.tallyPerPlay ? '<p>Witch’s Tally · Played cards bank +'+num(s.tallyPerPlay)+' Chips each.</p>' : '';
+    const gift = global.CWFerryman.upgrades[s.ferryman?.upgrade];
+    const prism = gift ? '<p><strong>'+esc(gift.name)+'</strong> · '+esc(gift.description)+'</p>' : '';
     const ledger = global.CWTacticalHud?.renderScoreLedger?.(s, { compact: true }) || '';
-    return result('Run record','Run info','<div class="cw-stats">'+stat('Ante',s.ante)+stat('Round',s.round)+stat('Blinds won',st.roundsWon)+stat('Best hand score',num(st.bestScore))+'</div>'+heading('This ante')+road(s)+(ledger ? heading('Last hand')+ledger : '')+heading('Run details')+'<div class="cw-box">'+esc(modes)+'<br><small>'+num(st.handsPlayed)+' hands played · '+num(st.discardsUsed)+' discards used'+(s.seed != null?' · Seed '+esc(s.seed):'')+'</small>'+tally+'</div>',
+    return result('Run record','Run info','<div class="cw-stats">'+stat('Ante',s.ante)+stat('Round',s.round)+stat('Blinds won',st.roundsWon)+stat('Best hand score',num(st.bestScore))+'</div>'+heading('This ante')+road(s)+(ledger ? heading('Last hand')+ledger : '')+heading('Run details')+'<div class="cw-box">'+esc(modes)+'<br><small>'+num(st.handsPlayed)+' hands played · '+num(st.discardsUsed)+' discards used'+(s.seed != null?' · Seed '+esc(s.seed):'')+'</small>'+tally+prism+'</div>',
         stopBoss+button('open','Hand guide','','guide')+button('open','Career','','career')+button('open','Settings','','settings'));
+  }
+  function fareCardLabel(c) {
+    return [c.enhancement==='stone'?'Stone card':rank(c.rank)+' '+suitNames[c.suit],
+      c.enhancement!=='stone' && c.enhancement,c.edition,c.seal && c.seal+' seal',c.tallyChips && '+'+c.tallyChips+' Chips'].filter(Boolean).join(' · ');
+  }
+  function obolView(s) {
+    const fare=s.hand.find(c=>c.id===detail);
+    const cards=s.hand.map(c=>button('obol-select',fareCardLabel(c),fare===c?'cw-primary':'',c.id)).join('');
+    return result('Prismatic upgrade','Charon’s Obol','<p class="cw-explain">Permanently surrender one held card to draw back up and play one final hand against this boss.</p><div class="prismatic-options">'+cards+'</div>',
+      button('obol-decline','End run')+button('obol-redeem',fare?'Surrender '+fareCardLabel(fare):'Choose your fare','cw-primary',detail,!fare));
+  }
+  function prismaticView(s) {
+    const f=s.ferryman, gift=global.CWFerryman.upgrades[f.upgrade];
+    let choices='', note='';
+    if(f.upgrade==='borrowed_tomorrows'){
+      choices=api().borrowChoices(s).map((c,i)=>button('prism-borrow',['Top','Second','Third'][i]+' · '+fareCardLabel(c),'',c.id)).join('');
+      note=f.iouHeld?'The IOU is in your hand. Discard it alone or with other cards.':f.iouIndex!=null?
+        num(s.draw.length-f.iouIndex)+' cards remain ahead of the IOU.':f.borrowed?'The debt is paid for this blind.':choices?'Take one card now.':'The draw pile is empty.';
+    }else if(f.upgrade==='uncut_gem'){
+      if(!s.playedCount && !s.discardCount)choices=Object.entries(api().HANDS).filter(([name,h])=>!h.secret || s.seenHands[name]).map(([name])=>button('prism-gem',name,f.gemCall===name?'cw-primary':'',name)).join('');
+      note=f.gemCall?'Called hand · '+f.gemCall:choices?'Make your call before playing or discarding.':'The opening draw has passed.';
+    }else if(f.upgrade==='witchlight_wick'){
+      choices=api().wickChoices(s).map(ref=>button('prism-wick','Snuff '+api().item(ref).name,'',ref)).join('');
+      if(f.wickRef)note=api().item(f.wickRef).name+' · '+({asleep:'sleeps through this hand',lit:'fires three times this hand',spent:'wick spent'})[f.wickStage];
+      else if(!choices)note='No eligible Familiar.';
+    }else if(f.upgrade==='fifth_reflection'){
+      const ids=options.getSelection?.() || [], eligible=api().reflectionChoices(s,ids);
+      const active=eligible.includes(f.reflectionId)?f.reflectionId:eligible[0];
+      choices=eligible.map(id=>button('prism-reflect',fareCardLabel(s.hand.find(c=>c.id===id)),active===id?'cw-primary':'',id)).join('');
+      note=choices?'Choose the scoring card to retrigger.':'Select a hand with all four suits to choose a retrigger.';
+    }else if(f.upgrade==='painted_river'){
+      const card=s.deck.find(c=>c.id===f.riverId);
+      note=card?'On the river · '+fareCardLabel(card):!s.playedCount?'The first card in play order will become your river card.':'The river is empty.';
+    }
+    return result('Prismatic upgrade',gift.name,'<p class="cw-explain">'+esc(gift.description)+'</p>'+
+      (note?'<p>'+esc(note)+'</p>':'')+'<div class="prismatic-options">'+choices+'</div>',button('close','Back to table'));
   }
   function ledgerView(s) {
     const body = global.CWTacticalHud?.renderScoreLedger?.(s) || '<p class="cw-explain">Play a hand to see its scoring breakdown.</p>';
@@ -1190,6 +1234,13 @@
     return 'Choose '+range+' card'+(d.maxTargets===1?'':'s');
   }
   function usableCards(s) { return s.pack?.hand || s.hand || []; }
+  function selectedTargets(s,ids=targets) {
+    const cards=usableCards(s);
+    return ids.map(id=>cards.find(card=>card.id===id)).filter(Boolean);
+  }
+  function previewPackChange(s,index) {
+    return detail!==String(index) && global.CWPackStages?.replacesEnhancement(item(s.pack.choices[index]),selectedTargets(s));
+  }
   function refreshSpellHand(s) {
     const hand=layer.querySelector('.pack-playing-cards');
     const index=Number(detail);
@@ -1212,12 +1263,13 @@
     });
     layer.querySelector('.spell-hand-count').textContent=targets.length+' selected';
     layer.querySelector('.spell-hand-heading h3').textContent=invalidCard ? 'Stone cards have no rank or suit' : d ? targetLabel(d) : 'Your hand';
-    global.CWPackStages?.updateSpellPreview?.(layer, d, targets.map(id => usableCards(s).find(c => c.id === id)).filter(Boolean));
+    global.CWPackStages?.updateSpellPreview?.(layer, d, selectedTargets(s));
     if (pack) {
       if (mobile) return;
       for (const button of layer.querySelectorAll('[data-cw="choose-pack-spell"]:not(:disabled)')) {
         const i=Number(button.dataset.value);
-        button.textContent=api().canPick(s,i,targets) ? 'Cast' : i===index && d ? 'Choose cards' : 'Select spell';
+        if (api().canPick(s,i,targets)) button.textContent=previewPackChange(s,i) ? 'Preview change' : 'Cast';
+        else button.textContent=i===index && d ? 'Choose cards' : 'Select spell';
       }
     } else {
       const cast=layer.querySelector('[data-cw="buy-use-cast"],[data-cw="cast"]');
@@ -1228,7 +1280,8 @@
     const index=Number(detail);
     const shopping=page==='shop-spell';
     const d=shopping?item(s.offers[index]):ownedItem(s,'consumables',index);
-    const body='<p class="cw-explain">'+itemDescription(d)+'</p>'+(d.maxTargets?targetCards(usableCards(s),d):'');
+    const preview=d.maxTargets && global.CWPackStages?.renderSpellPreviewBar(d,selectedTargets(s));
+    const body='<p class="cw-explain">'+itemDescription(d)+'</p>'+(preview || '')+(d.maxTargets?targetCards(usableCards(s),d):'');
     const label=shopping?'Buy & use '+cash(api().price(s,s.offers[index])):'Cast spell';
     const check=shopping?api().canBuyAndUse?.(s,index,targets):api().canUse?.(s,index,targets);
     return result('',d.name,body,button('close','Back')+button(shopping?'buy-use-cast':'cast',label,'cw-primary','',check===false));
@@ -1252,7 +1305,9 @@
     const s=state(), i=Number(control.dataset.value);
     const targeted=control.dataset.cw==='choose-pack-spell';
     const cast=isSpell(item(s.pack.choices[i]));
-    const label=targeted && !api().canPick(s,i,targets) ? 'Choose targets' : cast ? 'Cast' : 'Take';
+    let label=cast ? 'Cast' : 'Take';
+    if (targeted && !api().canPick(s,i,targets)) label='Choose targets';
+    else if (targeted && previewPackChange(s,i)) label='Preview change';
     const disabled=!api().canPick(s,i);
     inspect(control,[{label,disabled,run:()=>act(control.dataset.cw,control.dataset.value,control)}],
       {text:offer.dataset.cardTip,reason:disabled?'Unavailable':''});
@@ -1357,9 +1412,30 @@
     const details=global.CWCardTip.details({...d,description},false).split('\n');
     return {d,price,reason,castable,type,details};
   }
+  function lanternShelf(s,indices) {
+    const groups = indices.filter(i=>s.offers[i]).map(i=>{
+      const pack = api().lanternPack(s,i);
+      if (!pack) return '';
+      const def = item(s.offers[i]);
+      const choices = pack.choices.map((ref,choice)=>{
+        const d = item(ref);
+        const face = d.kind === 'card'
+          ? '<span class="lantern-rank'+red(d.suit)+'">'+esc(d.enhancement==='stone'?'◆':rank(d.rank)+suits[d.suit])+'</span>'
+          : '<img alt="" src="'+esc(global.CWContent.portrait(d.art))+'">';
+        const variant = d.kind === 'card' ? d.rarity : [d.editionName,d.stickerName].filter(Boolean).join(' · ');
+        return '<button type="button" class="lantern-choice" data-cw="inspect-lantern" data-value="'+i+','+choice+'" aria-haspopup="dialog"'+cardTip(d)+'>'+
+          face+'<span>'+esc(d.name)+(variant?'<small>'+esc(variant)+'</small>':'')+'</span></button>';
+      }).join('');
+      return '<article class="lantern-pack"><h4>'+esc(def.name)+'</h4><div class="lantern-choices">'+choices+'</div>'+
+        '<div class="lantern-pack-actions"><small>'+(pack.spent?'Single purchase used':'One card · '+cash(pack.cost))+'</small>'+
+        button('inspect-offer','Full pack · '+cash(api().price(s,def.id)),'',i)+'</div></article>';
+    }).join('');
+    return '<section class="moon-shelf moon-packs lantern-shelf" aria-label="Revealed booster packs"><header><h3>Booster packs</h3><span>Smuggler’s Lantern</span></header>'+
+      (groups || '<div class="moon-sold">Sold out</div>')+'</section>';
+  }
   function shopView(s) {
     const cap=api().capacity(s);
-    function stockCard(i,slot,indices) {
+    function stockCard(i) {
       const id=s.offers[i];
       const {d,price,reason,castable,type,details}=shopOffer(s,i,cap);
       const family=global.CWContent.cardType(d);
@@ -1367,41 +1443,44 @@
       const before=s.catSale && api().price(s,id,false);
       const oldPrice=before>price?'<del aria-hidden="true">'+cash(before)+'</del>':'';
       const priceTag='<span class="moon-price">'+oldPrice+'<span class="stat-money">'+cash(price)+'</span></span>';
-      const showTitle=!mobile && d.kind!=='familiar' && d.kind!=='card';
-      const titleTag=showTitle?'<span class="moon-title" aria-hidden="true">'+esc(d.name)+'</span>':'';
-      let controls;
+      const enhancement=d.kind==='card' && d.enhancement!=='stone' && global.CWMarket.enhancements[d.enhancement];
+      const name=enhancement?enhancement.name+' '+d.name:d.name;
+      const caption='<span class="moon-title">'+esc(name)+'</span>'+priceTag+
+        (reason?'<span class="moon-unavailable">'+esc(reason)+'</span>':'');
+      let purchase;
+      let cast='';
       if (mobile) {
-        controls='<button type="button" class="moon-purchase" data-cw="inspect-offer" data-value="'+i+'" aria-haspopup="dialog" aria-label="'+esc('Inspect '+d.name)+'"'+(ok?'':' data-unavailable')+'>'+priceTag+'</button>';
+        const label=esc('Inspect '+name+' for '+cash(price)+(reason?'. '+reason:''));
+        purchase='<button type="button" class="moon-purchase" data-cw="inspect-offer" data-value="'+i+'" aria-haspopup="dialog" aria-label="'+label+'"'+(ok?'':' data-unavailable')+'>'+caption+'</button>';
       } else {
         if (d.kind!=='familiar') details.splice(1,0,type);
         const tip=global.CWCardTip.attribute([...details,reason || 'Buy for '+cash(price)].join('\n'));
-        const label=esc('Buy '+d.name+' for '+cash(price)+(reason?'. '+reason:''));
-        controls='<button type="button" class="moon-purchase" '+(ok?'data-cw="buy"':'data-cw="buy-blocked" aria-disabled="true" data-reason="'+esc(reason)+'"')+' data-value="'+i+'" aria-label="'+label+'"'+tip+'>'+priceTag+'</button>';
-        if (castable) controls+='<button type="button" class="moon-cast" data-cw="inspect-cast" data-value="'+i+'" aria-label="'+esc('Buy and cast '+d.name+' for '+cash(price))+'">Buy &amp; cast</button>';
+        const label=esc('Buy '+name+' for '+cash(price)+(reason?'. '+reason:''));
+        purchase='<button type="button" class="moon-purchase" '+(ok?'data-cw="buy"':'data-cw="buy-blocked" aria-disabled="true" data-reason="'+esc(reason)+'"')+' data-value="'+i+'" aria-label="'+label+'"'+tip+'>'+caption+'</button>';
+        if (castable) cast='<button type="button" class="moon-cast" data-cw="inspect-cast" data-value="'+i+'" aria-label="'+esc('Buy and cast '+d.name+' for '+cash(price))+'">Buy &amp; cast</button>';
       }
-      const tilt=(slot-(indices.length-1)/2)*Math.min(3,14/Math.max(1,indices.length-1));
-      const pose='--slot:'+slot+';--tilt:'+tilt.toFixed(2)+'deg;--drop:'+Math.abs(tilt).toFixed(2)+'px';
       const covBadge = d.kind==='familiar' ? (global.CWGrimoire?.renderShopCovenantBadge?.(s, id) || '') : '';
-      return '<article class="moon-item" data-stock-type="'+esc(family || d.kind)+'" style="'+pose+'"><div class="moon-display">'+
-        '<div class="moon-art" inert aria-hidden="true">'+marketObject(d)+'</div>'+covBadge+titleTag+controls+'</div></article>';
+      return '<article class="moon-item" data-stock-type="'+esc(family || d.kind)+'"><div class="moon-display">'+
+        '<div class="moon-art" inert aria-hidden="true">'+marketObject(d)+'</div>'+purchase+'</div>'+cast+covBadge+'</article>';
     }
     const count=s.shopOfferCount ?? Math.max(0,s.offers.length-3);
     const shelf=(name,cls,indices,control='')=>{
       const available=indices.filter(i=>s.offers[i]);
       const goods=available.length?available.map(stockCard).join(''):'<div class="moon-sold">Sold out</div>';
-      return '<section class="moon-shelf '+cls+'"><header><h3>'+name+'</h3>'+control+'</header><div class="moon-goods" style="--intervals:'+Math.max(0,available.length-1)+'">'+goods+'</div></section>';
+      return '<section class="moon-shelf '+cls+'"><header><h3>'+name+'</h3>'+control+'</header><div class="moon-goods">'+goods+'</div></section>';
     };
     const reroll=api().rerollPrice(s);
     const rerollControl=!s.rules?.noReroll?button('reroll','↻  Reroll '+(reroll?cash(reroll):'FREE'),'moon-reroll'+(reroll?'':' moon-free-roll'),'',!api().affordable(s,reroll)):'';
     const stock=shelf('Card counter','moon-stock',Array.from({length:count},(_,i)=>i),rerollControl);
-    const packs=shelf('Booster packs','moon-packs',s.offers.slice(count,-1).map((_,i)=>count+i));
+    const packSlots=s.offers.slice(count,-1).map((_,i)=>count+i);
+    const packs=s.ferryman?.upgrade==='smugglers_lantern' ? lanternShelf(s,packSlots) : shelf('Booster packs','moon-packs',packSlots);
     const voucher=shelf('Voucher','moon-vouchers',[s.offers.length-1]);
     const rewards=rewardTicket(s);
     const covenants=global.CWGrimoire?.renderCovenantBar?.(s) || '';
     const brewBtn=global.CWGrimoire?.renderBrewButton?.(s) || '';
     const grimoireRow=(covenants || brewBtn) ? '<div class="grimoire-shop-bar">'+covenants+brewBtn+'</div>' : '';
     const footer=button('show-menu','Menu')+button('open','Deck','','deck')+button('open','Hand guide','','guide')+button('leave-shop','Next blind →','cw-primary moon-next');
-    return result('Shop · Ante '+s.ante,'Moonlit Market',rewards+marketInventory(s,cap)+grimoireRow+'<div class="moon-shelves">'+stock+packs+voucher+'</div>',footer);
+    return result('Shop · Ante '+s.ante,'Moonlit Market',global.CWFerryman.renderShop(s)+rewards+marketInventory(s,cap)+grimoireRow+'<div class="moon-shelves">'+stock+packs+voucher+'</div>',footer);
   }
   function packInventoryFan(s,category,capacity) {
     const familiar=category==='familiars';
@@ -1522,9 +1601,10 @@
       '</span><b>'+cash(value)+'</b></li>';
     const ledger = row('Blind bounty',p.blind) + row('Unused hands',p.hands) +
       (!s.rules?.noInterest || p.interest ? row('Interest',p.interest || 0) : '') + (p.bonus ? row('Bonus',p.bonus) : '');
+    const carry = s.ferryman?.undertow ? '<p class="cw-explain">Gleaming Undertow carries '+num(s.ferryman.undertow)+' points, up to 25% of your next blind’s target.</p>' : '';
     const body = '<h3 class="victory-label">Round winnings</h3>'+
       '<div class="spoils-total" aria-label="'+cash(p.total)+' earned"><strong class="stat-money" aria-hidden="true">'+cash(p.total)+
-      '</strong></div><ul class="spoils-lines">'+ledger+'</ul>';
+      '</strong></div><ul class="spoils-lines">'+ledger+'</ul>'+carry;
     const finalBlind = s.ante === s.rules?.anteLimit && s.blind === 2;
     const marketGifts=[];
     if (s.rewardPacks?.length) marketGifts.push(s.rewardPacks.length===1 ? 'a free '+item(s.rewardPacks[0]).name : s.rewardPacks.length+' free packs');
@@ -1745,6 +1825,22 @@
     if (casting) return;
     const s=state() || {};
     const index=Number(value);
+    if(page==='shop' && name.startsWith('ferry-')){
+      const action=global.CWFerryman.handle(s,name,value,api());
+      if(action==='bought')return changed('buy',control?.getBoundingClientRect());
+      return paint(false);
+    }
+    if(page==='obol'){
+      if(name==='obol-select'){detail=value;return paint(false);}
+      if(name==='obol-redeem')return perform(null,'redeemObol',value);
+      if(name==='obol-decline')return perform(null,'declineObol');
+    }
+    if(page==='prismatic' && name.startsWith('prism-')){
+      const actions={'prism-borrow':'borrowTomorrow','prism-gem':'callGem','prism-wick':'snuffWick','prism-reflect':'reflectCard'};
+      const args=name==='prism-reflect'?[options.getSelection(),value]:[value];
+      if(perform(null,actions[name],...args))close();
+      return;
+    }
     if (page==='pack' && s.pack?.pool==='star') {
       if (name==='select-constellation') {
         if (detail===value || !api().canPick(s,index,[])) return;
@@ -1767,6 +1863,22 @@
       options.playSound?.('error');
       options.toast?.(control?.dataset.reason || 'Unavailable');
       return;
+    }
+    if (name==='inspect-lantern') {
+      const [slot,choice] = value.split(',').map(Number);
+      const pack = api().lanternPack(s,slot);
+      const ref = pack?.choices[choice];
+      if (!ref) return;
+      const d = item(ref);
+      const canBuy = api().canBuyLanternCard(s,slot,choice);
+      let reason = 'Buying this card washes away the rest of its pack.';
+      if (pack.spent) reason = 'Your Lantern purchase for this shop has been used.';
+      else if (!api().affordable(s,pack.cost)) reason = 'Need '+cash(pack.cost-api().funds(s))+' more.';
+      else if (!canBuy) reason = d.kind==='familiar' ? 'Roost full.' : 'Spell slots full.';
+      else if (d.kind==='spell') reason = 'Store this card in a spell slot. The rest of the pack washes away.';
+      return inspect(control,[{label:'Buy card · '+cash(pack.cost), disabled:!canBuy,
+        run:()=>perform(control.getBoundingClientRect(),'buyLanternCard',slot,choice)}],
+        {text:global.CWCardTip.details(d,false),type:item(s.offers[slot]).name,reason});
     }
     if (name==='inspect-offer') {
       const {d,price,reason,castable,type,details}=shopOffer(s,index,api().capacity(s));
@@ -1978,7 +2090,10 @@
     if(name==='use-item') {
       const d=ownedItem(s,'consumables',index);
       const ids=d.maxTargets ? (page==='pack' ? targets : options.getSelection?.(d) || []) : [];
-      if (d.maxTargets && page!=='pack' && !api().canUse(s,index,ids)) return open('spell',String(index),control?.getBoundingClientRect());
+      const replacement=global.CWPackStages?.replacesEnhancement(d,selectedTargets(s,ids));
+      if (d.maxTargets && (replacement || (page!=='pack' && !api().canUse(s,index,ids)))) {
+        return open('spell',String(index),control?.getBoundingClientRect());
+      }
       return resolveCast(s,d,'use',index,ids,control);
     }
     if(name==='inspect-cast') {
@@ -1993,7 +2108,9 @@
       return resolveCast(s,d,'buyAndUse',index,[],control);
     }
     if(name==='choose-pack-spell') {
-      if (api().canPick(s,index,targets)) return resolveCast(s,item(s.pack.choices[index]),'pick',index,targets,control);
+      if (api().canPick(s,index,targets) && !previewPackChange(s,index)) {
+        return resolveCast(s,item(s.pack.choices[index]),'pick',index,targets,control);
+      }
       detail=value;
       paint(false);
       layer.querySelector('.cw-pack-hand .playing-card')?.focus({preventScroll:true});

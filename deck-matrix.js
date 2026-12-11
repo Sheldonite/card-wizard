@@ -83,9 +83,18 @@
     return Math.max(0, Math.min(1, 1 - missProb));
   }
 
-  function makeStat(count, total) {
-    const prob = total > 0 ? count / total : 0;
-    return { count, prob, pct: roundPct(prob) };
+  function straightDrawRanks(run, cards) {
+    const selected = new Set(cards.map(c => c.rank));
+    if (["hollow_crown","painted_river"].includes(run?.ferryman?.upgrade) && root.CW?.evaluateRunHand) {
+      if (selected.size < 3 || root.CW.evaluateRunHand(run,cards).contains.Straight) return [];
+      // The game evaluator handles the Crown's missing ranks, low Aces, and
+      // combinations with Four Fingers and Shortcut. Probe each real rank once.
+      const candidates = new Map(run.deck.filter(c => c.enhancement !== "stone" && !selected.has(c.rank)).map(c => [c.rank,c]));
+      return [...candidates].filter(([,card]) => root.CW.evaluateRunHand(run,[...cards,card]).contains.Straight).map(([rank]) => rank);
+    }
+    if (selected.size < 4 || STRAIGHT_WINDOWS.some(win => win.every(rank => selected.has(rank)))) return [];
+    const missing = STRAIGHT_WINDOWS.map(win => win.filter(rank => !selected.has(rank))).filter(ranks => ranks.length === 1);
+    return [...new Set(missing.flat())];
   }
 
   function computeOdds(run, selectedIds = []) {
@@ -101,10 +110,23 @@
     const selectedCards = selectedIdList
       .map(id => lookupSource.find(c => c && c.id === id) || (Array.isArray(run?.deck) ? run.deck.find(c => c && c.id === id) : null))
       .filter(Boolean);
+    if (inBlind && run.ferryman?.upgrade === "painted_river" && run.ferryman.riverId && !selectedSet.has(run.ferryman.riverId)) {
+      const river = run.deck.find(c => c.id === run.ferryman.riverId);
+      if (river) selectedCards.push(river);
+    }
 
     // Exclude already-selected cards from pool if inspecting full deck outside blind.
     const pool = inBlind ? rawPool : rawPool.filter(c => c && !selectedSet.has(c.id));
     const poolSize = pool.length;
+    const debt = inBlind && run.ferryman?.upgrade === "borrowed_tomorrows" ? run.ferryman.iouIndex : null;
+    const iouDraw = Number.isInteger(debt) && debt >= 0 && debt <= poolSize ? poolSize - debt + 1 : null;
+    // The IOU's position is fixed. Only the remaining slots in the draw
+    // window sample real playing cards without replacement.
+    const chance = (count, draws) => hypergeoAtLeastOne(poolSize,count,draws - Number(iouDraw !== null && iouDraw <= draws));
+    const nextStat = count => {
+      const prob = iouDraw === 1 || poolSize === 0 ? 0 : count / poolSize;
+      return {count, prob, pct:roundPct(prob)};
+    };
 
     const suitCounts = { S: 0, H: 0, C: 0, D: 0 };
     let wildCount = 0;
@@ -132,10 +154,10 @@
     }
 
     const suits = {
-      S: makeStat(suitCounts.S, poolSize),
-      H: makeStat(suitCounts.H, poolSize),
-      C: makeStat(suitCounts.C, poolSize),
-      D: makeStat(suitCounts.D, poolSize)
+      S: nextStat(suitCounts.S),
+      H: nextStat(suitCounts.H),
+      C: nextStat(suitCounts.C),
+      D: nextStat(suitCounts.D)
     };
 
     const outs = [];
@@ -155,8 +177,8 @@
           .sort((a, b) => b.matched - a.matched || b.outs - a.outs)[0];
         if (bestFlush) {
           const needed = Math.max(1, 5 - bestFlush.matched);
-          const prob1 = hypergeoAtLeastOne(poolSize, bestFlush.outs, 1);
-          const prob5 = hypergeoAtLeastOne(poolSize, bestFlush.outs, 5);
+          const prob1 = chance(bestFlush.outs, 1);
+          const prob5 = chance(bestFlush.outs, 5);
           outs.push({
             kind: "flush",
             suit: bestFlush.suit,
@@ -173,35 +195,27 @@
         }
       }
 
-      // 2. Contextual Straight Outs (4 distinct ranks forming open-ended or gutshot draw)
-      const selectedRanks = new Set(rankedSelected.map(c => c.rank));
-      const alreadyStraight = STRAIGHT_WINDOWS.some(win => win.every(r => selectedRanks.has(r)));
-      if (!alreadyStraight && selectedRanks.size >= 4) {
-        const neededRankSet = new Set();
-        for (const win of STRAIGHT_WINDOWS) {
-          const missing = win.filter(r => !selectedRanks.has(r));
-          if (missing.length === 1) neededRankSet.add(missing[0]);
-        }
-        if (neededRankSet.size > 0) {
-          const neededRanks = [...neededRankSet].sort((a, b) => a - b);
-          const straightOuts = pool.filter(c => c && c.enhancement !== "stone" && neededRankSet.has(c.rank)).length;
-          const drawType = neededRanks.length >= 2 ? "open-ended" : "gutshot";
-          const prob1 = hypergeoAtLeastOne(poolSize, straightOuts, 1);
-          const prob5 = hypergeoAtLeastOne(poolSize, straightOuts, 5);
-          outs.push({
-            kind: "straight",
-            drawType,
-            neededRanks,
-            needed: 1,
-            label: (drawType === "open-ended" ? "Straight" : "Gutshot") + " (" + neededRanks.map(rankLabel).join("/") + ")",
-            outs: straightOuts,
-            poolSize,
-            prob1,
-            prob5,
-            pct1: roundPct(prob1),
-            pct5: roundPct(prob5)
-          });
-        }
+      // 2. Ranks that complete a Straight in one draw.
+      const neededRankSet = new Set(straightDrawRanks(run,rankedSelected));
+      if (neededRankSet.size > 0) {
+        const neededRanks = [...neededRankSet].sort((a, b) => a - b);
+        const straightOuts = pool.filter(c => c && c.enhancement !== "stone" && neededRankSet.has(c.rank)).length;
+        const drawType = neededRanks.length >= 2 ? "open-ended" : "gutshot";
+        const prob1 = chance(straightOuts, 1);
+        const prob5 = chance(straightOuts, 5);
+        outs.push({
+          kind: "straight",
+          drawType,
+          neededRanks,
+          needed: 1,
+          label: (drawType === "open-ended" ? "Straight" : "Gutshot") + " (" + neededRanks.map(rankLabel).join("/") + ")",
+          outs: straightOuts,
+          poolSize,
+          prob1,
+          prob5,
+          pct1: roundPct(prob1),
+          pct5: roundPct(prob5)
+        });
       }
 
       // 3. Contextual Pair / Two Pair / Trips Improvement Outs
@@ -216,8 +230,8 @@
       if (topGroup && topGroup[1] === 3 && (!secondGroup || secondGroup[1] < 2)) {
         const targetRank = topGroup[0];
         const quadOuts = pool.filter(c => c && c.enhancement !== "stone" && c.rank === targetRank).length;
-        const prob1 = hypergeoAtLeastOne(poolSize, quadOuts, 1);
-        const prob5 = hypergeoAtLeastOne(poolSize, quadOuts, 5);
+        const prob1 = chance(quadOuts, 1);
+        const prob5 = chance(quadOuts, 5);
         outs.push({
           kind: "quads",
           targetRank,
@@ -234,8 +248,8 @@
         if (secondGroup && secondGroup[1] === 2) {
           const targetRanks = [topGroup[0], secondGroup[0]];
           const fhOuts = pool.filter(c => c && c.enhancement !== "stone" && targetRanks.includes(c.rank)).length;
-          const prob1 = hypergeoAtLeastOne(poolSize, fhOuts, 1);
-          const prob5 = hypergeoAtLeastOne(poolSize, fhOuts, 5);
+          const prob1 = chance(fhOuts, 1);
+          const prob5 = chance(fhOuts, 5);
           outs.push({
             kind: "full_house",
             targetRanks,
@@ -251,8 +265,8 @@
         } else {
           const targetRank = topGroup[0];
           const tripOuts = pool.filter(c => c && c.enhancement !== "stone" && c.rank === targetRank).length;
-          const prob1 = hypergeoAtLeastOne(poolSize, tripOuts, 1);
-          const prob5 = hypergeoAtLeastOne(poolSize, tripOuts, 5);
+          const prob1 = chance(tripOuts, 1);
+          const prob5 = chance(tripOuts, 5);
           outs.push({
             kind: "trips",
             targetRank,
@@ -274,17 +288,18 @@
       poolSize,
       suits,
       wildCount,
-      face: makeStat(faceCount, poolSize),
-      enhanced: makeStat(enhancedCount, poolSize),
-      seals: makeStat(sealCount, poolSize),
-      editions: makeStat(editionCount, poolSize),
+      face: nextStat(faceCount),
+      enhanced: nextStat(enhancedCount),
+      seals: nextStat(sealCount),
+      editions: nextStat(editionCount),
+      iouDraw,
       outs
     };
   }
 
   function renderOddsBar(odds) {
     if (!odds) return "";
-    const scope = odds.inBlind ? "Next draw" : "Deck odds";
+    const scope = odds.iouDraw === 1 ? "Next draw · IOU" : odds.inBlind ? "Next draw" : "Deck odds";
     const suitPills = SUITS.map(([id, name, glyph]) => {
       const st = odds.suits[id];
       const red = id === "H" || id === "D" ? " is-red" : "";
@@ -329,11 +344,12 @@
     const draw = new Set((run.draw || []).map(c => c.id));
     const hand = new Set((run.hand || []).map(c => c.id));
     const cells = new Map();
-    const totals = { deck: deck.length, draw: 0, hand: 0, used: 0, stone: 0, stoneDraw: 0 };
+    const riverId = inBlind && run.ferryman?.upgrade === "painted_river" ? run.ferryman.riverId : null;
+    const totals = { deck: deck.length, draw: 0, hand: 0, used: 0, river: 0, stone: 0, stoneDraw: 0 };
     const present = { enhancement: new Set(), edition: new Set(), seal: new Set() };
     for (const card of deck) {
-      const status = !inBlind || draw.has(card.id) ? "draw" : hand.has(card.id) ? "hand" : "used";
-      if (inBlind) totals[status === "draw" ? "draw" : status === "hand" ? "hand" : "used"]++;
+      const status = !inBlind || draw.has(card.id) ? "draw" : hand.has(card.id) ? "hand" : card.id === riverId ? "river" : "used";
+      if (inBlind) totals[status]++;
       if (card.enhancement) present.enhancement.add(card.enhancement);
       if (card.edition) present.edition.add(card.edition);
       if (card.seal) present.seal.add(card.seal);
@@ -345,7 +361,7 @@
       const key = card.suit + card.rank;
       let cell = cells.get(key);
       if (!cell) {
-        cell = { total: 0, draw: 0, hand: 0, used: 0, enhancement: {}, edition: {}, seal: {}, debuffed: 0 };
+        cell = { total: 0, draw: 0, hand: 0, used: 0, river: 0, enhancement: {}, edition: {}, seal: {}, debuffed: 0 };
         cells.set(key, cell);
       }
       cell.total++;
@@ -366,6 +382,7 @@
       const parts = [];
       if (cell.draw) parts.push(cell.draw + " in draw pile");
       if (cell.hand) parts.push(cell.hand + " in hand");
+      if (cell.river) parts.push(cell.river + " on the Painted River");
       if (cell.used) parts.push(cell.used + " played or discarded");
       lines.push(parts.join(" · "));
     }
@@ -447,7 +464,8 @@
       colTotals.map((n, i) => '<td class="dm-total' + (n ? "" : " is-empty") + '" aria-label="' + esc(rankName(RANKS[i]) + ": " + n) + '">' + n + "</td>").join("") + "</tr>";
 
     const summary = inBlind
-      ? '<span><b>' + totals.draw + "</b> in draw pile</span><span><b>" + totals.hand + "</b> in hand</span><span><b>" + totals.used + "</b> played or discarded</span>"
+      ? '<span><b>' + totals.draw + "</b> in draw pile</span><span><b>" + totals.hand + "</b> in hand</span><span><b>" + totals.used + "</b> played or discarded</span>" +
+        (totals.river ? "<span><b>1</b> on the Painted River</span>" : "")
       : "<span><b>" + totals.deck + "</b> cards in your deck</span>";
     const bossLine = boss && debuffedSuits.length
       ? '<p class="dm-boss" role="note"><b>' + esc(boss.name) + "</b> debuffs " + esc(debuffedSuits.join(", ")) + ".</p>"

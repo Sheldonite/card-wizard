@@ -303,6 +303,12 @@ body span.stat-mult {color:#ff8988;font-weight:700}
   #hand .card-tally {font-size:7px;padding:1px 2px}
   #hand .card-tally svg {display:none}
   #hand .card-enhance b {display:none}
+  #hand .playing-card[aria-pressed=true] .card-enhance {
+    inset:calc(100% + 3px) auto auto 50%;transform:translateX(-50%);
+    width:max-content;max-width:none;font-size:9px;
+  }
+  #hand .playing-card[aria-pressed=true] .card-enhance > svg {display:none}
+  #hand .playing-card[aria-pressed=true] .card-enhance b {display:inline}
 }
 /* Each family has a different silhouette and field pattern as well as an ink color. */
 [data-family=familiar] {

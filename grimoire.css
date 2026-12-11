@@ -186,16 +186,6 @@
   transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
 }
 
-.moon-display > .grimoire-shop-covenant {
-  position: absolute;
-  left: 50%;
-  top: calc(100% + 4px);
-  transform: translateX(-50%);
-  z-index: 2;
-  margin-top: 0;
-  max-width: calc(100% + 14px);
-}
-
 .grimoire-shop-covenant-name {
   overflow: hidden;
   text-overflow: ellipsis;
