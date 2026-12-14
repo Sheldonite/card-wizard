@@ -1,6 +1,20 @@
 # card-wizard
 Card Wizard — a free, browser-based fantasy poker roguelike.
 
+## Playing and testing
+
+Learn a scoring combination in **How to play → Play guided deal**. Open the
+**Journal** in the parlor for discoveries, cosmetics and the Weekly trial.
+Campaign, Daily, Grimoire Daily and Weekly saves are separate for each profile.
+Optional playtest notes stay in the current browser and start switched off.
+
+See the [release review](design/release-review.md) for feature checks, playtest
+ideas and the [original game comparison](design/retention-audit.md).
+
+Run `node --test --test-concurrency=4 tests/*.test.js` for the test suite.
+Browser checks automatically look for Chrome, Chromium or Edge. Set
+`CHROME_BIN` to a Chromium executable if it lives elsewhere.
+
 ## Build
 
 Run `node build.mjs` to build the hosted game. Serve the `dist` directory, which

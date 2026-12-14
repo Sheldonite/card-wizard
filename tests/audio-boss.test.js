@@ -446,6 +446,44 @@ test('escalating score pitch climbs smoothly past step 8 up to 24+ without pierc
   assert.ok(f30.maxFreq <= 3500, `step 30 max frequency (${f30.maxFreq}) should stay below piercing range`);
 });
 
+test('hand tiers extend the win cadence, with a separate lower pickup for a rescue', () => {
+  const h = createSoundHarness();
+  h.sound.unlock();
+  function notes(event,tier) {
+    const before = h.oscillators.length;
+    h.sound.event(event,tier);
+    const voices=h.oscillators.slice(before);
+    voices.forEach(o=>o.onended?.());
+    return voices.map(o=>o.frequency.events[0].v);
+  }
+  const wins = [0,1,2,3,4].map(tier=>notes('win',tier));
+  for(let i=1;i<wins.length;i++)assert.ok(wins[i].length>wins[i-1].length);
+  assert.ok(notes('rescue',0)[0]<wins[0][0]);
+  assert.ok(notes('flourish',1).length<wins[1].length);
+  h.sound.setMuted(true);
+  assert.equal(notes('flourish',4).length,0);
+});
+
+test('boss entrances, last-hand pulse and defeat phrases respect mute and effect volume',()=>{
+  const h=createSoundHarness();
+  h.sound.unlock();
+  function voices(name) {
+    const start=h.oscillators.length;
+    h.sound.event(name,[50,57,53]);
+    return h.oscillators.slice(start);
+  }
+  const opening=voices('boss-entry');
+  assert.ok(opening.length>=4 && opening[2].startedAt>opening[1].startedAt);
+  assert.equal(voices('last-stand').length,2);
+  assert.equal(voices('boss-fall').length,3);
+  h.sound.setMuted(true);
+  assert.equal(voices('boss-entry').length,0);
+  h.sound.setMuted(false);
+  h.sound.setVolumes(1,0);
+  assert.equal(voices('last-stand').length,0);
+  assert.equal(voices('boss-fall').length,0);
+});
+
 test('xmult, purr, and brew events schedule audio cleanly without throwing', () => {
   const h = createSoundHarness();
   h.sound.unlock();

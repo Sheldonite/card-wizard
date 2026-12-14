@@ -68,29 +68,38 @@
     return Object.keys(map).map(id => (names[id] || id) + (map[id] > 1 ? " ×" + map[id] : "")).join(", ");
   }
 
-  // Exact hypergeometric probability of drawing at least 1 out in `draws` draws without replacement.
-  function hypergeoAtLeastOne(poolSize, outs, draws) {
+  // Probability of completing a draw without replacement. The last bucket
+  // retains all successful paths, including draws beyond the number required.
+  function hypergeoAtLeast(poolSize, outs, draws, needed = 1) {
     const N = Math.max(0, Math.floor(Number(poolSize) || 0));
-    const K = Math.max(0, Math.floor(Number(outs) || 0));
+    const K = Math.min(N, Math.max(0, Math.floor(Number(outs) || 0)));
     const n = Math.max(0, Math.floor(Number(draws) || 0));
-    if (N <= 0 || K <= 0 || n <= 0) return 0;
     const d = Math.min(n, N);
-    if (K >= N || d > N - K) return 1;
-    let missProb = 1;
+    if (needed <= 0) return 1;
+    if (K < needed || d < needed) return 0;
+    if (d - (N - K) >= needed) return 1;
+    const paths = Array(needed+1).fill(0);
+    paths[0] = 1;
     for (let i = 0; i < d; i++) {
-      missProb *= (N - K - i) / (N - i);
+      for (let hits = Math.min(i,needed-1); hits >= 0; hits--) {
+        const hit = paths[hits] * (K - hits) / (N - i);
+        paths[hits+1] += hit;
+        paths[hits] -= hit;
+      }
     }
-    return Math.max(0, Math.min(1, 1 - missProb));
+    return Math.max(0, Math.min(1, paths[needed]));
   }
+  const hypergeoAtLeastOne = (size,outs,draws)=>hypergeoAtLeast(size,outs,draws,1);
 
-  function straightDrawRanks(run, cards) {
+  function straightDrawRanks(run, cards, rules) {
     const selected = new Set(cards.map(c => c.rank));
-    if (["hollow_crown","painted_river"].includes(run?.ferryman?.upgrade) && root.CW?.evaluateRunHand) {
-      if (selected.size < 3 || root.CW.evaluateRunHand(run,cards).contains.Straight) return [];
+    if (rules) {
+      if (selected.size < rules.required-1 || rules.straight(cards)) return [];
       // The game evaluator handles the Crown's missing ranks, low Aces, and
       // combinations with Four Fingers and Shortcut. Probe each real rank once.
-      const candidates = new Map(run.deck.filter(c => c.enhancement !== "stone" && !selected.has(c.rank)).map(c => [c.rank,c]));
-      return [...candidates].filter(([,card]) => root.CW.evaluateRunHand(run,[...cards,card]).contains.Straight).map(([rank]) => rank);
+      const candidates = new Map([...(run.deck || []),...(run.draw || [])]
+        .filter(c => c && c.enhancement !== "stone" && !selected.has(c.rank)).map(c => [c.rank,c]));
+      return [...candidates].filter(([,card]) => rules.straight([...cards,card])).map(([rank])=>rank);
     }
     if (selected.size < 4 || STRAIGHT_WINDOWS.some(win => win.every(rank => selected.has(rank)))) return [];
     const missing = STRAIGHT_WINDOWS.map(win => win.filter(rank => !selected.has(rank))).filter(ranks => ranks.length === 1);
@@ -122,13 +131,17 @@
     const iouDraw = Number.isInteger(debt) && debt >= 0 && debt <= poolSize ? poolSize - debt + 1 : null;
     // The IOU's position is fixed. Only the remaining slots in the draw
     // window sample real playing cards without replacement.
-    const chance = (count, draws) => hypergeoAtLeastOne(poolSize,count,draws - Number(iouDraw !== null && iouDraw <= draws));
+    const chance = (count, draws, needed = 1) => hypergeoAtLeast(poolSize,count,draws - Number(iouDraw !== null && iouDraw <= draws),needed);
     const nextStat = count => {
       const prob = iouDraw === 1 || poolSize === 0 ? 0 : count / poolSize;
       return {count, prob, pct:roundPct(prob)};
     };
 
     const suitCounts = { S: 0, H: 0, C: 0, D: 0 };
+    const rules = Array.isArray(run?.familiars) && run.rules ? root.CW?.drawRules?.(run) : null;
+    const required = rules?.required || 5;
+    const wild = rules?.wild || (c => c.enhancement === "wild" && !safeDebuffed(run,c));
+    const suited = rules?.suited || ((c,id) => c.suit === id || wild(c));
     let wildCount = 0;
     let faceCount = 0;
     let enhancedCount = 0;
@@ -141,15 +154,8 @@
       if (card.seal) sealCount++;
       if (card.edition) editionCount++;
       if (card.enhancement === "stone") continue;
-      if (card.enhancement === "wild") {
-        wildCount++;
-        suitCounts.S++;
-        suitCounts.H++;
-        suitCounts.C++;
-        suitCounts.D++;
-      } else if (Object.hasOwn(suitCounts, card.suit)) {
-        suitCounts[card.suit]++;
-      }
+      if (wild(card)) wildCount++;
+      for (const [id] of SUITS) if (suited(card,id)) suitCounts[id]++;
       if (card.rank >= 11 && card.rank <= 13) faceCount++;
     }
 
@@ -164,27 +170,28 @@
     const rankedSelected = selectedCards.filter(c => c.enhancement !== "stone");
 
     if (rankedSelected.length >= 2) {
-      // 1. Contextual Flush Outs (3 or 4 selected cards sharing a suit, not already a 5-card Flush)
+      // 1. Track the strongest single suit (or colour with Iridescent Loom).
       const suitMatches = SUITS.map(([id]) => ({
         suit: id,
-        matched: rankedSelected.filter(c => c.suit === id || c.enhancement === "wild").length,
+        matched: rankedSelected.filter(c => suited(c,id)).length,
         outs: suitCounts[id]
       }));
-      const alreadyFlush = suitMatches.some(m => m.matched >= 5);
+      const alreadyFlush = suitMatches.some(m => m.matched >= required);
       if (!alreadyFlush) {
         const bestFlush = suitMatches
-          .filter(m => m.matched === 4 || (m.matched === 3 && rankedSelected.length <= 4))
+          .filter(m => m.matched >= required - 2)
           .sort((a, b) => b.matched - a.matched || b.outs - a.outs)[0];
         if (bestFlush) {
-          const needed = Math.max(1, 5 - bestFlush.matched);
-          const prob1 = chance(bestFlush.outs, 1);
-          const prob5 = chance(bestFlush.outs, 5);
+          const needed = required - bestFlush.matched;
+          const glyph = rules?.smeared ? ("HD".includes(bestFlush.suit) ? "♥♦" : "♠♣") : SUIT_GLYPH[bestFlush.suit];
+          const prob1 = chance(bestFlush.outs, 1, needed);
+          const prob5 = chance(bestFlush.outs, 5, needed);
           outs.push({
             kind: "flush",
             suit: bestFlush.suit,
             matched: bestFlush.matched,
             needed,
-            label: "Flush (" + SUIT_GLYPH[bestFlush.suit] + ")",
+            label: "Flush (" + glyph + ")" + (needed > 1 ? " · need " + needed : ""),
             outs: bestFlush.outs,
             poolSize,
             prob1,
@@ -196,7 +203,7 @@
       }
 
       // 2. Ranks that complete a Straight in one draw.
-      const neededRankSet = new Set(straightDrawRanks(run,rankedSelected));
+      const neededRankSet = new Set(straightDrawRanks(run,rankedSelected,rules));
       if (neededRankSet.size > 0) {
         const neededRanks = [...neededRankSet].sort((a, b) => a - b);
         const straightOuts = pool.filter(c => c && c.enhancement !== "stone" && neededRankSet.has(c.rank)).length;
@@ -287,6 +294,7 @@
       inBlind,
       poolSize,
       suits,
+      smeared: Boolean(rules?.smeared),
       wildCount,
       face: nextStat(faceCount),
       enhanced: nextStat(enhancedCount),
@@ -304,6 +312,7 @@
       const st = odds.suits[id];
       const red = id === "H" || id === "D" ? " is-red" : "";
       const tip = name + ": " + st.count + " of " + odds.poolSize + " (" + fmtPct(st.pct) + ")" +
+        (odds.smeared ? " · matching colours count together" : "") +
         (odds.wildCount ? " · includes " + odds.wildCount + " Wild" : "");
       return '<span class="dm-odd dm-odd-suit' + red + '" data-suit="' + id + '" title="' + esc(tip) + '">' +
         '<i aria-hidden="true">' + glyph + "</i><b>" + esc(fmtPct(st.pct)) + "</b></span>";
@@ -564,7 +573,7 @@
     });
   }
 
-  const api = { render, computeOdds, hypergeoAtLeastOne };
+  const api = { render, computeOdds, hypergeoAtLeastOne, hypergeoAtLeast };
   root.CWDeckMatrix = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : window);

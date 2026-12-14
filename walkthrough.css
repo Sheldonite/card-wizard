@@ -14,6 +14,120 @@
   display: none !important;
 }
 
+/* Keep guidance inside the unused part of the felt or the market's scroll area. */
+.cast-zone:has(> .cw-walkthrough[data-placement=inline]) .cast-prompt:has(.cast-ornament) {
+  display: none;
+}
+
+.cw-walkthrough[data-placement=inline],
+.cw-walkthrough[data-placement=inline-market] {
+  position: static;
+  width: min(100%, 450px);
+  transform: none;
+  z-index: auto;
+}
+.cw-walkthrough[data-placement=inline-market] {
+  width: 100%;
+  margin-block-end: 10px;
+}
+.cw-walkthrough[data-placement=inline-market] .cw-wt-card {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 6px 10px;
+}
+.cw-walkthrough[data-placement=inline-market] .cw-wt-copy { flex: 1 1 225px }
+.cw-dialog[data-page=shop] .moon-item.cw-wt-spotlight { outline-offset: 1px }
+
+.cw-lesson-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #af9167;
+  background: radial-gradient(ellipse at 0 100%, #494167, transparent 64%), #322640;
+  color: #ffe2a9;
+  cursor: pointer;
+  text-align: left;
+}
+.cw-lesson-entry:is(:hover,:focus-visible) { border-color: #ffe2a9; background-color: #4a395c }
+.cw-lesson-entry img { width: 32px; height: 42px; object-fit: contain; image-rendering: pixelated }
+.cw-lesson-entry strong { font: 600 17px/1.25 var(--pixel) }
+.cw-lesson-entry small { display: block; color: #e9dce9; font: 500 13px/1.3 var(--sans) }
+.cw-lesson-entry b { margin-left: auto; font-size: 24px }
+.cw-lesson-sum {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+  color: #ffe2a9;
+  font: 700 clamp(14px,3.8vw,20px)/1.4 var(--mono);
+}
+.cw-lesson-sum i { color: #91dfcb; font-style: normal }
+.felt .cast-prompt .cw-hand-tip,
+.cw-first-pair .cast-prompt .practice-hint {
+  margin: 4px auto;
+  max-width: 38ch;
+  color: #fff0cd;
+  font: 500 clamp(12px,1.1vw,15px)/1.35 var(--sans);
+}
+.cw-first-pair .cw-lesson-card,
+.cw-first-pair.cw-pair-redraw ~ .action-bar .action-btn.discard:enabled,
+.cw-first-pair:not(.cw-pair-redraw) ~ .action-bar .action-btn.play:enabled {
+  outline: 2px solid #91efcd;
+  outline-offset: 2px;
+}
+
+@media (min-width: 761px) and (min-height: 501px), (min-width: 1051px) {
+  .cw-walkthrough[data-placement=inline] .cw-wt-card {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    padding: 7px 12px;
+    gap: 4px;
+  }
+  .cw-walkthrough[data-placement=inline] .cw-wt-close { display: none }
+  .cw-walkthrough[data-placement=inline] .cw-wt-actions { grid-area: 1 / 2 }
+  .cw-walkthrough[data-placement=inline] .cw-wt-copy { grid-column: 1 / -1 }
+}
+@media (max-height: 720px), (max-width: 480px) {
+  .cw-lesson-entry { gap: 8px; min-height: 42px; padding: 4px 9px; margin-bottom: 6px }
+  .cw-lesson-entry img { width: 26px; height: 34px }
+  .cw-lesson-entry strong { font-size: 15px }
+  .cw-lesson-entry small { font-size: 12px }
+  .felt .cast-prompt .cw-hand-tip,
+  .cw-first-pair .cast-prompt .practice-hint { margin: 2px auto; line-height: 1.2 }
+}
+@media (max-height: 700px) {
+  .cw-lesson-entry small { display: none }
+}
+@media (max-width: 480px) {
+  .felt.cw-first-pair .cast-zone { padding-inline: 5px 58px }
+}
+@media (orientation: landscape) and (max-width: 1050px) and (max-height: 500px) {
+  .game .felt .cast-prompt:has(.cw-hand-tip),
+  .game .cw-first-pair .cast-prompt:has(.practice-hint) {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin: 0;
+  }
+  .game .felt .cast-prompt:has(.cw-hand-tip) h3,
+  .game .cw-first-pair .cast-prompt:has(.practice-hint) h3 {
+    margin: 0;
+    font-size: 14px;
+  }
+  .game .felt .cast-prompt:has(.cw-hand-tip) .hand-base,
+  .game .felt .cast-prompt:has(.cw-hand-tip) .cast-hand-level,
+  .game .cw-first-pair .cast-hand-level { display: none }
+  .game .felt .cast-prompt :is(.practice-hint,.cw-hand-tip) { max-width: 46ch; margin: 0 }
+}
+
 .cw-walkthrough[data-placement="top"] {
   top: max(12px, env(safe-area-inset-top));
   bottom: auto;
@@ -331,10 +445,6 @@
     padding: 4px 66px 12px 8px;
   }
 
-  .cast-zone:has(> .cw-walkthrough[data-placement="inline"]:not([hidden])) .cast-prompt:has(.cast-ornament) {
-    display: none;
-  }
-
   .cw-walkthrough[data-placement="inline"] {
     position: static;
     grid-row: 2;
@@ -360,8 +470,7 @@
     min-height: 40px;
   }
 
-  .table-column:not(.has-selection):has(.cw-walkthrough[data-placement="inline"]:not([hidden])) #hand,
-  .table-column.has-selection:has(.cw-walkthrough[data-placement="inline"]:not([hidden])) .action-btn.play {
+  .table-column:not(.has-selection):has(.cw-walkthrough[data-placement="inline"][data-step="play"]) #hand {
     outline: 2px solid #f2cc7e;
     outline-offset: 3px;
     border-radius: 6px;

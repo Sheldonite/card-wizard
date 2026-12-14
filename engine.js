@@ -4,11 +4,15 @@
   const content = root.CWContent || (typeof require === "function" && require("./content.js"));
   const catalog = root.CWCatalog || (typeof require === "function" && require("./catalog.js"));
   const market = root.CWMarket || (typeof require === "function" && require("./market.js"));
+  const nightMarket = root.CWNightMarket || (typeof require === "function" && require("./night-market.js"));
   const jokerRules = root.CWJokerRules || (typeof require === "function" && require("./joker-rules.js"));
   const familiarUnlocks = root.CWFamiliarUnlocks || (typeof require === "function" && require("./familiar-unlocks.js"));
   const grimoire = root.CWGrimoire || (typeof require === "function" && require("./grimoire.js"));
   const ferryman = root.CWFerryman || (typeof require === "function" && require("./ferryman.js"));
+  const encounters = root.CWEncounters || (typeof require === "function" && require("./encounters.js"));
   const IOU = "ferryman-iou";
+  const chronicle = root.CWChronicle || (typeof require === "function" && require("./chronicle.js"));
+  const almanac = root.CWAlmanac || (typeof require === "function" && require("./almanac.js"));
   const initialFamiliars = Object.values(content.familiars).filter(f => !f.unlock).map(f => f.id);
   const HANDS = {};
   const hand = (name, chips, mult, chipStep, multStep, secret = false) => {
@@ -187,12 +191,15 @@
     // Only a challenge can prescribe a starting lineup.
     return [...(challenge?.rules?.starter ?? [])];
   }
+  // Dailies loan the same content to every profile. Omitting deck/stake gates
+  // lets the scheduled picks through without unlocking them in the campaign.
+  const dailyPool = () => ({familiars:Object.keys(content.familiars), vouchers:Object.keys(content.vouchers)});
   function newRun(seed, deckId = "arcane", options = {}) {
     if (typeof options === "string") options = {stakeId:options};
     const explicitSeed = String(seed ?? "").trim();
     const unique = Date.now().toString(36) + Math.random().toString(36).slice(2);
     const token = explicitSeed || unique.slice(0,12).toUpperCase();
-    const {unlocked} = options;
+    const unlocked = options.dailyKey || options.sideSlot === "weekly" ? dailyPool() : options.unlocked;
     const allowed = (key,id) => !unlocked?.[key] || unlocked[key].includes(id);
     const challengeId = CHALLENGES[options.challengeId] && allowed("challenges",options.challengeId) ? options.challengeId : null;
     const challenge = CHALLENGES[challengeId];
@@ -207,7 +214,8 @@
       phase:"select", ante:1, blind:0, round:1, bossId:null, tags:[], regularBosses:[], finalBosses:[],
       runId:unique, seeded:Boolean(explicitSeed), victory:false,
       ...(options.grimoireMode && {grimoireMode:true}),
-      ...(options.dailyKey && {dailyKey:options.dailyKey}),
+      ...(options.dailyKey ? {dailyKey:options.dailyKey, sideSlot:options.grimoireMode ? "grimoire-daily" : "daily"}
+        : options.sideSlot ? {sideSlot:options.sideSlot} : {}),
       money:rules.money, earnedBonus:0, freeReroll:false, rerolls:0, shopsVisited:0, shopOfferCount:2,
       deck:[], hand:[], draw:[], discardPile:[], nextId:1, familiars:[...rules.starter],
       consumables:[...(rules.startingConsumables || [])], vouchers:[...(rules.startingVouchers || [])],
@@ -238,6 +246,7 @@
   }
   function restore(s) {
     if (!s || !DECKS[s.deckId] || !Array.isArray(s.deck) || !BOSSES[s.bossId]) return null;
+    if (s.dailyKey || s.sideSlot === "weekly") s.unlocks = dailyPool();
     if (s.tags?.length === 2 && s.blind < 2 && tagFamily(s.tags[0]) === tagFamily(s.tags[1])) {
       const pool = shuffle({rng:hash(s.seed + ":" + s.ante)},Object.keys(TAGS));
       s.tags[1] = differentReward(s.tags[0],pool);
@@ -549,6 +558,23 @@
   const crownRanks = s => ownsPrismatic(s,"hollow_crown") ? new Set(s.deck.map(jokerRules.rankOf)) : null;
   const classify = (s,cards,below,four = hasJoker(s,"Four Fingers"),smeared = hasJoker(s,"Smeared Joker")) =>
     evaluate(cards,hasJoker(s,"Shortcut"),four,smeared,c=>!debuffed(s,c),crownRanks(s),below);
+  // Probe hand shapes without starting a score pass or advancing the RNG.
+  // A sleeping Wick leaves its slot occupied, even when that slot is silenced.
+  function scoringView(s) {
+    return ownsPrismatic(s,"witchlight_wick") && s.ferryman.wickStage === "asleep"
+      ? {...s,familiars:s.familiars.map(ref=>ref===s.ferryman.wickRef ? null : ref)} : s;
+  }
+  function drawRules(s) {
+    s = scoringView(s);
+    const four = hasJoker(s,"Four Fingers"), smeared = hasJoker(s,"Smeared Joker");
+    const gap = hasJoker(s,"Shortcut"), ranks = crownRanks(s);
+    const wild = c=>c.enhancement === "wild" && !debuffed(s,c);
+    return {
+      required:four ? 4 : 5, smeared, wild,
+      suited:(card,suit)=>suitMatch(card,suit,smeared,wild(card)),
+      straight:cards=>evaluate(cards,gap,four,smeared,wild,ranks).contains.Straight
+    };
+  }
   function riverStrength(hand) {
     const ranks = hand.scoring.filter(c=>c.enhancement !== "stone").map(c=>c.rank);
     const groups = new Map();
@@ -705,9 +731,9 @@
     if (s.pack?.hand) s.pack.hand = s.pack.hand.filter(c=>!ids.has(c.id));
     dispatch(s,"destroyed",{cards:destroyed});
   }
-  function duplicateFamiliar(s) {
+  function duplicateFamiliar(s,source) {
     if (!s.familiars.length || s.familiars.length >= capacity(s).familiars) return;
-    const source = choose(s,s.familiars);
+    source ??= choose(s,s.familiars);
     const {id,edition,sticker} = market.splitVariant(source);
     const copy = uniqueRef(s,market.withVariant(id,edition === "negative" ? null : edition,sticker));
     s.familiars.push(copy);
@@ -947,41 +973,57 @@
     // The preview runs the very same turn on an isolated state.
     return scoreHand(structuredClone({...s,lastScore:null}),ids);
   }
-  function selectionWarning(s, selectedIds) {
-    if (!s || s.phase !== "play" || !selectedIds?.length) return null;
+  // One set of zero-score rules for the selection, the roost and the score.
+  function blockReason(s,cards,name) {
     const guard = boss(s);
     if (!guard) return null;
+    const zero = reason=>guard.name+" · "+reason+" (scores 0)";
+    if (s.bossId === "lock" && cards.length !== 5) return zero("Play exactly 5 cards");
+    if (guard.rule === "capCards" && cards.length > guard.value) return zero("Play at most "+guard.value+" cards");
+    if (guard.rule === "minCards" && cards.length < guard.value) return zero("Play at least "+guard.value+" cards");
+    if (s.bossId === "mirror" && s.lastType === name) return zero("Cannot repeat "+name);
+    if (guard.rule === "uniqueHands" && (s.handCounts?.[name] || 0) >= guard.value)
+      return zero(name+" already scored "+guard.value+"× this blind");
+    return null;
+  }
+  function scoreRuling(s,scored) {
+    const guard = boss(s);
+    if (!guard) return null;
+    const note = text=>guard.name+" · "+text;
+    const names = cards=>cards.map(cardLabel).join(" ");
+    const muted = scored.filter(c=>debuffed(s,c));
+    if (muted.length) return note("No card Chips or effects from "+names(muted));
+    const first = scored.slice(0,guard.value);
+    switch (guard.rule) {
+      case "noCardChips": {
+        const ranks = first.filter(c=>c.enhancement !== "stone");
+        if (ranks.length) return note("No rank Chips from "+names(ranks));
+        break;
+      }
+      case "noEnhancements": {
+        const affected = first.filter(c=>c.enhancement);
+        if (affected.length) return note("Enhancements off for "+names(affected));
+        break;
+      }
+      case "firstHand": if (!s.playedCount) return note("Opening hand earns half Chips"); break;
+      case "slowStart": if (s.playedCount < 2) return note("Lose up to "+guard.value+" Chips"); break;
+      case "halveChips": return note("Keep "+Math.round(guard.value*100)+"% of Chips");
+      case "halveMult": return note("Keep "+Math.round(guard.value*100)+"% of Mult");
+      case "noJokers": {
+        const silent = s.familiars.slice(0,guard.value).map(ref=>item(ref)?.name).filter(Boolean);
+        if (silent.length) return note("Silenced "+silent.join(" and "));
+        break;
+      }
+    }
+    return null;
+  }
+  function selectionWarning(s, selectedIds) {
+    if (!s || s.phase !== "play" || !selectedIds?.length || !boss(s)) return null;
+    s = scoringView(s);
     const cards = matching(selectedIds, 1, 5, s.hand);
     if (!cards) return null;
     const hand = classifyPlay(s,cards);
-    const scored = scoringCards(s,cards,hand);
-    if (s.bossId === "lock" && cards.length !== 5) {
-      return guard.name + ": Must play exactly 5 cards (scores 0)";
-    }
-    if (guard.rule === "capCards" && cards.length > guard.value) {
-      return guard.name + ": Play at most " + guard.value + " cards (scores 0)";
-    }
-    if (guard.rule === "minCards" && cards.length < guard.value) {
-      return guard.name + ": Must play at least " + guard.value + " cards (scores 0)";
-    }
-    if (s.bossId === "mirror" && s.lastType === hand.name) {
-      return guard.name + ": Cannot repeat " + hand.name + " twice in a row (scores 0)";
-    }
-    if (guard.rule === "uniqueHands" && (s.handCounts?.[hand.name] || 0) >= guard.value) {
-      return guard.name + ": " + hand.name + (guard.value === 1
-        ? " already played this blind (scores 0)"
-        : " already scored " + guard.value + "× this blind (scores 0)");
-    }
-    if (scored.length > 0 && scored.every(c => debuffed(s, c))) {
-      return guard.name + ": " + (scored.length === 1 ? "Scoring card is debuffed" : "All " + scored.length + " scoring cards are debuffed");
-    }
-    if (guard.rule === "noEnhancements" && scored.length > 0 && scored.every((c, i) => c.enhancement && i < guard.value)) {
-      return guard.name + ": All scoring card enhancements disabled";
-    }
-    if (guard.rule === "firstHand" && !s.playedCount) {
-      return guard.name + ": Opening hand earns half Chips";
-    }
-    return null;
+    return blockReason(s,cards,hand.name) || scoreRuling(s,scoringCards(s,cards,hand));
   }
   function matchingFamiliars(s, selectedIds) {
     if (!s || s.phase !== "play" || !selectedIds?.length || !Array.isArray(s.familiars)) return [];
@@ -999,13 +1041,7 @@
     const {name, contains, skippedRank} = hand;
     const scored = scoringCards(s,cards,hand);
     const guard = boss(s);
-    const previous = s.handCounts?.[name] || 0;
-    const blocked = Boolean(guard && ((s.bossId === "lock" && cards.length !== 5) ||
-      (s.bossId === "mirror" && s.lastType === name) ||
-      (guard.rule === "capCards" && cards.length > guard.value) ||
-      (guard.rule === "minCards" && cards.length < guard.value) ||
-      (guard.rule === "uniqueHands" && previous >= guard.value)));
-    if (blocked) {
+    if (blockReason(s,cards,name)) {
       return s.familiars.filter((ref, i) => activeFamiliar(s, i) && jokerOf(resolvedOwner(s, ref)) === "Matador");
     }
     const smeared = hasJoker(s, "Smeared Joker");
@@ -1285,6 +1321,10 @@
     for (let i = 0; i < s.familiars.length; i++) {
       const ref = s.familiars[i];
       if (!activeFamiliar(s, i)) continue;
+      if (encounters.familiarGift(s,s.jokerMemory?.[memoryKey(ref)])) {
+        matched.push(ref);
+        continue;
+      }
       const owner = resolvedOwner(s, ref);
       if (!owner) continue;
       const mem = s.jokerMemory?.[memoryKey(owner)] || {};
@@ -1320,12 +1360,10 @@
     const baseMult = HANDS[name].mult + (baseLevel-1)*HANDS[name].multStep;
     const scored = scoringCards(s,cards,hand);
     const guard = boss(s);
-    const previous = s.handCounts[name] || 0;
-    const blocked = !primaryName && guard && ((s.bossId === "lock" && cards.length !== 5) ||
-      (s.bossId === "mirror" && s.lastType === name) ||
-      (guard.rule === "capCards" && cards.length > guard.value) ||
-      (guard.rule === "minCards" && cards.length < guard.value) ||
-      (guard.rule === "uniqueHands" && previous >= guard.value));
+    const blocked = !primaryName && blockReason(s,cards,name);
+    // Keep the reason on the receipt. Slots, cards and even the boss can
+    // change between this decision and opening the Ledger.
+    const ruling = blocked || scoreRuling(s,scored);
     const active = scored.filter(c=>!debuffed(s,c));
     const choices = reflectionChoices(s,ids);
     const reflected = choices.includes(s.ferryman?.reflectionId) ? s.ferryman.reflectionId : choices[0];
@@ -1356,7 +1394,7 @@
         }
       }
       return {name,level:baseLevel,baseChips,baseMult,chips:0,mult:0,total:0,money,scoring:[],blocked:true,
-        steps,broken:[]};
+        steps,broken:[],ruling};
     }
     const balance = s.money;
     const pendingSteps = [];
@@ -1508,6 +1546,9 @@
         if (jokerOf(bOwner) === "Baseball Card") for (let i=0;i<wickTriggers(s,other);i++)
           apply({xmult:1.5},item(other).name,{event:"hand",familiarId:other,pass:0,...(bOwner!==other && {copiedFrom:bOwner})});
       }
+      const gift = encounters.familiarGift(s,s.jokerMemory[memoryKey(ref)]);
+      if (gift) for (let i=0;i<times;i++) apply(gift.effect,item(ref).name+" · "+gift.label,
+        {event:"hand",familiarId:ref,pass:0});
       if (finish && edition === "polychrome") for (let i=0;i<times;i++) apply(finish,finish.name,editionFact);
     }
     if (grimoire?.isActive(s)) {
@@ -1525,6 +1566,7 @@
         apply({xmult:covX.xmult},covX.labels?.join(" · ") || "Covenant II");
       }
     }
+    if (s.witchPact) apply(s.witchPact.effect,s.witchPact.title);
     if (s.rules.chipToMult) apply({mult:Math.min(8,Math.floor(chips/s.rules.chipToMult))},DECKS[s.deckId].name);
     if (guard) {
       const before = [chips,mult];
@@ -1543,7 +1585,8 @@
     const scoring = new Set(active.map(c=>c.id));
     if (echo) {
       const second = scorePass(s,ids,cards,echo,null,glassCandidates,name);
-      secondary = {name:second.name,chips:second.chips,mult:second.mult,total:second.total};
+      secondary = {name:second.name,chips:second.chips,mult:second.mult,total:second.total,
+        ...(second.ruling && second.ruling!==ruling && {ruling:second.ruling})};
       total += second.total;
       money += second.money;
       second.scoring.forEach(id=>scoring.add(id));
@@ -1555,6 +1598,7 @@
       destroyCards(s,broken);
     }
     return {name,level,baseChips,baseMult,chips,mult,total,money,scoring:[...scoring],suppressed,steps,
+      ...(ruling && {ruling}),...(s.blind === 2 && s.bossDisabled && {dispelled:BOSSES[s.bossId]?.name}),
       ...(crownSkips && {crownSkips}),...(secondary && {primaryTotal,secondary}),
       broken:cards.filter(c=>!s.deck.some(card=>card.id===c.id)).map(c=>c.id)};
     } finally {
@@ -1562,6 +1606,11 @@
     }
   }
 
+  function interestAt(s) {
+    const cap = 5 + power(s,"interestCap") + (grimoire?.isActive(s) ? (grimoire.interestCapBonus?.(s) || 0) : 0);
+    const unit = Math.max(2,5 - power(s,"interestDiscount"));
+    return s.rules.noInterest ? 0 : (1+jokerCount(s,"To the Moon")) * Math.min(Math.floor(Math.max(0,s.money) / unit),cap);
+  }
   function clearBlind(s,result,heldCards) {
     if (s.ferryman?.upgrade === "gleaming_undertow") {
       s.ferryman.undertow = Math.floor(Math.max(0,s.score - s.target) / 2);
@@ -1588,9 +1637,7 @@
     }
     dispatch(s,"cashBonus");
     const blind = blindInfo(s).reward;
-    const interestCap = 5 + power(s,"interestCap") + (grimoire?.isActive(s) ? (grimoire.interestCapBonus?.(s) || 0) : 0);
-    const interest = s.rules.noInterest ? 0 : (1+jokerCount(s,"To the Moon")) * Math.min(Math.floor(Math.max(0,s.money) / Math.max(2,5 - power(s,"interestDiscount"))),
-      interestCap);
+    const interest = interestAt(s);
     for (const ref of s.familiars) {
       if (market.splitVariant(ref).sticker === "perishable") {
         const memory = memoryOf(s,ref);
@@ -1609,6 +1656,9 @@
   function play(s,ids) {
     const used = s.phase === "play" && matching(ids,1,5,s.hand);
     if (!used) return null;
+    // Capture before scoring can advance the RNG, destroy cards or spend a
+    // modifier. Keep only the losing decision, never a chain of past hands.
+    const before = s.playtest ? null : structuredClone({...s,lastScore:null,defeatSnapshot:undefined});
     familiarUnlocks.played(s,used,c=>isFace(s,c) && !debuffed(s,c),
       c=>suitMatch(c,"C",hasJoker(s,"Smeared Joker"),!debuffed(s,c)));
     const result = scoreHand(s,ids);
@@ -1657,6 +1707,9 @@
     if (s.phase === "lost" || s.phase === "obol" || (s.phase === "payout" && s.blind === 2 && s.ante === s.rules.anteLimit)) {
       result.finalCards = used.map(({rank,suit,enhancement,edition,seal,tallyChips}) => ({rank,suit,enhancement,edition,seal,tallyChips}));
     }
+    if (before && (s.phase === "lost" || s.phase === "obol")) s.defeatSnapshot = before;
+    chronicle?.onPlay(s,result,used);
+    if (s.sideSlot === "weekly" && !s.playtest) almanac?.markGoal(s);
     return result;
   }
   function redeemObol(s,id) {
@@ -1664,6 +1717,7 @@
     const fare = s.hand.find(card=>card.id === id);
     if (!fare) return false;
     s.ferryman.obolSpent = true;
+    delete s.defeatSnapshot;
     s.phase = "play";
     s.hands = 1;
     destroyCards(s,[fare]);
@@ -1682,6 +1736,7 @@
     if (payDebt && (!s.ferryman?.iouHeld || ids.length > 5 || new Set(ids).size !== ids.length)) return false;
     const cards = payDebt ? matching(ids.filter(id=>id !== IOU),0,4,s.hand) : matching(ids,1,5,s.hand);
     if (!cards) return false;
+    const before = !s.playtest && cards.length === s.hand.length ? structuredClone({...s,lastScore:null}) : null;
     if (payDebt) delete s.ferryman.iouHeld;
     s.discards -= Math.min(s.discards,!s.discardCount && bossValue(s,"firstDiscard") || 1);
     s.money -= Math.min(Math.max(0,s.money),bossValue(s,"taxDiscard"));
@@ -1704,7 +1759,13 @@
     s.discardPile.push(...cards.filter(c=>s.deck.some(card=>card.id === c.id)));
     s.hand = s.hand.filter(c=>!ids.includes(c.id));
     refill(s);
-    if (noPlayableCards(s)) s.phase = "lost";
+    if (noPlayableCards(s)) {
+      s.phase = "lost";
+      if (before) {
+        s.defeatSnapshot = before;
+        s.defeatAction = "discard";
+      }
+    }
     return true;
   }
   const countNegative = refs => refs.reduce((n,ref)=>n + Number(market.splitVariant(ref).edition === "negative"),0);
@@ -1787,6 +1848,10 @@
         "Marble Joker":{stat:"stone",value:s.deck.filter(card=>card.enhancement === "stone").length}
       };
       if (liveCharges[key]) def = {...def,charge:liveCharges[key]};
+      const gift = encounters.familiarGift(s,memory);
+      if (gift) def = {...def,name:memory.chimera ? def.name + " Chimera" : def.name,
+        description:def.description+" "+gift.text,
+        ...(!def.stackAmount && {stackAmount:"+"+gift.effect.chips,stackStat:"chips"})};
       if (bossSilences(s,index)) {
         def = {...def,bossMuted:true,description:"Silenced by " + boss(s).name + ". " + def.description};
       }
@@ -1878,6 +1943,11 @@
   }
   const marketApi = {hasJoker,random,choose,shuffle,hash,has,power,randomFamiliar,spellPool,item,drawPackHand,
     suits:SUITS,packs:content.packs,vouchers:content.vouchers};
+  const nightApi = {...marketApi,docked:ferryman.docked,variant:market.variant};
+  const visitApi = {hash,random,choose,shuffle,item,ownedItem,capacity,hands:HANDS,baseId,memoryOf,
+    removeFamiliar,duplicateFamiliar,acquire,mostPlayed};
+  const encounterChoices = s => encounters.choices(s,visitApi);
+  const resolveEncounter = (s,key) => encounters.resolve(s,key,visitApi);
   function stock(s) {
     return market.stock(s,marketApi);
   }
@@ -1900,6 +1970,8 @@
     s.shopsVisited++;
     ferryman.onArrival(s,marketApi);
     dispatch(s,"shop");
+    encounters.onArrival(s,visitApi);
+    nightMarket.arrive(s,nightApi);
   }
   function cashOut(s) {
     if (s.phase !== "payout") return false;
@@ -1920,6 +1992,8 @@
   }
   function leaveShop(s) {
     if (s.phase !== "shop" || s.pack) return false;
+    if (s.encounter) resolveEncounter(s,"pass");
+    delete s.marketNight;
     dispatch(s,"leaveShop");
     s.freeReroll = false;
     s.round++;
@@ -1946,9 +2020,60 @@
     if (cost > 0 && s.money < 0 && s.money < before) emitCreditDebt(s,"reroll",before,s.money);
     s.offers.fill(null,0,s.shopOfferCount);
     s.offers.splice(0,s.shopOfferCount,...stock(s));
+    s.stockRevision=(s.stockRevision||0)+1;
+    nightMarket.restock(s,nightApi);
     const firstShopReroll = !s.shopRerolled;
     s.shopRerolled = true;
     dispatch(s,"reroll",{firstShopReroll});
+    return true;
+  }
+  // Simulating checkout on a private copy also handles the next ante's boss,
+  // whose identity depends on the RNG and leave-shop effects such as Perkeo.
+  function shopForecast(s) {
+    const projection = structuredClone(s);
+    if (!leaveShop(projection)) return null;
+    if (hasJoker(projection,"Chicot")) projection.bossDisabled = true;
+    const estimate = shopQuote(s,0);
+    return {next:blindInfo(projection),boss:blindInfo(projection,2),ante:projection.ante,
+      interest:estimate.before,disabled:estimate.disabled};
+  }
+  // Hold unknown hand income and future spending at zero. Subtract fixed rent.
+  // Project the very next boss's silences before evaluating the payout formula.
+  function shopQuote(s,cost,def) {
+    const estimate = (familiars,vouchers,money)=>{
+      const run = {...s,familiars,vouchers,phase:"select",blind:(s.blind+1)%3};
+      if (hasJoker(run,"Chicot")) run.bossDisabled = true;
+      run.phase = "play";
+      const rent = familiars.filter(ref=>market.splitVariant(ref).sticker === "rental").length*3;
+      run.money = money-rent;
+      return {interest:interestAt(run),rent};
+    };
+    const balance = s.money-cost;
+    const before = estimate(s.familiars,s.vouchers,s.money);
+    const after = estimate(def?.kind === "familiar" ? [...s.familiars,def.id] : s.familiars,
+      def?.kind === "voucher" ? [...s.vouchers,def.id] : s.vouchers,balance);
+    return {balance,before:before.interest,after:after.interest,beforeRent:before.rent,rent:after.rent,
+      disabled:Boolean(s.rules.noInterest)};
+  }
+  function tradeChoices(s) {
+    if (s.phase !== "shop" || s.pack || s.marketNight?.kind !== "familiar" || s.marketNight.traded ||
+        s.encounter || ferryman.docked(s) || s.rules.noFamiliars || item(s.offers[0])?.kind !== "familiar") return [];
+    const offered = item(s.offers[0]);
+    return s.familiars.filter((ref,index)=>{
+      if (!canSell(s,"familiars",index) || baseId(ref) === baseId(offered.id)) return false;
+      const without = {...s,familiars:s.familiars.filter((other,i)=>i!==index)};
+      if (!space(without,offered)) return false;
+      return funds(without) >= Math.min(0,funds(s));
+    });
+  }
+  function tradeFamiliar(s,ref,wanted) {
+    if (s.offers[0] !== wanted || !tradeChoices(s).includes(ref)) return false;
+    // A swap is neither a sale nor a purchase. Keep the usual acquisition
+    // rules for editions, discovery and the receiving Familiar's instance.
+    removeFamiliar(s,ref);
+    acquire(s,wanted);
+    s.offers[0] = null;
+    s.marketNight.traded = true;
     return true;
   }
   function space(s,def) {
@@ -2316,8 +2441,9 @@
   }
 
   const api = {HANDS,DECKS,STAKES,CHALLENGES,SUITS,BOSSES,TAGS,startingFamiliars,newRun,restore,blindInfo,handSize,startBlind,skipBlind,debuffed,
-    evaluateRunHand:classify,
+    evaluateRunHand:classify,drawRules,
     buyFerryman,borrowChoices,borrowTomorrow,IOU,redeemObol,declineObol,
+    encounterChoices,resolveEncounter,shopForecast,shopQuote,tradeChoices,tradeFamiliar,
     callGem,snuffWick,wickChoices,reflectCard,reflectionChoices,
     resolvedOwner,evaluate,preview,matchingFamiliars,selectionWarning,play,discard,cashOut,endless,leaveShop,item,ownedItem,price,sellPrice,rerollPrice,reroll,drainFamiliarEvents,
     capacity,funds,affordable,canBuy,buy,lanternPack,canBuyLanternCard,buyLanternCard,canBuyAndUse,buyAndUse,canPick,pick,closePack,claimRewardPack,canSell,sell,sellConsumable,reorder,

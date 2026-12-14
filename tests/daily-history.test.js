@@ -7,6 +7,7 @@ const game = require('../engine');
 const catalog = require('../catalog');
 const { CWDaily, CWRunHistory } = require('../daily-run');
 const CWWalkthrough = require('../walkthrough');
+require('../tactical-hud');
 
 function mockStorage() {
   const map = new Map();
@@ -595,20 +596,21 @@ test('CWWalkthrough progresses through play -> shop -> reorder, persists state, 
   assert.equal(wt.getState().completed.play, true);
 
   // Step 2 shows in Moonlit Market shop
-  const shopRun = makeRun({ phase: 'shop', familiars: ['merlin'], stats: { handsPlayed: 3, purchases: 0 } });
+  const shopRun = makeRun({ phase: 'shop', money: 10, offers: ['merlin', 'familiar_egg'],
+    familiars: ['wisp_weaver'], stats: { handsPlayed: 3, purchases: 0 } });
   assert.equal(wt.sync({ page: 'shop', run: shopRun }), 'shop');
 
-  // Step 2 auto-completes on bought; with 2 familiars, transitions immediately to Step 3 (reorder)!
-  shopRun.familiars.push('paper_king');
-  shopRun.stats.purchases = 1;
+  // Merlin adds Mult after Wisp Weaver's multiplier, so there is an actionable order tip.
+  assert.ok(game.buy(shopRun, 0));
   assert.equal(wt.onAction('bought'), 'reorder');
   assert.equal(wt.getState().completed.shop, true);
 
-  // Step 3 also shows on table while owning 2+ familiars until reordered
-  const tableRun = makeRun({ phase: 'play', familiars: ['merlin', 'paper_king'], stats: { handsPlayed: 4, purchases: 1 } });
+  // Step 3 also shows on the table while this order can improve.
+  const tableRun = makeRun({ phase: 'play', familiars: [...shopRun.familiars], stats: { handsPlayed: 4, purchases: 1 } });
   assert.equal(wt.sync({ page: '', run: tableRun }), 'reorder');
 
   // Reordering completes Step 3 and finishes walkthrough
+  assert.ok(game.reorder(tableRun, 1, 0));
   assert.equal(wt.onAction('reordered'), null);
   assert.equal(wt.isActive(), false);
 
@@ -624,6 +626,7 @@ test('CWWalkthrough progresses through play -> shop -> reorder, persists state, 
   assert.equal(reloaded.isActive(), true);
   assert.equal(reloaded.sync({ page: '', run: tableRun }), 'play');
   // Playing another hand completes Step 1 again
+  assert.ok(game.reorder(tableRun, 1, 0));
   tableRun.stats.handsPlayed = 5;
   assert.equal(reloaded.sync({ page: '', run: tableRun }), 'reorder');
 

@@ -16,6 +16,26 @@ function blind(upgrade, handRanks, drawRanks, tableRanks = []) {
 }
 const outs = (run,kind) => matrix.computeOdds(run,run.hand.map(c=>c.id)).outs.find(out=>out.kind===kind);
 
+test("Flush completion counts both required cards, including an IOU inside the five draws",()=>{
+  const run=game.newRun("CW-AUDIT-0");
+  game.startBlind(run);
+  const ids=run.hand.filter(c=>c.suit==="C" && [3,7,14].includes(c.rank)).map(c=>c.id);
+  const flush=()=>matrix.computeOdds(run,ids).outs.find(o=>o.kind==="flush");
+  assert.equal(flush().needed,2);
+  assert.equal(flush().pct1,0);
+  assert.equal(flush().pct5,31.7);
+  assert.match(flush().label,/need 2/);
+  run.ferryman={upgrade:"borrowed_tomorrows",iouIndex:run.draw.length-3};
+  assert.ok(Math.abs(flush().prob5 - (1 - (46376 + 10*5984)/135751)) < 1e-12);
+});
+
+test("short piles, either side of certainty, and no replacement",()=>{
+  assert.equal(matrix.hypergeoAtLeast(3,2,5,2),1);
+  assert.equal(matrix.hypergeoAtLeast(3,1,5,2),0);
+  assert.equal(matrix.hypergeoAtLeast(4,2,3,2),0.5);
+  assert.equal(matrix.hypergeoAtLeast(0,0,0,1),0);
+});
+
 test("Hollow Crown outs combine one free skip, absent ranks and four-card Straight rules", () => {
   const run = blind("hollow_crown",[5,6,7,9],[4,10,12],[11]);
   assert.deepEqual(outs(run,"straight").neededRanks,[4,10,11]);

@@ -592,9 +592,13 @@
     const headerHtml = opts?.showHeader === false
       ? ""
       : '<header class="cw-ledger-head">' + headTitle + headScore + "</header>";
+    const reason = lastScore.ruling || (lastScore.dispelled && lastScore.dispelled+" was dispelled. Its rule did not apply.");
+    const secondary = lastScore.secondary?.ruling && lastScore.secondary.name+" · "+lastScore.secondary.ruling;
+    const ruling = [reason,secondary].filter(Boolean).map(text =>
+      '<p class="cw-ledger-ruling'+(lastScore.dispelled?' is-dispelled':'')+'">'+esc(text)+'</p>').join('');
 
     return '<section class="cw-score-ledger' + (summary.blocked ? " is-blocked" : "") + (compact ? " is-compact" : "") + '" aria-label="Last-hand score ledger">' +
-      headerHtml + peakCallout +
+      headerHtml + ruling + peakCallout +
       '<ol class="cw-ledger-list">' + rows + "</ol>" +
       moreNote +
     "</section>";
@@ -1064,10 +1068,11 @@
     const stakeName = stakes[r.stakeId]?.name || titleCaseId(r.stakeId || "ember");
 
     const modeTags = [];
-    const dailyKey = r.dailyKey || (/^DAILY-(\d{4})(\d{2})(\d{2})$/i.test(String(r.seed || ""))
+    const dailyKey = r.dailyKey || (!Object.hasOwn(r,"seeded") && /^DAILY-(\d{4})(\d{2})(\d{2})$/i.test(String(r.seed || ""))
       ? String(r.seed).replace(/^DAILY-(\d{4})(\d{2})(\d{2})$/i, "$1-$2-$3")
       : null);
     if (dailyKey) modeTags.push("Daily " + dailyKey);
+    if (r.sideSlot === "weekly") modeTags.push("Weekly");
     if (r.challengeId) {
       const chName = challenges[r.challengeId]?.name;
       modeTags.push(chName ? "Challenge · " + chName : "Challenge");

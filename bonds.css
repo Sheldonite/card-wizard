@@ -1,0 +1,28 @@
+/* Matching gold halos leave the edition border, level and order hints exposed. */
+.familiar-tarot > .bond-halo {
+  position:absolute; z-index:4; inset:5% 23% auto; height:12%;
+  border:1px solid #ffe494; border-radius:50%; pointer-events:none;
+  color:#fff9d8; text-align:center; font:normal 16cqw/.6 Georgia,serif;
+  text-shadow:0 1px 3px #69352e; box-shadow:0 0 5px #f7b84a, inset 0 0 3px #f7b84a;
+}
+.cw-box.bond-record {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;
+  gap:10px; margin-top:10px; background:linear-gradient(125deg,#412b47,#32233a);
+}
+.bond-record div {flex:1 1 180px}
+.bond-record small {display:block; line-height:1.5; margin-top:3px}
+.bond-record strong {color:var(--cw-gold)}
+.journal-page .bond-card {display:flex; flex-direction:column; gap:.35em; position:relative}
+.journal-page .bond-card.collected {border-color:#d2a565; background:linear-gradient(125deg,#593643,#3c2946 80%)}
+.bond-card .bond-art {display:flex; align-items:center; gap:3px; margin-bottom:4px}
+.bond-art img {width:20%; aspect-ratio:1; object-fit:contain; image-rendering:pixelated; filter:drop-shadow(0 4px 3px #160f21)}
+.bond-art span {margin-left:auto; color:var(--j-muted); font-size:12px; text-align:right}
+.collected .bond-art span {color:var(--j-green)}
+.bond-card strong {color:var(--j-gold); font:700 18px/1.25 var(--pixel)}
+.bond-card small {color:var(--j-muted); font-size:13px}
+.journal-page .bond-card p {margin:0; line-height:1.4; font-size:14px}
+body.high-contrast .journal-page .bond-card {border-color:white; background:black}
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.still) .bond-halo {animation:bond-light 2s ease-in-out infinite alternate}
+}
+@keyframes bond-light {to {transform:translateY(-10%); filter:brightness(1.2) drop-shadow(0 1px 3px #ffe4a2)}}

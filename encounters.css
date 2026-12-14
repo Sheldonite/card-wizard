@@ -1,0 +1,89 @@
+/* An optional stop at the market. Keep the shop's normal controls in place. */
+.cw-backdrop .visitor-note,
+.cw-backdrop .visitor-option,
+.visitor-intro {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  width: 100%;
+  padding: 11px 15px;
+  border: 1px solid #886d92;
+  border-radius: 10px;
+  color: var(--cw-ink);
+  text-align: left;
+  background: radial-gradient(ellipse at 10% 0, #70447866, transparent 70%), #2e253e;
+  box-shadow: inset 0 1px #f3d7fe0c, 0 2px 3px #100b1760;
+}
+.cw-backdrop .visitor-note {
+  border-color: #b59362;
+  margin: 0 0 12px;
+  padding-block: 8px;
+}
+.visitor-note img,
+.visitor-option img,
+.visitor-intro img {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 4px #10091988);
+}
+.visitor-note span,
+.visitor-option span,
+.visitor-intro div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.visitor-note strong,
+.visitor-intro p {
+  margin: 0;
+  color: #ffe3ac;
+  font: bold 19px/1.2 Georgia, serif;
+}
+.visitor-note small,
+.visitor-option small {
+  display: block;
+  color: #ded5e3;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.visitor-note b { color: var(--cw-gold); white-space: nowrap; }
+.cw-backdrop .visitor-note.is-claimed { border-color: #578f8a; background: #21343c; }
+.visitor-note.is-claimed strong { color: var(--cw-teal); }
+.visitor-intro { padding: 16px; }
+.visitor-intro img { width: 72px; height: 72px; }
+.visitor-intro p { margin-bottom: 6px; font-style: italic; }
+.visitor-hint, .visitor-keep { color: var(--cw-teal); font-size: 13px; margin: 8px 0 10px; }
+.visitor-keep { font-weight: bold; }
+.visitor-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 8px;
+}
+.cw-backdrop .visitor-option {
+  min-height: 62px;
+  background: #312a42;
+  border-color: #69577e;
+}
+.visitor-option strong { color: var(--cw-gold); }
+.visitor-option b { color: var(--cw-purple); font-size: 24px; }
+.cw-backdrop .visitor-option:disabled { cursor: default; opacity: .7; }
+.cw-backdrop button:is(.visitor-note, .visitor-option):is(:hover:enabled, :focus-visible) {
+  background-color: #493751;
+  border-color: var(--cw-gold);
+}
+.cw-backdrop button:is(.visitor-note, .visitor-option):focus-visible {
+  outline: 2px solid var(--cw-teal);
+  outline-offset: 2px;
+}
+.cw-dialog[data-page="encounter"] .cw-btn { min-height: 44px; }
+@media (max-width: 540px), (max-height: 480px) {
+  .cw-backdrop .visitor-note, .cw-backdrop .visitor-option, .visitor-intro {
+    gap: 8px;
+    padding: 9px;
+  }
+  .visitor-note img, .visitor-option img, .visitor-intro img { width: 38px; height: 38px; }
+  .visitor-note strong, .visitor-intro p { font-size: 16px; }
+  .cw-dialog[data-page="encounter"] .cw-footer { padding: 8px; gap: 6px; }
+  .cw-dialog[data-page="encounter"] .cw-btn { flex: 1; padding: 5px; }
+}

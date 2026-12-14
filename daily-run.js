@@ -482,13 +482,19 @@
     return getDailyStatus(key, storage);
   }
 
-  function createDailyTracker(storage = browserStorage()) {
+  function createDailyTracker(storage = browserStorage(), profileId = "apprentice") {
+    // Keep the original storage key for the original profile and its streaks.
+    // Extra profiles get independent attempts, personal bests and streaks.
+    const scoped = storage && safeKey(profileId) && profileId !== "apprentice" ? {
+      getItem: key => storage.getItem(key + "." + profileId),
+      setItem: (key, value) => storage.setItem(key + "." + profileId, value)
+    } : storage;
     return {
       getDailyStatus(dateKey) {
-        return getDailyStatus(dateKey, storage);
+        return getDailyStatus(dateKey, scoped);
       },
       recordDailyRun(run, dateKey) {
-        return recordDailyRun(run, dateKey, storage);
+        return recordDailyRun(run, dateKey, scoped);
       }
     };
   }
@@ -507,19 +513,26 @@
     return "✦".repeat(cleared) + failedSlot + "✧".repeat(remaining);
   }
 
+  // Old exported cards only carried a seed. Live runs explicitly distinguish
+  // a manually entered seed from a scheduled Daily, even with identical text.
+  function scheduledDay(run) {
+    if (run.dailyKey) return String(run.dailyKey);
+    return Object.hasOwn(run,"seeded") || Object.hasOwn(run,"dailyKey") ? null : extractDailyKeyFromSeed(run.seed);
+  }
   function formatShareCard(run, options = {}) {
     const r = run || {};
     const decks = mergeDecks({ decks: options.decks });
     const stakes = mergeStakes({ stakes: options.stakes });
 
-    const dailyKey = r.dailyKey || extractDailyKeyFromSeed(r.seed);
-    const isGrimoire = Boolean(r.grimoireMode || isGrimoireDailySeed(r.seed));
+    const dailyKey = scheduledDay(r);
+    const isGrimoire = Boolean(r.grimoireMode || (dailyKey && isGrimoireDailySeed(r.seed)));
     const won = Boolean(r.won ?? r.victory ?? r.phase === "won");
     const anteLimit = Math.max(1, Number(r.rules?.anteLimit) || 8);
     const ante = Math.max(1, Number(r.ante) || 1);
     const round = Math.max(1, Number(r.round) || 1);
 
     const modeTags = [];
+    if (r.sideSlot === "weekly") modeTags.push("Weekly");
     if (dailyKey) {
       modeTags.push(`Daily ${dailyKey}`);
     } else if (r.challengeId) {
@@ -643,10 +656,8 @@
     const bestScore = Math.max(0, Number(run.stats?.bestScore ?? run.bestScore ?? run.score ?? 0) || 0);
     const bestHand = String(run.stats?.bestHand ?? run.bestHand ?? run.lastScore?.name ?? "");
     const seed = run.seed != null ? String(run.seed) : "";
-    const dailyKey = run.dailyKey
-      ? String(run.dailyKey)
-      : extractDailyKeyFromSeed(seed);
-    const grimoireMode = Boolean(run.grimoireMode || isGrimoireDailySeed(seed));
+    const dailyKey = scheduledDay(run);
+    const grimoireMode = Boolean(run.grimoireMode || (dailyKey && isGrimoireDailySeed(seed)));
     const familiars = (Array.isArray(run.familiars) ? run.familiars : [])
       .map(ref => resolveItemName(ref, opts.itemName))
       .filter(Boolean);
@@ -727,10 +738,11 @@
       const stakeName = stakes[entry.stakeId]?.name || titleCaseId(entry.stakeId || "ember");
       const outcomeClass = entry.won ? "cw-history-won" : "cw-history-lost";
       const outcomeLabel = entry.won ? "✓ Won" : "✕ Lost";
-      const isGrimoire = Boolean(entry.grimoireMode || isGrimoireDailySeed(entry.seed));
+      const isGrimoire = Boolean(entry.grimoireMode || (entry.dailyKey && isGrimoireDailySeed(entry.seed)));
 
       const badges = [];
       if (entry.dailyKey) badges.push({ label: "Daily " + entry.dailyKey, cls: "cw-history-tag" });
+      if (entry.challengeId && /^CW1-\d{8}$/.test(entry.seed)) badges.push({label:"Weekly · " + entry.seed, cls:"cw-history-tag"});
       if (isGrimoire) badges.push({ label: "Grimoire", cls: "cw-history-tag cw-history-tag-grimoire" });
       const badgeHTML = badges.length
         ? ' <span class="cw-history-tags">' + badges.map(b => '<span class="' + b.cls + '">' + esc(b.label) + "</span>").join("") + "</span>"
@@ -767,7 +779,7 @@
           '<small class="career-clears">' + esc(metaParts.join(" · ")) + "</small>" +
           famHTML +
         "</div>" +
-        '<span class="cw-history-actions">' + replayButton + "</span>" +
+        '<span class="cw-history-actions"' + (entry.dailyKey ? ' data-daily="'+esc(entry.dailyKey)+'"' : '') + '>' + replayButton + "</span>" +
       "</div>";
     }).join("");
   }
@@ -795,6 +807,7 @@
     todayKey,
     dailyConfig,
     grimoireDailyConfig,
+    extractDailyKeyFromSeed,
     getDailyStatus,
     recordDailyRun,
     formatShareCard,

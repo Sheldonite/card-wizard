@@ -100,6 +100,7 @@
   function read(key) {try{return JSON.parse(localStorage.getItem(key));}catch{return null;}}
   function store(key,value) {try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{return false;}}
   const profileStore=CWProgress.createStore();
+  let mastery=profileStore.getMastery();
   function applyCardStyle(){
     cardStyle=profileStore.getEquippedCardStyle();
     cardSet=profileStore.getEquippedCardSet();
@@ -239,6 +240,12 @@
       return;
     }
     const saved=hasRun && profileStore.saveRun(run);
+    if (hasRun && CWChronicle.career(run)) {
+      const next=profileStore.getMastery();
+      const award=CWMastery.milestone(mastery,next);
+      if (award) unlockQueue.push(award);
+      mastery=next;
+    }
     announceUnlocks();
     $('save-note').innerHTML='<i data-icon="check">'+icon('check')+'</i>'+
       (saved?'Run saved':hasRun?'Playing this session':'Choose a run');
@@ -362,13 +369,15 @@
       const type=window.CWContent.cardType(it);
       const familiar=type==='familiar';
       const familyLabel=familiar ? it.rarity+' Familiar' : type==='pack' ? 'Booster' : type;
-      const label=familyLabel+' '+it.name+subtitle+': '+it.description;
+      const halo=familiar && window.CWBonds?.evolved(run,ids[i]);
+      const gilded=familiar && mastery.familiars.includes(it.baseId || it.id);
+      const label=familyLabel+' '+it.name+subtitle+': '+it.description+(halo?' Evolved bond.':'')+(gilded?' Gilded portrait.':'');
       const badge=marks.length?'<small class="item-mark" aria-hidden="true">'+esc(marks[0].charAt(0))+'</small>':'';
       const stack=it.stackAmount?'<small class="familiar-stack stat-'+(it.stackStat==='chips'?'chips':'mult')+'" aria-hidden="true">'+esc(it.stackAmount)+'</small>':'';
       const frame=window.CWFamiliarFrames;
-      const tarotClass=familiar?' familiar-tarot':'';
+      const tarotClass=familiar?' familiar-tarot'+(gilded?' master-portrait':''):'';
       const portrait='<img'+(familiar?' class="familiar-tarot-portrait"':'')+' src="'+esc(CWContent.portrait(it.art))+'" alt="">';
-      const trim=familiar ? frame.tarotOrnament(it) : '';
+      const trim=familiar ? frame.tarotOrnament(it)+(halo?'<i class="bond-halo" aria-hidden="true">✦</i>':'') : '';
       const name='<b'+(familiar?' class="familiar-tarot-name"':'')+'>'+esc(it.name)+'</b>';
       const card='<button type="button" class="item-slot item-card'+tarotClass+'"'+(frame?.attribute(it) || '')+' data-family="'+type+'" data-item="'+esc(ids[i])+'" aria-expanded="false" data-slot="'+i+'" data-base-item="'+esc(it.baseId || it.id)+'" data-edition="'+esc(it.edition || '')+'" aria-label="'+esc(label)+'"'+(!spell && ids.length>1?' aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"':'')+' '+CWCardTip.attribute(CWCardTip.details(it))+'>'+portrait+trim+
         CWContent.typeBadge(type,true)+CWContent.cardFinish(it,upgradeAge(it))+badge+stack+(it.bossMuted?CWCardTip.cross:'')+name+'</button>';
@@ -379,7 +388,8 @@
   }
   function selectedInPlayOrder(){return currentHand.filter(c=>selected.has(c.id)).map(c=>c.id);}
   function handTitleMarkup(hand){
-    return esc(hand.name)+' <span class="cast-hand-level"><span class="level-dot">· </span>Level '+esc(hand.level)+'</span>';
+    const seal=mastery.hands.includes(hand.name) ? CWMastery.stamp(hand.name) : '';
+    return seal+esc(hand.name)+' <span class="cast-hand-level"><span class="level-dot">· </span>Level '+esc(hand.level)+'</span>';
   }
   let lastPrompt, promptNode;
   function renderSelection(refreshRail=false){
@@ -418,18 +428,21 @@
     }
     if(hasDebt)prompt='<h3>Repay the IOU</h3><p>Discard your selection to free the slot.</p>';
     if(view?.secondary)prompt+='<p>'+esc(view.name)+' + '+esc(view.secondary.name)+'</p>';
-    const warning=selected.size ? CW.selectionWarning?.(run,selectedIds) : null;
+    const warning=view?.ruling;
     if(warning){
       prompt+='<p class="boss-warning'+(view?.blocked?' is-blocked':'')+'" role="status">'+esc(warning)+'</p>';
     }
     if(run.playtest){
-      const deal=CWPlaytest.getDeal?.(run.playtest) || CWPlaytest.deals[run.playtest];
+      const deal=run.rehearsal || CWPlaytest.getDeal?.(run.playtest) || CWPlaytest.deals[run.playtest];
       if(deal){
         const used=!deal.puzzle && !deal.sandbox && run.stats.itemUses?.[run.playtest];
-        const hint=used ? deal.done : deal.hint;
+        const hint=deal.category==='lesson' ? window.CWWalkthrough?.lessonTip?.(run,selectedIds) || deal.hint : used ? deal.done : deal.hint;
         if(!view) prompt='<h3>'+esc(deal.title || CW.item(run.playtest)?.name || 'Playtest')+'</h3>';
-        prompt+='<p class="practice-hint">'+esc(hint)+'</p>';
+        prompt+='<p class="practice-hint" aria-live="polite">'+esc(hint)+'</p>';
       }
+    }else if(!warning && !hasDebt){
+      const tip=window.CWWalkthrough?.selectionTip?.(run,selectedIds,view);
+      if(tip)prompt+='<p class="cw-hand-tip" aria-live="polite">'+esc(tip)+'</p>';
     }
     if(prompt!==lastPrompt || area.firstChild!==promptNode){
       area.innerHTML=prompt || '<div class="cast-ornament">'+icon('cards')+'</div><h3>Pick up to 5</h3>';
@@ -442,6 +455,8 @@
       const pressed=String(selected.has(id));
       if(card.getAttribute('aria-pressed')!==pressed)card.setAttribute('aria-pressed',pressed);
       card.classList.toggle('will-score',!!view?.scoring?.includes(id));
+      card.classList.toggle('cw-lesson-card',run.playtest==='first_pair' && !selected.has(id) &&
+        run.hand.find(c=>c.id===id)?.rank===(run.discards ? 2 : 13));
       card.querySelector('.boss-partial')?.remove();
       const part=view?.suppressed?.[id];
       if(part){
@@ -527,6 +542,12 @@
     document.querySelector('.side').style.setProperty('--tally-length',score.length+compact(run.target).length+2);
   }
   function renderTable(){
+    const deckArt=document.querySelector('.deck-art');
+    if(deckArt.dataset.plate!==mastery.back){
+      deckArt.dataset.plate=mastery.back;
+      deckArt.innerHTML=CWMastery.back(mastery.back);
+    }
+    $('felt').classList.toggle('master-sky', Boolean(mastery.sky && run.ante>8 && run.victory));
     // Read scroll positions before any writes can force a fresh layout.
     const familiarRail=$('familiars'), spellRail=$('spells'), grimCov=$('grimoire-covenants');
     const sameRun=observedRun===run;
@@ -537,10 +558,19 @@
     selected.forEach(id=>{if(!(id===CW.IOU && run.ferryman?.iouHeld) && !run.hand.some(c=>c.id===id))selected.delete(id);});
     $('blind-name').textContent=info.name;$('blind-type').textContent=['Opening blind','Second blind','Boss blind'][run.blind];$('blind-token').className=['','big','boss'][run.blind];
     $('practice-tools').hidden=!run.playtest;
+    const firstPair=run.playtest==='first_pair';
+    $('felt').classList.toggle('cw-first-pair',firstPair);
+    $('felt').classList.toggle('cw-pair-redraw',firstPair && run.discards>0);
+    $('practice-tools').querySelector('[data-action="playtest"]').hidden=firstPair || Boolean(run.rehearsal);
+    $('practice-tools').querySelector('[data-action="menu"]').textContent=run.rehearsal?'Return':firstPair?'Exit lesson':'Exit playtest';
     document.querySelector('.side').classList.toggle('campaign',!run.playtest);
     if(run.playtest){
       const deal=CWPlaytest.getDeal?.(run.playtest);
-      $('blind-type').textContent=deal?.puzzle ? (deal.difficulty ? deal.difficulty+' Puzzle' : 'Arcane Puzzle') : deal?.sandbox ? 'Familiar Sandbox' : 'Practice deal';
+      $('blind-type').textContent=firstPair?'Guided deal':deal?.puzzle ? (deal.difficulty ? deal.difficulty+' Puzzle' : 'Arcane Puzzle') : deal?.sandbox ? 'Familiar Sandbox' : 'Practice deal';
+    }
+    if(run.blind===2 && !run.bossDisabled && run.phase==='play'){
+      if(run.hands===1)$('blind-type').textContent='Last hand';
+      else if(run.rehearsal?.journal==='bosses')$('blind-type').textContent='Boss practice';
     }
     const ledgerBtn=document.querySelector('[data-action="ledger"]');
     if(ledgerBtn) ledgerBtn.toggleAttribute('data-empty',!run.lastScore);
@@ -556,8 +586,8 @@
     const stake=CW.STAKES?.[run.stakeId]?.name;
     const deck=CW.DECKS?.[run.deckId]?.name || 'Arcane Deck';
     $('deck-name').textContent=[deck,stake].filter(Boolean).join(' · ');
-    const modePrefix=run.dailyKey?'Daily · ':run.grimoireMode?'Grimoire · ':'';
-    $('run-status').textContent=showLobby?'Main menu':run.playtest?'Familiar playtest':modePrefix+(['lost','won'].includes(run.phase)?'Run complete':run.phase==='shop'?'At market':'Run active');
+    const modePrefix=run.dailyKey?(run.grimoireMode?'Grimoire Daily · ':'Daily · '):run.sideSlot==='weekly'?'Weekly · ':run.grimoireMode?'Grimoire · ':'';
+    $('run-status').textContent=showLobby?'Main menu':run.playtest?(run.rehearsal?.title || (firstPair?'The Two Kings':'Practice deal')):modePrefix+(['lost','won'].includes(run.phase)?'Run complete':run.phase==='shop'?'At market':'Run active');
     trackFamiliarUpgrades();
     familiarRail.innerHTML=itemSlots('familiars',capacity.familiars);
     spellRail.innerHTML=itemSlots('consumables',capacity.consumables);
@@ -614,7 +644,7 @@
     else renderTable();
     if(shouldSave)save();
     const atTable = !showLobby && (run.phase === 'select' || run.phase === 'play');
-    const bossFight = run.phase === 'play' && run.blind === 2;
+    const bossFight = !showLobby && run.phase === 'play' && run.blind === 2;
     const ended = !showLobby && ['lost','won'].includes(run.phase);
     const scene = ended ? 'curtain' : atTable ? (bossFight ? 'boss' : 'play') : 'menu';
     const bossKey = bossFight ? run.ante + ':' + (run.bossId || '') : '';
@@ -640,7 +670,11 @@
           const bBannerKey=(run.runId || '')+':'+run.ante+':'+run.round+':'+run.bossId;
           if(bBannerKey!==lastBossBannerKey){
             lastBossBannerKey=bBannerKey;
-            window.CWBossAtmosphere?.showBossBanner?.($('felt'), CW.BOSSES[run.bossId], run.bossId, { reducedMotion: prefs.reducedMotion, speed: prefs.speed });
+            audio.event('boss-entry',CWDuels.motif(run.bossId));
+            window.CWBossAtmosphere?.showBossBanner?.($('felt'), CW.BOSSES[run.bossId], run.bossId, {
+              reducedMotion:prefs.reducedMotion, speed:prefs.speed,
+              kicker:run.rehearsal?.journal==='bosses'?'Boss study':undefined
+            });
           }
         }
         if(!run.playtest && run.ante>=10){
@@ -655,7 +689,7 @@
         lastRecordedRunId=run.runId;
         const pid=profileStore.getProgress().profile?.id || 'default';
         window.CWRunHistory?.recordRun?.(pid,run,{won:run.phase==='won',itemName:id=>CW.item(id)?.name || id});
-        if(run.dailyKey)window.CWDaily?.recordDailyRun?.(run,run.dailyKey);
+        if(run.dailyKey)window.CWDaily?.createTracker(undefined,pid).recordDailyRun(run,run.dailyKey);
       }
       CWP.sync();
       window.CWWalkthrough?.sync?.({page:CWP.getPage?.() || (showLobby?'lobby':run.phase),run});
@@ -961,13 +995,12 @@
     const pulse=(node,keyframes,duration)=>{
       if(moving && node)node.animate(keyframes,{duration:fxTime(duration),easing:'ease-out'});
     };
-    const scoreBefore=run.score;
-    const blindTarget=run.target;
+    const priorBest=run.stats.bestScore;
     const walletBefore=run.money;
     const roundsWonBefore=run.stats.roundsWon;
     const discardCards=discarding ? [...$('hand').children].filter(el=>selected.has(el.dataset.card)).map(el=>el.getBoundingClientRect()) : [];
     const counters=$('chips').closest('.score-components');
-    let revealRewards,fireworks;
+    let revealRewards,fireworks,bondNotice;
     let ghosts=[];
     busy=true;
     $('felt').classList.add('is-resolving-hand');
@@ -975,6 +1008,8 @@
     try{
       const result=discarding?CW.discard(run,ids):CW.play(run,ids);
       if(!result){toast('That action is unavailable.');return;}
+      if(!discarding && CWScoreFlourish.newRecord(run,priorBest))result.personalBest=true;
+      if(!discarding)bondNotice=window.CWBonds?.takeNotice(run,()=>profileStore.getProgress());
       if(!discarding)window.CWWalkthrough?.onAction?.('hand-played');
       selected.clear();
       const clearBtn=document.querySelector('[data-action="clear-selection"]');
@@ -1022,9 +1057,9 @@
 
         }
       }
-      const cleared=run.phase==='payout' || run.phase==='won';
-      const singleHandClear=cleared && result.total>=blindTarget;
-      const rewardsHoldMs=moving?2000:450;
+      const {cleared,single,rescue,headline,tier,overkill,combo,tags}=CWScoreFlourish.describe(run);
+      const flourish=single || rescue || tier>=3 || overkill>=5;
+      const rewardsHoldMs=!moving ? 450 : flourish ? 2000 : tags.length ? 1250 : 920;
       const count=(chips,mult)=>{
         chipText.textContent=compact(chips);
         multText.textContent=compact(mult);
@@ -1034,12 +1069,12 @@
       };
       $('hands').textContent=run.hands;
       count(steps[0]?.chips??0,steps[0]?.mult??0);
-      call.textContent=result.blocked?steps[0]?.label:'Base hand';
+      call.textContent=result.blocked?(result.ruling || steps[0]?.label):'Base hand';
       const shine=[{filter:'brightness(1)'},{filter:'brightness(1.22) drop-shadow(0 0 4px #edc174)',offset:.29},{filter:'brightness(1)'}];
       const featured=new Set();
       const bridgedRanks=new Set();
       const creditTimers=new WeakMap();
-      function showProc(step,still){
+      function showProc(step,still,pace=1){
         const fact=step.fact;
         if(!fact?.familiarId)return false;
         const first=!featured.has(fact.familiarId);
@@ -1065,7 +1100,7 @@
           cardFace:face && {rank:face.rank,suit:face.suit,stone:face.enhancement==='stone'},
           neighbor:fact.copiedFrom && familiarSlot(fact.copiedFrom),
           chips:chipText,mult:multText,money:$('table-purse'),deck:document.querySelector('.deck-art')
-        },effectiveSpeed()*(first?1:2),still);
+        },effectiveSpeed()*(first?1:2)*pace,still);
         if(triggered){
           if(fact.returnCard && handSlot && card && !still){
             const from=card.getBoundingClientRect(), to=handSlot.getBoundingClientRect();
@@ -1093,17 +1128,20 @@
       }
       if(moving){
         await wait(180);
-        const beat=Math.min(115,Math.floor(1250/Math.max(1,steps.length-1)));
-        let wallet=walletBefore;
-        for(let i=1;i<steps.length;i++){
+        let wallet=walletBefore, prior=0, lastShake=-Infinity, lastNote=-Infinity;
+        for(const {index:i,pace,note,wait:beat} of CWScoreFlourish.rhythm(steps,peak)){
           const step=steps[i],last=steps[i-1],strongest=i===peak;
-          const signature=showProc(step,false);
+          const signature=showProc(step,false,pace);
           if(signature && signature.first){
             audio.event('proc-'+signature.id,Number(signature.id==='alabaster_finch' && Boolean(step.fact.mult)));
-            await wait(signature.holdMs);
+            await wait(signature.holdMs/pace);
           }
           count(step.chips??0,step.mult??0);
-          if(step.fact?.money){wallet+=step.fact.money;$('money').textContent='$'+num(wallet);}
+          // Even when a long chain skips repeated animation, never skip its cash.
+          for(let j=prior+1;j<=i;j++){
+            if(steps[j].fact?.money){wallet+=steps[j].fact.money;$('money').textContent='$'+num(wallet);}
+          }
+          prior=i;
           call.textContent=step.fact?.familiarId || step.fact?.event==='tally' ? step.label+' · '+step.text : step.text;
           window.CWContent.colorStats(call);
           call.classList.toggle('cw-fx-peak',strongest);
@@ -1116,8 +1154,8 @@
             const chipGain=step.chips-last.chips;
             const badge=document.createElement('b');
             badge.className='score-ticket'+(multGain?' mult-ticket':'');
-            const chipsLabel=chipGain?'+'+compact(chipGain)+' Chips':'';
-            const multLabel=multGain?(step.text.match(/[×x]\s*[\d.]+\s*mult/i)?.[0] || '+'+compact(multGain)+' Mult'):'';
+            const chipsLabel=chipGain?(chipGain>0?'+':'')+compact(chipGain)+' Chips':'';
+            const multLabel=multGain?(step.text.match(/[×x]\s*[\d.]+\s*mult/i)?.[0] || (multGain>0?'+':'')+compact(multGain)+' Mult'):'';
             badge.textContent=[chipsLabel,multLabel].filter(Boolean).join(' · ');
             window.CWContent.colorStats(badge);
             const box=source.getBoundingClientRect();
@@ -1132,35 +1170,54 @@
           if(last.chips!==step.chips)pulse(chipText,[{scale:'1.16'},{scale:'1'}],135);
           if(last.mult!==step.mult)pulse(multText,[{scale:strongest?'1.31':'1.16'},{scale:'1'}],190);
           const xmultFactor=scoringMultiplier(step);
-          if(xmultFactor>1){
+          if(xmultFactor>1 && (strongest || performance.now()-lastShake>=240)){
+            lastShake=performance.now();
             audio.event('xmult',xmultFactor);
             haptic('xmult');
             triggerTableShake();
-          }else if(!signature && (i<=24 || strongest || i===steps.length-1)){
-            audio.event('score',Math.min(24,i));
+          }else if(!signature?.first && performance.now()-lastNote>=34){
+            lastNote=performance.now();
+            audio.event('score',note);
           }
-          await wait(beat+(strongest?210:0));
+          await wait(beat);
         }
       }else{
         for(const step of steps)showProc(step,true);
         if(steps.some(step=>scoringMultiplier(step)>1))haptic('xmult');
       }
       count(result.chips,result.mult);
-      if(cleared)title.textContent=singleHandClear?'One-hand clear':'Blind cleared';
+      if(cleared)title.textContent=headline;
+      if(tags.length){
+        area.dataset.tier=tier;
+        const insignia=document.createElement('div');
+        insignia.className='cw-score-insignia';
+        insignia.textContent=tags[0];
+        area.querySelector('.cw-fx-lane').append(insignia);
+        if(combo){
+          for(const ref of new Set(steps.map(st=>st.familiarId).filter(Boolean))){
+            pulse(familiarSlot(ref),shine,420);
+          }
+        }
+      }
       call.classList.remove('cw-fx-peak');
       const handTotal='+'+compact(result.total);
       if(cleared){
+        if(result.secondary){
+          equation.textContent=compact(result.primaryTotal)+' + '+compact(result.secondary.total);
+          equation.style.setProperty('--fx-digits',equation.textContent.length);
+        }
         call.textContent=handTotal;
         call.classList.add('cw-winning-total');
-        if(singleHandClear){
-          if(moving)fireworks=showHandFireworks();
+        if(flourish && moving){
+          fireworks=showHandFireworks();
+          for(const animation of fireworks.getAnimations?.({subtree:true}) || [])animation.playbackRate=effectiveSpeed();
           for(const group of [equation,counters]){
             group.style.setProperty('--brew-cycle',fxTime(rewardsHoldMs)+'ms');
             group.classList.add('potion-eruption');
           }
         }
       }else{
-        if(result.blocked)call.textContent=steps[0]?.text || 'Blocked by the blind';
+        if(result.blocked)call.textContent=result.ruling || steps[0]?.text || 'Blocked by the blind';
         else if(result.secondary)call.textContent=result.name+' + '+result.secondary.name;
         else if(peak>0){call.textContent=steps[peak].text;window.CWContent.colorStats(call);}
         else call.textContent=compact(result.chips)+' x '+compact(result.mult);
@@ -1178,13 +1235,21 @@
       }
       const activated=[...featured].map(ref=>CW.item(ref).name).join(', ');
       const tallyNotice=run.tallyPerPlay?' Each played card banked '+num(run.tallyPerPlay)+' Chips.':'';
-      $('announce').textContent=result.name+', '+num(result.total)+' chips. Round score '+num(run.score)+'.'+tallyNotice+(activated?' Activated '+activated+'.':'')+(cleared?' Blind cleared.':'');
-      if(cleared)audio.event('win');
+      $('announce').textContent=result.name+', '+num(result.total)+' chips. Round score '+num(run.score)+'.'+tallyNotice+(activated?' Activated '+activated+'.':'')+(headline?' '+headline+'.':'')+(tags.length?' '+tags.join('. ')+'.':'');
+      if(run.blind===2 && !run.bossDisabled){
+        if(cleared){
+          audio.event('boss-fall',CWDuels.motif(run.bossId));
+          if(moving)pulse(document.querySelector('.cw-boss-token-svg'),
+            [{scale:'1'},{scale:'1.35',rotate:'-12deg',offset:.27},{scale:'0.05',rotate:'70deg',opacity:0,offset:.72},{scale:'1',rotate:'0deg'}],530);
+        }else if(run.phase==='play' && run.hands===1)audio.event('last-stand');
+      }
+      if(cleared)audio.event(rescue?'rescue':'win',tier);
+      else if(run.phase==='play' && tags.length)audio.event('flourish',tier);
       if(run.stats.roundsWon>roundsWonBefore)haptic('clear');
       if(run.phase==='lost')audio.event('lose');
       const toRewards=moving && run.phase==='payout';
       if(cleared)await wait(rewardsHoldMs);
-      else await wait(moving?380:160);
+      else await wait(moving?(tags.length?660:380):160);
       if(toRewards)revealRewards=await dimTableForRewards();
     }finally{
       clearFastForward();
@@ -1193,11 +1258,13 @@
       fireworks?.remove();
       counters.classList.remove('potion-eruption');
       dismissGhosts(ghosts);
+      delete area.dataset.tier;
       area.classList.remove('cw-fx-cast','scoring');
       $('round-score').classList.remove('score-pop');
       busy=false;
       render(false);
       revealRewards?.();
+      if(bondNotice){unlockQueue.push(bondNotice);showUnlock();}
       if(run.phase==='play'){
         audio.event('deal');
         if(discarding && moving){
@@ -1218,9 +1285,15 @@
   }
   function startPractice(id){
     if(busy)return;
-    const practice=CWPlaytest.start(id);
-    if(!practice)return;
-    if(!suspendedRun)suspendedRun={run,selected:[...selected],orderCardId,note:$('save-note').innerHTML};
+    enterPractice(CWPlaytest.start(id));
+  }
+  function enterPractice(practice){
+    if(busy || !practice?.playtest || practice.phase!=='play')return false;
+    const kind=practice.playtest==='first_pair'?'lesson':practice.playtest==='last-chance'?'rehearsal':
+      practice.rehearsal?'rematch':CWPlaytest.deals[practice.playtest]?.puzzle?'puzzle':'practice';
+    profileStore.recordFeature(kind);
+    if(!suspendedRun)suspendedRun={run,showLobby,selected:[...selected],orderCardId,note:$('save-note').innerHTML};
+    suspendedRun.retry=practice.rehearsal ? structuredClone(practice) : null;
     run=practice;
     selected.clear();
     orderCardId=null;
@@ -1228,6 +1301,25 @@
     audio.event('deal');
     render();
     $('hand').querySelector('button')?.focus({preventScroll:true});
+    return true;
+  }
+  function retryPractice(){
+    if(suspendedRun?.retry)return enterPractice(structuredClone(suspendedRun.retry));
+    if(run.playtest)startPractice(run.playtest);
+  }
+  function exitPractice(){
+    if(!suspendedRun || busy)return false;
+    const journal=run.rehearsal?.journal;
+    run=suspendedRun.run;
+    showLobby=suspendedRun.showLobby;
+    selected.clear();
+    suspendedRun.selected.forEach(id=>selected.add(id));
+    orderCardId=suspendedRun.orderCardId;
+    $('save-note').innerHTML=suspendedRun.note;
+    suspendedRun=null;
+    render(false);
+    if(journal && showLobby)CWP.open('journal',journal);
+    return true;
   }
   function restart(deckId,seed,stakeId,challengeId,extra={}){
     suspendedRun=null;
@@ -1237,13 +1329,36 @@
     run=CW.newRun(seed,deckId || 'arcane',{
       stakeId,challengeId,unlocked:profileStore.getProgress().unlocked,
       grimoireMode:Boolean(extra?.grimoireMode),
-      dailyKey:extra?.dailyKey || null
+      dailyKey:extra?.dailyKey || null,
+      sideSlot:extra?.sideSlot
     });
     hasRun=true;
     showLobby=false;
     busy=false;
     audio.event('deal');
     render();
+  }
+  function resumeSideRun(slot){
+    const saved=profileStore.getSideRun(slot);
+    const restored=saved && CW.restore(saved);
+    if(!restored || busy)return false;
+    suspendedRun=null;
+    selected.clear();
+    orderCardId=null;
+    run=restored;
+    hasRun=true;
+    showLobby=false;
+    audio.event('deal');
+    render();
+    return true;
+  }
+  function loadCampaign(){
+    suspendedRun=null;
+    selected.clear();
+    orderCardId=null;
+    run=loadRun();
+    hasRun=Boolean(run);
+    if(!run)run=CW.newRun(undefined,'arcane');
   }
   function showMenu(){
     if(busy)return false;
@@ -1255,6 +1370,9 @@
       $('save-note').innerHTML=suspendedRun.note;
       suspendedRun=null;
     }
+    // The parlor's main Resume button always refers to this profile's campaign.
+    // Each challenge has its own resume action, even after the browser restarts.
+    if(run.sideSlot)loadCampaign();
     showLobby=true;
     render(false);
     return true;
@@ -1271,17 +1389,14 @@
   }
   function changeProfile(result){
     if(!result)return null;
+    mastery=profileStore.getMastery();
     clearTimeout(unlockTimer);
     unlockTimer=null;
     unlockQueue.length=0;
     $('familiar-unlock').hidden=true;
-    selected.clear();
-    orderCardId=null;
     applyCardStyle();
-    run=loadRun();
-    hasRun=Boolean(run);
+    loadCampaign();
     showLobby=true;
-    if(!run)run=CW.newRun(undefined,'arcane');
     render();
     return result;
   }
@@ -1624,8 +1739,8 @@
       return;
     }
     if(a==='mute')setSetting('muted',!prefs.muted);
-    else if(a==='retry-practice' && run.playtest)startPractice(run.playtest);
-    else if(a==='menu')showMenu();
+    else if(a==='retry-practice' && run.playtest)retryPractice();
+    else if(a==='menu')run.rehearsal && e.target.closest('#practice-tools')?exitPractice():showMenu();
     else if(a==='play' || a==='discard')void commit(a==='discard');
     else if(a)openPanel(a);
   });
@@ -1735,8 +1850,16 @@
     getSelection:spell=>['rankCopy','suitCopy'].includes(spell?.effect) ? [...selected] : selectedInPlayOrder(),
     getSettings:()=>({...prefs}),
     getProgress:()=>profileStore.getProgress(),
+    setObservations:enabled=>profileStore.setObservations(enabled),
+    recordFeature:name=>profileStore.recordFeature(name),
+    equipMasteryBack:id=>{
+      if(!profileStore.equipMasteryBack(id))return false;
+      mastery=profileStore.getMastery();
+      return true;
+    },
     equipCardStyle:id=>{
       if(!profileStore.equipCardStyle(id))return false;
+      mastery=profileStore.getMastery();
       applyCardStyle();
       render(false);
       return true;
@@ -1754,7 +1877,10 @@
     wantsLobby:()=>showLobby,
     hasSavedRun:()=>hasRun,
     hasRun:()=>hasRun,
-    showMenu,continueRun,setSetting,restart,startPractice,
+    getSideRun:slot=>profileStore.getSideRun(slot),
+    resumeSideRun,
+    getCampaign:()=>profileStore.getRun(),
+    showMenu,continueRun,setSetting,restart,startPractice,enterPractice,retryPractice,exitPractice,
     startSandbox:id=>startPractice('sandbox:'+id),
     upgradeAge,saveRun:save,toast,onChange:render,playFamiliarEvents,
     playSound:(name,step)=>audio.event(name,step),haptic

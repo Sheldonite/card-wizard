@@ -730,9 +730,39 @@
         bell(fx, 82+step*2, now, .16, .11);
         bell(fx, 94+step*2, now+.028, .12, .055);
         break;
-      case 'win':
-        [62, 67, 71, 74, 79].forEach((note, i) => bell(fx, note, now + i * .084, .77, .15));
+      case 'boss-entry':
+      case 'boss-fall': {
+        if (!Array.isArray(step) || !step.length) break;
+        const falls=name==='boss-fall';
+        const beat=falls ? .052 : .112;
+        const notes=falls ? [...step].reverse() : step;
+        notes.forEach((note,i)=>tone(fx,note,now+beat*i,falls ? .22 : .38,falls ? .05 : .088,'triangle',falls ? -7 : 0));
+        if(!falls) {
+          tone(fx,step[0]-12,now,.62,.085,'sine',0,.03);
+          bell(fx,notes.at(-1)+12,now+(notes.length-1)*beat,.47,.06);
+        }
         break;
+      }
+      case 'last-stand':
+        tone(fx,45,now,.19,.12,'sine',-8);
+        tone(fx,42,now+.18,.23,.093,'sine',-5);
+        break;
+      case 'win':
+      case 'rescue':
+      case 'flourish': {
+        // A suspended low D resolves into G on a last-hand rescue. Each
+        // magnitude extends the same cadence instead of stacking win sounds.
+        const tier = Math.min(4,Math.max(0,Math.floor(Number(step)||0)));
+        const short = name === 'flourish';
+        const notes = short ? [67,71,74] : name === 'rescue' ? [50,57,62,71,79] : [62,67,71,74,79];
+        notes.push(...[83,86,88,91].slice(0,tier));
+        const beat = (short ? .28 : .42)/notes.length;
+        notes.forEach((note,i)=>bell(fx,note,now+i*beat,short ? .36 : .72,(short ? .095 : .14)-i*.006));
+        if(tier>=2)tone(fx,55,now+.04,.65,.064,'sine',0,.035);
+        if(tier>=3)tone(fx,62,now+.12,.55,.056,'triangle',0,.025);
+        if(tier===4)bell(fx,79,now+.43,.86,.10);
+        break;
+      }
       case 'lose':
         [62, 59, 55, 50].forEach((note, i) => tone(fx, note, now + i * .16, .70, .115, 'triangle'));
         break;

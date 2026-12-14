@@ -1,0 +1,37 @@
+/* The seal changes color and cadence when the fight reaches its last hand. */
+.felt[data-duel-pressure="close"] .felt-thread {
+  border-color:var(--boss-accent);
+  box-shadow:inset 0 0 22px var(--boss-accent-soft);
+}
+.felt[data-duel-pressure="last"] {
+  border-color:#f89d89;
+  box-shadow:inset 0 0 40px 4px #b143485c,inset 0 0 0 3px #ffcd8e40;
+}
+.felt[data-duel-pressure="last"]::before {
+  background:radial-gradient(ellipse 60% 90%,transparent 60%,var(--boss-accent-soft) 80%,#b440472b);
+}
+.duel-trophy {display:inline-flex;gap:10px;align-items:center;font:700 12px/1.2 var(--mono);color:#fbd6af;letter-spacing:.1em}
+.duel-trophy .cw-boss-sigil {width:34px;height:34px;color:var(--boss-accent)}
+.duel-perfect {color:#ffe69e}
+.duel-perfect .cw-boss-sigil {color:#ffe69e;filter:drop-shadow(0 0 5px #f9af44a1)}
+.duel-perfect .cw-boss-sigil-ring {stroke-width:2}
+.duel-roster .duel-card {
+  display:flex;flex-direction:column;align-items:start;
+  background:linear-gradient(148deg,color-mix(in srgb,var(--boss-accent) 17%,#302338),#302338 72%);
+}
+.duel-card header {display:flex;align-items:center;gap:9px;text-align:left}
+.duel-card .cw-boss-sigil {width:43px;height:43px;flex:none;color:var(--boss-accent)}
+.duel-card header small {font:12px var(--mono);color:var(--j-gold)}
+.duel-card header b {display:block;font:18px/1.22 var(--pixel);margin-top:4px}
+.duel-card p {font-size:14px;line-height:1.4;margin:12px 0;flex:1}
+.duel-counts {font-size:13px;line-height:1.4;color:var(--j-muted);margin-bottom:12px}
+.duel-card .cw-btn {width:100%}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.still) .felt[data-duel-pressure="last"]::before {animation:duel-heart 1.35s ease-out 3}
+  body:not(.still) .duel-trophy .cw-boss-sigil {animation:duel-strike .5s ease-out}
+  body:not(.still) .cw-boss-banner-sigil .cw-boss-sigil-ring {animation:duel-turn var(--banner-ms,1200ms) ease-out;transform-origin:center}
+  body:not(.still) .cw-boss-banner[data-boss-theme="finale"] .cw-boss-banner-sigil {filter:drop-shadow(0 0 9px var(--boss-accent))}
+}
+@keyframes duel-heart {0%,34%,100% {opacity:.38} 10%,50% {opacity:1}}
+@keyframes duel-strike {0% {opacity:0;transform:scale(1.5) rotate(-32deg)} 67% {opacity:1;transform:scale(.88)} 100% {transform:none}}
+@keyframes duel-turn {from{transform:rotate(-110deg)}to{transform:rotate(55deg)}}

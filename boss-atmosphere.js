@@ -313,6 +313,12 @@
     const theme = activeBoss ? themeFor(run.bossId) : null;
 
     if (feltEl) {
+      if (feltEl.dataset) {
+        const danger = activeBoss && run.phase === 'play' &&
+          (run.hands === 1 ? 'last' : run.score >= run.target * .75 ? 'close' : '');
+        if (danger) feltEl.dataset.duelPressure = danger;
+        else delete feltEl.dataset.duelPressure;
+      }
       if (theme) {
         if (feltEl.dataset) {
           feltEl.dataset.bossTheme = theme.archetype;
@@ -418,7 +424,7 @@
     banner.style.setProperty('--boss-accent-soft', theme.accentSoft);
     banner.style.setProperty('--banner-ms', duration + 'ms');
 
-    const kicker = bossDef?.final ? 'Final Boss Blind' : 'Boss Blind';
+    const kicker = opts.kicker || (bossDef?.final ? 'Final Boss Blind' : 'Boss Blind');
     const name = bossDef?.name || String(bossId || 'Boss Blind');
     const rule = bossDef?.description || '';
     banner.innerHTML =

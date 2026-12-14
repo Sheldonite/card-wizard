@@ -1,0 +1,46 @@
+/* Mastered cards retain their rarity ink, edition finish and ordering badges. */
+.master-plate {display:block; width:100%; height:100%; pointer-events:none}
+.run-deck-art i > .master-plate {position:absolute; inset:0}
+.master-deck,.master-row {
+  display:flex; gap:11px; align-items:center; min-width:0;
+  background:#322339; border-radius:7px; padding:10px; border:1px solid var(--j-line);
+}
+.master-deck > svg {width:49px; flex:none; height:auto; filter:saturate(.4) brightness(.86)}
+.master-deck.is-earned > svg {filter:drop-shadow(1px 3px 2px #130d1c)}
+.master-row > div {flex:0 0 35px; text-align:center; font:23px Georgia,serif; color:#c5acc2}
+.master-row img {display:block; width:100%; aspect-ratio:1; object-fit:contain; image-rendering:pixelated}
+.master-row.is-earned img {border:1px solid var(--j-gold); border-radius:45%; background:#56422d}
+.master-row .master-seal {margin:0}
+.master-row b,.master-deck b {color:var(--j-paper); font-size:15px}
+.master-row small,.master-deck small {display:block; font-size:13px; line-height:1.35; color:var(--j-muted); margin-top:3px}
+.master-deck.is-earned,.master-row.is-earned {border-color:#c49463; background:linear-gradient(140deg,#513342,#282033)}
+.master-row.is-earned > div,.master-row.is-earned b,.master-deck.is-earned b {color:var(--j-gold)}
+.master-deck .cw-btn {margin-top:6px; padding:6px 12px; font-size:14px}
+.familiar-tarot.master-portrait > .familiar-tarot-portrait {
+  border-radius:50%; background:radial-gradient(ellipse,#dbad59 0%,#60331c 65%,transparent 72%);
+  box-shadow:inset 0 0 0 2px #ffdc86,inset 0 0 12px #ffb62977;
+}
+.familiar-tarot.master-portrait > .familiar-tarot-corners {color:#ffda82; filter:drop-shadow(0 0 2px #ff9e32)}
+.master-seal {
+  color:var(--ms-ink); display:inline-block; font:1em/1 Georgia,serif;
+  margin-right:.26em; text-shadow:0 0 8px var(--ms-ink); vertical-align:baseline;
+}
+.felt.master-sky .sky::before {
+  content:""; position:absolute; inset:0; pointer-events:none; opacity:.82;
+  background:
+    radial-gradient(circle at 70% 13%,#ffe3b7 0 1px,transparent 2px),
+    radial-gradient(circle at 74% 15%,#fbecff 0 1px,transparent 2px),
+    radial-gradient(circle at 79% 10%,#ffe699 0 1px,transparent 2px),
+    radial-gradient(ellipse at 80% -12%,#84e2c566,transparent 42%),
+    radial-gradient(ellipse at 35% 0,#aa7cc766,transparent 48%);
+}
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.still) .felt.master-sky .sky::before {animation:ms-veil 10s ease-in-out infinite alternate}
+  body:not(.still) .cw-fx-name .master-seal {animation:ms-glint .65s ease-in-out}
+}
+@keyframes ms-veil {to {opacity:.5; filter:hue-rotate(44deg)}}
+@keyframes ms-glint {50% {transform:scale(1.3) rotate(36deg); filter:brightness(1.25)}}
+body.high-contrast :is(.master-row,.master-deck) {background:black; border-color:white}
+@media(max-width:570px) {
+  .master-deck .cw-btn {min-height:44px}
+}

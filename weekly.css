@@ -1,0 +1,39 @@
+/* A seasonal letter, with the featured Familiar as its seal. */
+.weekly-sheet {--week:#bde7ff;--sky:#294660}
+.weekly-sheet[data-season="spring"] {--week:#d9fabb;--sky:#425c44}
+.weekly-sheet[data-season="summer"] {--week:#ffec9f;--sky:#71522a}
+.weekly-sheet[data-season="autumn"] {--week:#ffcca2;--sky:#76402e}
+.weekly-letter {
+  padding:16px; border:1px solid var(--week); border-radius:9px;
+  background:radial-gradient(ellipse at 100% 0,var(--sky),transparent 72%),#2c2038;
+  box-shadow:inset 0 0 0 4px #21182c,inset 0 0 0 5px #fff2;
+}
+.weekly-heading,.weekly-actions,#cw-week-invite {display:flex;align-items:center;gap:10px}
+.weekly-heading {justify-content:space-between}
+.weekly-heading img {width:50px;max-height:66px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 3px 3px #100b14)}
+.weekly-heading small,.weekly-feedback {color:var(--week)}
+.weekly-heading h3 {margin:5px 0;font-size:clamp(21px,4vw,28px)}
+.weekly-goal {padding:9px 12px;border-left:3px solid var(--week);background:#100c1b66;line-height:1.45}
+.weekly-goal b,.weekly-result {color:var(--j-gold,#ffe0a2)}
+.weekly-pb,.weekly-footnote {font-size:13px;color:var(--j-muted)}
+.weekly-actions,#cw-week-invite {flex-wrap:wrap}
+.weekly-warning {padding:12px;background:#462735;border:1px solid #d99b7e;border-radius:6px}
+.weekly-warning strong {color:#ffdaa9}
+.weekly-sheet .journal-row span {flex:1 1 120px}
+.weekly-sheet .journal-row small {margin-top:4px}
+.weekly-sheet .journal-row .weekly-code {color:var(--week);font:700 15px monospace;user-select:all}
+#cw-week-invite {padding:12px 0 4px}
+#cw-week-code {
+  flex:1 1 140px;min-width:0;width:100%;padding:9px;border-radius:6px;font:16px monospace;
+  background:var(--j-ink);border:1px solid var(--j-line);color:var(--j-paper);text-transform:uppercase;
+}
+#cw-week-code:focus-visible {outline:2px solid var(--week)}
+.weekly-feedback {display:block;font-size:14px}
+.weekly-result {text-align:center;margin:6px 0;font-size:14px}
+@media(max-width:560px) {
+  .weekly-letter {padding:13px;font-size:14px}
+  .weekly-heading img {width:41px}
+  .weekly-actions .cw-btn {flex:1;padding-inline:8px}
+  #cw-week-invite label {width:100%}
+  .weekly-sheet .journal-row {font-size:14px;gap:8px}
+}

@@ -3,6 +3,20 @@
   'use strict';
 
   const deals = {
+    // A small, optional first deal. Keep it separate from puzzle records.
+    first_pair: {
+      category: 'lesson',
+      title: 'The Two Kings',
+      featured: 'window_basilisk',
+      hands: 1,
+      discards: 1,
+      target: 700,
+      familiars: ['coven', 'window_basilisk'],
+      hand: ['KC', '10S', '9D', '8H', '6C', '5D', '4H', '2D'],
+      nextCard: 'KH',
+      hint: 'Select the 2♦ and press Discard. Keep the King.',
+      done: 'Each King added 30 extra Chips. The Coven added 3 Mult for each of your two Familiars.'
+    },
     // --- Basics (original 4 familiar spotlights, kept intact for backward compatibility) ---
     royal_reader: {
       category: 'basics',
@@ -256,6 +270,11 @@
     s.hand = pickHandCards(s, deal.hand, deal.upgrades);
     // Keep the rest of the seeded draw, including cards from the original deal.
     s.draw = shuffled.filter(c => !s.hand.includes(c));
+    if (deal.nextCard) {
+      const [next] = pickHandCards(s, [deal.nextCard]);
+      const index = s.draw.indexOf(next);
+      if (index >= 0) s.draw.push(...s.draw.splice(index, 1));
+    }
     s.cardOrderMode = 'manual';
     s.playtest = id;
     return s;

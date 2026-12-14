@@ -314,9 +314,9 @@
   // Long reference panels retain native scrolling, with one-tap paging for phones.
   function attachPageControls(panel) {
     const body = panel.querySelector('.cw-body');
-    const pagedViews = new Set(['collection','career','guide','playtest','settings','run',
+    const pagedViews = new Set(['journal','collection','career','guide','playtest','settings','run',
       'ledger','card-styles','style-preview','ferryman','cauldron','won','lost','deck',
-      'pack','spell','shop-spell','profiles','obol','prismatic']);
+      'pack','spell','shop-spell','profiles','obol','prismatic','encounter']);
     const nav = document.createElement('nav');
     nav.className = 'panel-pages';
     nav.setAttribute('aria-label','Page navigation');
@@ -444,6 +444,10 @@
       if (preference) options.setSetting?.(preference,Number(value));
     });
     layer.addEventListener('submit', event => {
+      if (event.target.id === 'cw-week-invite') {
+        event.preventDefault();
+        return act('journal-week-view',event.target.elements.code.value,event.target);
+      }
       if (event.target.id === 'cw-new-run') { event.preventDefault(); act('restart',''); }
       if (event.target.id === 'cw-new-profile') {
         event.preventDefault();
@@ -451,6 +455,7 @@
       }
     });
     layer.addEventListener('click', e => {
+      if(e.target.closest('#finishing-hand:not([open]) > summary'))options.recordFeature?.('ledger');
       const inspectControl=e.target.closest('[data-cw-inspect]');
       if(inspectControl)return inspect(inspectControl);
       const trialControl=e.target.closest('[data-trial-step]');
@@ -555,11 +560,13 @@
     const s = state();
     const names = {codex:'guide',info:'run',options:'settings'};
     next = names[next] || next;
-    if (!['menu','guide','deck','run','ledger','cauldron','prismatic','ferryman','ferry-reminder','settings','restart','daily-confirm','spell','shop-spell','leave-rewards','lobby','career','collection','profiles','playtest','card-styles','style-preview'].includes(next)) return;
+    if (!['journal','menu','guide','deck','run','ledger','cauldron','prismatic','encounter','ferryman','ferry-reminder','settings','restart','daily-confirm','spell','shop-spell','leave-rewards','lobby','career','collection','profiles','playtest','card-styles','style-preview'].includes(next)) return;
     if (!s && !['menu','lobby','settings','restart','career','collection','profiles','card-styles','style-preview'].includes(next)) return;
     if ((next==='ferryman' || next==='ferry-reminder') && !global.CWFerryman.docked(s)) return;
     if (next==='prismatic' && !global.CWFerryman.upgrades[s.ferryman?.upgrade]) return;
+    if (next==='encounter' && !global.CWEncounters?.active(s)) return;
     if (page === next && value === detail) return;
+    if (['ledger','ferryman','encounter'].includes(next)) options.recordFeature?.(next);
     if (page !== next && page) backStack.push([page,detail]);
     if (next === 'cauldron') {
       cauldronPicks = (s?.consumables?.length || 0) >= 2 ? [0, 1] : [];
@@ -577,13 +584,21 @@
     if (next === 'deck') deckSection = 'cards';
     if (next === 'shop-spell' || next === 'spell') castSourceRect = sourceRect;
     route(next, value);
+    // Desktop shows the odds immediately. Phones open on cards and switch below.
+    if (next==='deck' && layer.querySelector('.deck-matrix')?.getClientRects().length)options.recordFeature?.('odds');
   }
   function close() {
     if (casting) return;
     if (page && !isDismissible()) return;
     const leaving = page;
+    const chapter = leaving==='journal' && global.CWJournal?.has(detail) ? detail : '';
     const previous = backStack.pop() || [readPhase(state()), ''];
     route(previous[0], previous[1]);
+    if (leaving==='journal') {
+      const trigger=layer.querySelector('[data-cw="journal"][data-value="'+chapter+'"]') ||
+        layer.querySelector('.journal-link');
+      if (trigger) return trigger.focus({preventScroll:true});
+    }
     if (previous[0] === 'lobby' || previous[0] === 'menu') {
       const trigger = leaving === 'guide' ? '[data-cw="learn"]' : '[data-value="'+leaving+'"]';
       layer.querySelector(trigger)?.focus({preventScroll:true});
@@ -611,6 +626,10 @@
       '<span><strong>The Ferryman</strong><small>'+ (claimed ? 'Claimed · '+esc(claimed.name) : 'Visit upgrade shop') +
       '</small></span></button>';
   }
+  function journalContext(s) {
+    return {s,data:progress(),detail,esc,button,num,cash,stat,heading,options,open,close,announce,
+      refresh:()=>paint(false),journal:key=>open('journal',key)};
+  }
   function paint(reset) {
     dismissPreview();
     dismissSell();
@@ -627,16 +646,19 @@
     const inventoryOpen = !reset && layer.querySelector('.celestial-inventory[open]');
     const focused = !reset && layer.contains(document.activeElement) && document.activeElement.dataset.cw ? {action:document.activeElement.dataset.cw,value:document.activeElement.dataset.value} : null;
     const focusedId = !reset && layer.contains(document.activeElement) && document.activeElement.id;
-    const openSections = !reset && (page === 'restart' || page === 'career') ? [...body.querySelectorAll('details[open]')].map(section=>section.id) : [];
+    const openSections = !reset && ['restart','career','journal'].includes(page)
+      ? [...body.querySelectorAll('details[id][open]')].map(section=>section.id) : [];
     const selection = !reset && document.activeElement?.tagName === 'INPUT' ? [document.activeElement.selectionStart,document.activeElement.selectionEnd] : null;
     const views = {menu:menuView,guide:guideView,deck:deckView,run:runView,ledger:ledgerView,cauldron:cauldronView,settings:settingsView,restart:restartView,spell:spellView,'shop-spell':spellView,'leave-rewards':leaveRewardsView,shop:shopView,pack:packView,payout:payoutView,select:selectView,won:endView,lost:endView,lobby:lobbyView,career:careerView,collection:collectionView,profiles:profilesView};
     views['card-styles'] = cardStylesView;
     views['daily-confirm'] = dailyConfirmView;
     views['style-preview'] = stylePreviewView;
     views.playtest = playtestView;
+    views.journal = s=>global.CWJournal.view(journalContext(s));
     views['playtest-end'] = playtestEndView;
     views.prismatic = prismaticView;
     views.ferryman = ferrymanView;
+    views.encounter = s=>global.CWEncounters.panel(s,detail,api());
     views['ferry-reminder'] = ferryReminderView;
     views.obol = obolView;
     const view = views[page]?.(s);
@@ -738,13 +760,16 @@
     if (action === 'buy') {
       global.CWShopCat?.react?.('buy', boughtItem);
       global.CWWalkthrough?.onAction?.('bought');
+    } else if (action === 'tradeFamiliar') {
+      global.CWShopCat?.react?.('trade');
+      global.CWWalkthrough?.onAction?.('bought');
     } else if (action === 'reroll') {
       global.CWShopCat?.react?.('reroll', state().rerolls);
     } else if (action === 'reorder') {
       global.CWWalkthrough?.onAction?.('reordered');
     }
     const sounds = {buy:'buy',buyLanternCard:'buy',buyAndUse:'buy',pick:'buy',sell:'buy',sellConsumable:'buy',reroll:'buy',rerollBoss:'buy',cashOut:state().phase==='won'?'win':'shop',startBlind:'deal',endless:'deal'};
-    changed(sounds[action],sourceRect);
+    changed(action==='tradeFamiliar'?'buy':sounds[action],sourceRect);
     if(origin && amount>0){
       const purse=layer.querySelector('.cw-purse strong, .victory-stat-wallet strong') || document.getElementById('money');
       const end=purse.getBoundingClientRect();
@@ -797,7 +822,9 @@
       section = '<table class="cw-guide"><thead><tr><th>Hand</th><th title="Times played this run">Played</th><th>Lv.</th><th class="cw-example-col">Example</th><th>Chips × Mult</th></tr></thead><tbody>' + rows + '</tbody></table>';
       if (visible.length < Object.keys(api().HANDS).length) section += '<p class="cw-guide-hint">Changing your deck can unlock hidden hands.</p>';
     }
-    const footer = guideTab === 'rules' && global.CWWalkthrough ? button('replay-walkthrough','Replay walkthrough') : '';
+    const footer = guideTab === 'rules' && global.CWWalkthrough
+      ? button('replay-walkthrough','Replay walkthrough') + button('start-practice','Play guided deal','cw-primary','first_pair')
+      : '';
     return result('Grimoire',guideTab==='rules'?'How to play':'Hand guide',tabs+section,footer);
   }
   function deckView(s) {
@@ -843,7 +870,8 @@
     const gift = global.CWFerryman.upgrades[s.ferryman?.upgrade];
     const prism = gift ? '<p><strong>'+esc(gift.name)+'</strong> · '+esc(gift.description)+'</p>' : '';
     const ledger = global.CWTacticalHud?.renderScoreLedger?.(s, { compact: true }) || '';
-    return result('Run record','Run info','<div class="cw-stats">'+stat('Ante',s.ante)+stat('Round',s.round)+stat('Blinds won',st.roundsWon)+stat('Best hand score',num(st.bestScore))+'</div>'+heading('This ante')+road(s)+(ledger ? heading('Last hand')+ledger : '')+heading('Run details')+'<div class="cw-box">'+esc(modes)+'<br><small>'+num(st.handsPlayed)+' hands played · '+num(st.discardsUsed)+' discards used'+(s.seed != null?' · Seed '+esc(s.seed):'')+'</small>'+tally+prism+'</div>',
+    const bonds=global.CWBonds?.record(s,{num,esc,button}) || '';
+    return result('Run record','Run info','<div class="cw-stats">'+stat('Ante',s.ante)+stat('Round',s.round)+stat('Blinds won',st.roundsWon)+stat('Best hand score',num(st.bestScore))+'</div>'+bonds+heading('This ante')+road(s)+(ledger ? heading('Last hand')+ledger : '')+heading('Run details')+'<div class="cw-box">'+esc(modes)+'<br><small>'+num(st.handsPlayed)+' hands played · '+num(st.discardsUsed)+' discards used'+(s.seed != null?' · Seed '+esc(s.seed):'')+'</small>'+tally+prism+'</div>'+(global.CWEncounters?.record(s)||''),
         stopBoss+button('open','Hand guide','','guide')+button('open','Career','','career')+button('open','Settings','','settings'));
   }
   function fareCardLabel(c) {
@@ -965,8 +993,9 @@
     const cleared = stakeIds.filter(id => wins[id] > 0);
     const emblem = ({arcane:'grimoire',alchemist:'potion',oracle:'orb'})[deckId] ||
       (deck.emblem ? item(deck.emblem).art : 'owl');
-    const art = '<div class="run-deck-art" data-deck="'+esc(deckId)+'" aria-hidden="true"><i></i><i></i><i><img draggable="false" src="' +
-      esc(global.CWContent.portrait(emblem)) + '" alt=""></i></div>';
+    const back=global.CWMastery?.back(profile.masteryBack) || '';
+    const art = '<div class="run-deck-art" data-deck="'+esc(deckId)+'" aria-hidden="true"><i></i><i></i><i>'+
+      (back || '<img draggable="false" src="'+esc(global.CWContent.portrait(emblem))+'" alt="">')+'</i></div>';
     const record = cleared.length ? '<span class="record-label">Cleared</span>' +
       cleared.map(id => '<span class="cleared-stake"><i aria-hidden="true">&#10003;</i> '+esc(stakes[id].name)+'</span>').join('') :
       (profile.stats.deckWins[deckId] > 0 ? num(profile.stats.deckWins[deckId])+' '+(profile.stats.deckWins[deckId]===1?'win':'wins')+' &middot; Difficulty unrecorded' : 'No campaign wins yet');
@@ -1022,14 +1051,19 @@
   }
   function restartView(s) {
     const choices = runChoices();
+    const lesson = !resumable() && !choices.profile.stats.handsPlayed && global.CWWalkthrough?.isActive?.()
+      ? '<button type="button" class="cw-lesson-entry" data-cw="start-practice" data-value="first_pair">' +
+        '<img alt="" src="' + esc(global.CWContent.portrait(item('window_basilisk').art)) + '">' +
+        '<span><strong>Play a guided deal</strong><small>Learn discards and Familiar combos in one hand.</small></span>' +
+        '<b aria-hidden="true">›</b></button>' : '';
     const start = '<button class="cw-btn cw-primary" type="submit" form="cw-new-run"'+(choices.locked?' disabled':'')+'>'+
       (choices.locked?'Deck locked':'Start run')+'</button>';
-    return result('','Choose your deck',startForm(s,choices)+(resumable() && !['won','lost'].includes(s.phase)?'<p class="cw-explain">Starting a new run replaces your active run.</p>':''),button('close','Back')+start);
+    return result('','Choose your deck',lesson+startForm(s,choices)+(resumable() && !['won','lost'].includes(s.phase)?'<p class="cw-explain">Starting a new run replaces your active run.</p>':''),button('close','Back')+start);
   }
   function parlorCard(rank,suit,extra='') {
     return '<i class="parlor-card '+extra+'"><b>'+rank+'</b><span>'+suit+'</span><small>'+suit+'</small></i>';
   }
-  function parlorScene() {
+  function parlorScene(data) {
     return '<div class="parlor-scene"><div class="parlor-painting">'+
       '<span class="parlor-lantern" aria-hidden="true"></span>'+
       '<span class="parlor-candle-glow" style="--x:67%;--y:49%" aria-hidden="true"></span>'+
@@ -1037,29 +1071,59 @@
       '<span class="parlor-snow" aria-hidden="true"></span>'+
       '<button type="button" class="dealer-window" data-cw="deal-trick" aria-label="Ask the market cat to deal a poker hand"><canvas class="dealer-cat-canvas" width="420" height="320" aria-hidden="true"></canvas></button>'+
       '<div class="dealer-hand" aria-hidden="true"></div>'+
-      '<output class="dealer-call" aria-live="polite"></output></div></div>';
+      '<output class="dealer-call" aria-live="polite"></output></div>'+global.CWHearth.lobby(data,options,esc)+'</div>';
   }
   function dealParlorTrick() {
     const hand=layer.querySelector('.dealer-hand');
     const tricks=['Pair','Three of a Kind','Straight Flush'];
-    const index=Number(hand.dataset.deal || 0);
-    const name=tricks[index], cards=guideExamples[name];
-    hand.dataset.deal=String((index+1)%tricks.length);
+    // The cat's first trick recalls the strongest real play of this run.
+    const best=state()?.chronicle?.best;
+    const recall=best?.score>0 && Array.isArray(best.cards) && best.cards.length>0 && best.cards.length<=5 &&
+      best.cards.every(c=>Number.isInteger(c.rank) && c.rank>=2 && c.rank<=14 && Object.hasOwn(suits,c.suit));
+    const index=Number(hand.dataset.deal || 0), memory=recall && index===0;
+    const name=memory ? best.name : tricks[index-Number(recall)];
+    const cards=memory ? best.cards.map(c=>rank(c.rank)+c.suit) : guideExamples[name];
+    hand.dataset.deal=String((index+1)%(tricks.length+Number(recall)));
     hand.innerHTML=cards.map((card,i)=>{
       const suit=card.slice(-1), angle=(i-(cards.length-1)/2)*18;
       return '<span class="trick-card" style="--fan:'+angle+'deg;--order:'+i+'">'+parlorCard(card.slice(0,-1),suits[suit],red(suit)?'ruby':'jade')+'</span>';
     }).join('');
-    layer.querySelector('.dealer-call').textContent=name;
+    layer.querySelector('.dealer-call').textContent=memory ? 'I remember! '+name+' · '+num(best.score) : name;
     global.CWParlorCat?.react();
     options.playSound?.('select');
   }
-  function dailyConfirmView(s) {
-    const mode = detail === 'start-daily-grimoire' ? 'Grimoire Daily' : 'Daily Run';
-    const current = api().DECKS[s.deckId]?.name || 'Current run';
-    return result(mode, 'Replace your active run?',
-      '<p class="cw-explain">Starting this daily will replace your saved ' + esc(current) +
-      ' run at Ante ' + num(s.ante) + ', Round ' + num(s.round) + '.</p>',
-      button('close','Keep current run','cw-primary') + button(detail,'Replace run','cw-danger'));
+  function dailyStatusFor(dateKey) {
+    return global.CWDaily?.createTracker(undefined,progress().profile?.id).getDailyStatus(dateKey);
+  }
+  function activeDaily(grimoireMode) {
+    const saved=options.getSideRun?.(grimoireMode?'grimoire-daily':'daily');
+    return saved && !['lost','won'].includes(saved.phase) ? saved : null;
+  }
+  function dailyConfirmView() {
+    const cfg=detail, grim=cfg.grimoireMode;
+    const mode=grim?'Grimoire Daily':'Daily Run';
+    const status=dailyStatusFor(cfg.dateKey);
+    const attempts=grim?status.grimoireAttempts:status.attempts;
+    const best=grim?status.grimoireBestScore:status.bestScore;
+    const saved=activeDaily(grim);
+    const same=saved?.dailyKey===cfg.dateKey;
+    const record=attempts ? '<p class="cw-explain">Best hand '+num(best)+' · '+num(attempts)+' completed '+(attempts===1?'attempt':'attempts')+'</p>' : '';
+    const parked=saved ? '<div class="cw-box"><strong>In progress · '+esc(saved.dailyKey)+'</strong>'+
+      '<p class="cw-explain">'+esc(api().DECKS[saved.deckId]?.name)+' · '+esc(api().STAKES[saved.stakeId]?.name)+
+      ' · Ante '+num(saved.ante)+' · Round '+num(saved.round)+'</p>'+
+      (same?'':button('daily-resume','Resume saved Daily')+'<p class="cw-explain">Starting the selected date replaces this unfinished Daily.</p>')+'</div>' : '';
+    const start=same ? button('daily-resume','Resume Daily','cw-primary') :
+      button('daily-start',saved?'Replace Daily':attempts?'Retry Daily':'Start Daily',saved?'cw-danger':'cw-primary');
+    return result(mode+' · '+cfg.dateKey,cfg.title,
+      '<div class="cw-box"><strong>'+esc(cfg.deckName)+' · '+esc(cfg.stakeName)+'</strong>'+
+      '<p class="cw-explain">'+esc(cfg.deck.description)+' '+esc(cfg.stake.description)+'</p>'+record+'</div>'+
+      parked+'<p class="cw-explain">Everyone plays the same seed with the same item pool. Your campaign stays saved separately.</p>',
+      button('close','Back')+start);
+  }
+  function launchDaily(cfg) {
+    restartSeed=restartDeck=restartChallenge='';
+    backStack.length=0;
+    options.restart(cfg.deckId,cfg.seed,cfg.stakeId,undefined,{dailyKey:cfg.dateKey,grimoireMode:cfg.grimoireMode});
   }
   function lobbyView(s) {
     const saved=resumable(), live=saved && !['won','lost'].includes(s.phase);
@@ -1069,21 +1133,21 @@
       saved ? button('continue-run','Last Result','parlor-secondary') : '';
     const decksWon=choices.deckIds.filter(id=>choices.profile.stats.deckWins[id]>0).length;
     const links='<nav class="parlor-links" aria-label="Main menu">'+
-      button('open',decksWon+' / '+choices.deckIds.length+' decks won','','career')+button('open','Card styles','','card-styles')+button('learn','How to play')+button('open','Menu','','menu')+'</nav>';
+      button('open',decksWon+' / '+choices.deckIds.length+' decks won','','career')+button('journal','Journal','journal-link')+button('open','Card styles','','card-styles')+button('learn','How to play')+button('open','Menu','','menu')+'</nav>';
     const resumeDetail=live?'<p class="resume-detail">In progress &middot; '+esc(choices.decks[s.deckId].name)+
       ' &middot; '+esc(choices.stakes[s.stakeId].name)+'</p>':'';
-    const dailyStatus = global.CWDaily?.getDailyStatus?.();
+    const dailyStatus = dailyStatusFor();
     const dailyTag = dailyStatus?.playedToday
       ? (dailyStatus.streak > 1 ? ' · ✓ ' + dailyStatus.streak + 'd' : ' · ✓')
       : (dailyStatus?.streak > 0 ? ' · ' + dailyStatus.streak + 'd' : '');
-    const dailyBtn = global.CWDaily ? button('start-daily','Daily Run'+dailyTag,'parlor-secondary') : '';
+    const dailyBtn = global.CWDaily ? button('start-daily',activeDaily(false)?'Daily · Resume':'Daily Run'+dailyTag,'parlor-secondary') : '';
     const grimDailyTag = dailyStatus?.grimoireCompleted
       ? (dailyStatus.grimoireStreak > 1 ? ' · ✓ ' + dailyStatus.grimoireStreak + 'd' : ' · ✓')
       : (dailyStatus?.grimoireStreak > 0 ? ' · ' + dailyStatus.grimoireStreak + 'd' : '');
-    const grimDailyBtn = global.CWDaily?.grimoireDailyConfig && global.CWGrimoire ? button('start-daily-grimoire','Grimoire Daily'+grimDailyTag,'parlor-secondary') : '';
+    const grimDailyBtn = global.CWDaily?.grimoireDailyConfig && global.CWGrimoire ? button('start-daily-grimoire',activeDaily(true)?'Grimoire Daily · Resume':'Grimoire Daily'+grimDailyTag,'parlor-secondary') : '';
     const title='<div class="parlor-hero"><h1 class="parlor-logo"><em>Card</em> <strong>Wizard</strong></h1>'+
       deckCarousel(choices)+'<div class="parlor-actions">'+main+secondary+dailyBtn+grimDailyBtn+button('open','Trials','parlor-secondary','playtest')+'</div>'+resumeDetail+links+'</div>';
-    return result('','Card Wizard',title+parlorScene());
+    return result('','Card Wizard',title+parlorScene(choices.profile));
   }
   function playtestView() {
     const data = progress();
@@ -1110,11 +1174,35 @@
       : '';
     const basicsSection = heading('Familiar Spotlights') +
       '<div class="practice-choices">' + basics.map(renderCard).join('') + '</div>';
-    return result('Practice table',"Wizard's Trials",puzzleSection + basicsSection);
+    const weekly=options.wantsLobby?.()?button('journal','Weekly trial','cw-primary','weekly'):'';
+    return result('Practice table',"Wizard's Trials",puzzleSection + basicsSection,weekly);
   }
   function playtestEndView(s) {
+    if(s.rehearsal) {
+      const cleared=s.phase==='payout';
+      const summary=stat('Score',num(s.score)+' / '+num(s.target))+
+        (s.lastScore ? global.CWTacticalHud.renderScoreLedger(s,{compact:true}) : '');
+      const studying=s.rehearsal.journal==='bosses';
+      return result(studying?api().BOSSES[s.bossId].name:s.rehearsal.title,cleared?'Practice cleared':'Try another approach',
+        (studying && cleared?global.CWDuels.payout(s):'')+
+        '<p class="practice-note">'+(studying?'Practice only · Your boss records are unchanged.':'Practice only · Your original result is unchanged.')+'</p>'+summary,
+        button('practice-again','Retry deal','cw-primary')+button('practice-return',s.rehearsal.returnLabel || 'Return'));
+    }
     const deal = global.CWPlaytest.getDeal?.(s.playtest) || global.CWPlaytest.deals[s.playtest];
     const cleared = s.phase === 'payout';
+    if (deal?.category === 'lesson') {
+      const combined = cleared && s.lastScore?.name === 'Pair' && s.lastScore?.total === 720;
+      const score = stat(s.lastScore?.name || 'Hand', num(s.score) + ' / ' + num(s.target));
+      const recap = combined
+        ? '<div class="cw-lesson-sum">' + formula(30,2) + ' = 60 <i>→</i> ' + formula(90,8) + ' = 720</div>' +
+          '<p class="practice-note">Window Basilisk gave each King +30 Chips. The Coven added +6 Mult for your two Familiars. That made your Pair worth 12 times as much!</p>'
+        : '<p class="practice-note">' + (cleared ? 'Another way to win! Try just the Kings to see the two Familiars combine.' :
+          'Keep the King. Discard just the 2♦, then select both Kings and press Play Hand.') + '</p>';
+      const leave = resumable() ? button('show-menu','Back to parlor',cleared?'cw-primary':'') :
+        button('finish-lesson','Choose a deck',cleared?'cw-primary':'');
+      return result(deal.title, combined ? 'A royal combination' : cleared ? 'Blind cleared' : 'Try the pair',
+        score + recap, button('start-practice','Retry deal',cleared?'':'cw-primary',s.playtest) + leave);
+    }
     const isPuzzle = Boolean(deal?.puzzle);
     const isSandbox = Boolean(deal?.sandbox);
     const used = !isPuzzle && !isSandbox && s.stats.itemUses?.[s.playtest];
@@ -1164,7 +1252,8 @@
     const description=isSets?preview.tagline:'Matching artwork for the backs, kings, queens, and jacks.';
     const tagline=description?'<p class="style-tagline">'+esc(description)+'</p>':'';
     const skinEquipped=(data.equippedCardStyle || 'classic')!=='classic';
-    const courtNote=isSets && skinEquipped?'<p>Your deck skin supplies the kings, queens, and jacks.</p>':'';
+    const courtNote=isSets && skinEquipped?'<p>Your deck skin supplies the kings, queens, and jacks.</p>':
+      !isSets && data.masteryBack?'<p>Mastery back active. Your skin still supplies court cards.</p>':'';
     const goal='<p class="style-goal"><strong>'+esc(preview.achievementName || 'Achievement')+':</strong> '+esc(preview.goal)+'</p>';
     const controls='<section class="style-options"><div class="style-titles"><h3>'+esc(preview.name)+'</h3>'+
       tagline+goal+courtNote+'</div>'+action+'<div class="style-picks"><p>'+items.filter(s=>s.earned).length+
@@ -1524,7 +1613,9 @@
     const castable=mayBuyAndUse(s,i,d);
     const description=d.kind==='pack' ? packDescription(s,d) : d.description;
     const details=global.CWCardTip.details({...d,description},false).split('\n');
-    return {d,price,reason,castable,type,details};
+    const advice=global.CWNightMarket.offerAdvice(s,d,api().shopQuote(s,price,d));
+    details.push(...advice.lines);
+    return {d,price,reason,castable,type,details,advice};
   }
   function lanternShelf(s,indices) {
     const groups = indices.filter(i=>s.offers[i]).map(i=>{
@@ -1537,7 +1628,9 @@
           ? '<span class="lantern-rank'+red(d.suit)+'">'+esc(d.enhancement==='stone'?'◆':rank(d.rank)+suits[d.suit])+'</span>'
           : '<img alt="" src="'+esc(global.CWContent.portrait(d.art))+'">';
         const variant = d.kind === 'card' ? d.rarity : [d.editionName,d.stickerName].filter(Boolean).join(' · ');
-        return '<button type="button" class="lantern-choice" data-cw="inspect-lantern" data-value="'+i+','+choice+'" aria-haspopup="dialog"'+cardTip(d)+'>'+
+        const advice=global.CWNightMarket.offerAdvice(s,d,api().shopQuote(s,pack.cost,d));
+        const tip=global.CWCardTip.attribute([global.CWCardTip.details(d,false),...advice.lines].join('\n'));
+        return '<button type="button" class="lantern-choice" data-cw="inspect-lantern" data-value="'+i+','+choice+'" aria-haspopup="dialog"'+tip+'>'+
           face+'<span>'+esc(d.name)+(variant?'<small>'+esc(variant)+'</small>':'')+'</span></button>';
       }).join('');
       return '<article class="lantern-pack"><h4>'+esc(def.name)+'</h4><div class="lantern-choices">'+choices+'</div>'+
@@ -1551,7 +1644,7 @@
     const cap=api().capacity(s);
     function stockCard(i) {
       const id=s.offers[i];
-      const {d,price,reason,castable,type,details}=shopOffer(s,i,cap);
+      const {d,price,reason,castable,type,details,advice}=shopOffer(s,i,cap);
       const family=global.CWContent.cardType(d);
       const ok=!reason;
       const before=s.catSale && api().price(s,id,false);
@@ -1574,18 +1667,23 @@
         if (castable) cast='<button type="button" class="moon-cast" data-cw="inspect-cast" data-value="'+i+'" aria-label="'+esc('Buy and cast '+d.name+' for '+cash(price))+'">Buy &amp; cast</button>';
       }
       const covBadge = d.kind==='familiar' ? (global.CWGrimoire?.renderShopCovenantBadge?.(s, id) || '') : '';
-      return '<article class="moon-item" data-stock-type="'+esc(family || d.kind)+'"><div class="moon-display">'+
-        '<div class="moon-art" inert aria-hidden="true">'+marketObject(d)+'</div>'+purchase+'</div>'+cast+covBadge+'</article>';
+      const pin=[advice.rare && d.rarity,advice.link && 'Pairing'].filter(Boolean).join(' · ');
+      const label=pin ? '<span class="moon-pin" aria-hidden="true">✦ '+esc(pin)+'</span>' : '';
+      return '<article class="moon-item" data-stock-type="'+esc(family || d.kind)+'"'+(advice.rare?' data-rare':'')+(advice.link?' data-pairing':'')+'><div class="moon-display">'+
+        '<div class="moon-art" inert aria-hidden="true">'+marketObject(d)+'</div>'+label+purchase+'</div>'+cast+covBadge+'</article>';
     }
     const count=s.shopOfferCount ?? Math.max(0,s.offers.length-3);
-    const shelf=(name,cls,indices,control='')=>{
+    const shelf=(name,cls,indices,control='',subtitle='')=>{
       const available=indices.filter(i=>s.offers[i]);
       const goods=available.length?available.map(stockCard).join(''):'<div class="moon-sold">Sold out</div>';
-      return '<section class="moon-shelf '+cls+'"><header><h3>'+name+'</h3>'+control+'</header><div class="moon-goods">'+goods+'</div></section>';
+      return '<section class="moon-shelf '+cls+'"><header><h3>'+name+'</h3>'+control+'</header>'+subtitle+'<div class="moon-goods">'+goods+'</div></section>';
     };
     const reroll=api().rerollPrice(s);
     const rerollControl=!s.rules?.noReroll?button('reroll','↻  Reroll '+(reroll?cash(reroll):'FREE'),'moon-reroll'+(reroll?'':' moon-free-roll'),'',!api().affordable(s,reroll)):'';
-    const stock=shelf('Card counter','moon-stock',Array.from({length:count},(_,i)=>i),rerollControl);
+    const night=global.CWNightMarket.special(s);
+    const trade=api().tradeChoices(s).length ? button('night-trade','Swap for '+item(s.offers[0]).name,'moon-swap') : '';
+    const specialty=night ? '<div class="moon-specialty"><span>✦ '+esc(night.stock)+'</span>'+trade+'</div>' : '';
+    const stock=shelf(night?esc(night.name):'Card counter','moon-stock',Array.from({length:count},(_,i)=>i),rerollControl,specialty);
     const packSlots=s.offers.slice(count,-1).map((_,i)=>count+i);
     const packs=s.ferryman?.upgrade==='smugglers_lantern' ? lanternShelf(s,packSlots) : shelf('Booster packs','moon-packs',packSlots);
     const voucher=shelf('Voucher','moon-vouchers',[s.offers.length-1]);
@@ -1598,7 +1696,8 @@
       button('market-jump','Items','','moon-roost')+button('market-jump','Cards','','moon-stock')+
       button('market-jump','Packs','','moon-packs')+button('market-jump','Voucher','','moon-vouchers')+
       '<strong aria-label="Available money">'+cash(s.money)+'</strong></nav>';
-    return result('Shop · Ante '+s.ante,'Moonlit Market',shortcuts+rewards+marketInventory(s,cap)+grimoireRow+'<div class="moon-shelves">'+stock+packs+voucher+'</div>',footer);
+    const outlook=global.CWNightMarket.forecast(api().shopForecast(s),esc,num);
+    return result('Shop · Ante '+s.ante,'Moonlit Market',shortcuts+outlook+(global.CWEncounters?.banner(s)||'')+rewards+marketInventory(s,cap)+grimoireRow+'<div class="moon-shelves">'+stock+packs+voucher+'</div>',footer);
   }
   function packInventoryFan(s,category,capacity) {
     const familiar=category==='familiars';
@@ -1720,9 +1819,9 @@
     const ledger = row('Blind bounty',p.blind) + row('Unused hands',p.hands) +
       (!s.rules?.noInterest || p.interest ? row('Interest',p.interest || 0) : '') + (p.bonus ? row('Bonus',p.bonus) : '');
     const carry = s.ferryman?.undertow ? '<p class="cw-explain">Gleaming Undertow carries '+num(s.ferryman.undertow)+' points, up to 25% of your next blind’s target.</p>' : '';
-    const body = '<h3 class="victory-label">Round winnings</h3>'+
+    const body = '<h3 class="victory-label">'+(global.CWDuels.payout(s) || 'Round winnings')+'</h3>'+
       '<div class="spoils-total" aria-label="'+cash(p.total)+' earned"><strong class="stat-money" aria-hidden="true">'+cash(p.total)+
-      '</strong></div><ul class="spoils-lines">'+ledger+'</ul>'+carry;
+      '</strong></div><ul class="spoils-lines">'+ledger+'</ul>'+carry+global.CWScoreFlourish.payout(s,esc);
     const finalBlind = s.ante === s.rules?.anteLimit && s.blind === 2;
     const marketGifts=[];
     if (s.rewardPacks?.length) marketGifts.push(s.rewardPacks.length===1 ? 'a free '+item(s.rewardPacks[0]).name : s.rewardPacks.length+' free packs');
@@ -1809,13 +1908,17 @@
       '<div class="verdict-total"><b>'+num(s.score)+'</b> / '+num(s.target)+' chips</div></div>';
     const stats='<div class="verdict-stats">'+stat('Blinds won',num(s.stats.roundsWon))+
       stat(s.stats.bestHand?'Best hand · '+s.stats.bestHand:'Best hand',num(s.stats.bestScore))+stat('Final purse',cash(s.money))+'</div>';
+    const data=progress();
+    const notes=global.CWWeekly.verdict(s,data,num,esc)+global.CWVerdict.render(s,data,{button,num,esc});
     const showcase=global.CWTacticalHud?.renderEndShowcase?.(s, { familiarCard, ownedItem, item }) || '';
     const copyBtn=global.CWDaily ? button('copy-result','Copy Result') : '';
     const image = global.CWTacticalHud && prepareVerdictImage(s);
     const pngBtn = image ? button('download-share-png',verdictImageLabel(image),'','',!image.ready) : '';
-    const actions=button('replay','Play Again','verdict-play')+copyBtn+pngBtn+button('show-menu','Main Menu')+
+    const campaign=s.sideSlot && options.getCampaign?.();
+    const campaignBtn=s.sideSlot ? button('daily-campaign',campaign && !['won','lost'].includes(campaign.phase)?'Resume campaign':'New campaign') : '';
+    const actions=button('replay',s.dailyKey?'Retry Daily':s.sideSlot==='weekly'?'Retry Weekly':'Play Again','verdict-play')+campaignBtn+copyBtn+pngBtn+button('show-menu','Main Menu')+
       (won && !s.challengeId?button('endless','Continue Endless','verdict-endless'):'');
-    return {...result('Ante '+s.ante+'  /  Round '+s.round,won?'You won!':'You lost',crest+summary+stats+showcase,actions),showcase:Boolean(showcase)};
+    return {...result('Ante '+s.ante+'  /  Round '+s.round,won?'You won!':'You lost',crest+summary+stats+notes+showcase,actions),showcase:Boolean(showcase)};
   }
   const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
 
@@ -1943,6 +2046,17 @@
   }
   function act(name, value, control) {
     if (casting) return;
+    if (name==='journal') {
+      const from=page==='journal' && global.CWJournal.has(detail) ? detail : '';
+      open('journal',value);
+      if (!value && from) layer.querySelector('.journal-leaf[data-value="'+from+'"]')?.focus();
+      return;
+    }
+    if (page==='journal' && name.startsWith('journal-')) {
+      return global.CWJournal.act({...journalContext(state()),name,value,control});
+    }
+    if (state()?.rehearsal && name==='practice-again') return options.retryPractice();
+    if (state()?.rehearsal && name==='practice-return') return options.exitPractice();
     if(name==='market-jump' && page==='shop'){
       const body=dialog().querySelector('.cw-body');
       const target=body.querySelector('.'+CSS.escape(value));
@@ -1955,6 +2069,31 @@
     }
     const s=state() || {};
     const index=Number(value);
+    if(name==='night-trade' && page==='shop'){
+      const wanted=s.offers[0], choices=api().tradeChoices(s);
+      if(!choices.length)return announce('No eligible trades remain.');
+      const receive=item(wanted);
+      const describe=ref=>[s.familiars.indexOf(ref)+1+' ·',item(ref).editionName,item(ref).name,item(ref).stickerName].filter(Boolean).join(' ');
+      const actions=choices.map(ref=>({label:describe(ref),run:()=>{
+        const from=ownedItem(s,'familiars',s.familiars.indexOf(ref));
+        const text='Give up '+describe(ref)+'?\n'+from.description+'\nIts growth is lost. The exchange pays no cash and triggers no sale effects.\nReceive '+global.CWCardTip.details(receive,false);
+        inspect(control,[{label:'Confirm swap',run:()=>perform(control.getBoundingClientRect(),'tradeFamiliar',ref,wanted)},{label:'Cancel'}],{text,type:'Travelling merchant'});
+      }}));
+      return inspect(control,actions,{type:'Travelling merchant',text:'Trade for '+global.CWCardTip.details(receive,false)+'\nChoose a Familiar to offer. Confirm one exchange this visit, or close to keep your team.'});
+    }
+    if (page==='encounter') {
+      if (name==='visitor-step') {
+        detail=value;
+        paint(true);
+        dialog().focus({preventScroll:true});
+        return;
+      }
+      if (name==='visitor-accept') {
+        if (value!==detail || !api().resolveEncounter(s,value)) return announce('This offer is no longer available.');
+        close();
+        return changed('buy');
+      }
+    }
     if(page==='ferryman' && name.startsWith('ferry-')){
       const action=global.CWFerryman.handle(s,name,value,api());
       if(action==='bought')return changed('buy',control?.getBoundingClientRect());
@@ -2018,7 +2157,7 @@
       const label = pack.spent ? 'Lantern used · Resets next shop' : 'Buy card · '+cash(pack.cost);
       return inspect(control,[{label, disabled:!canBuy,
         run:()=>perform(control.getBoundingClientRect(),'buyLanternCard',slot,choice)}],
-        {text:global.CWCardTip.details(d,false),type:item(s.offers[slot]).name,reason});
+        {text:control.dataset.cardTip,type:item(s.offers[slot]).name,reason});
     }
     if (name==='inspect-offer') {
       const {d,price,reason,castable,type,details}=shopOffer(s,index,api().capacity(s));
@@ -2049,6 +2188,10 @@
       if(!options.equipCardSet?.(value))return;
       return announce(value==='classic'?'Card set removed.':'Card set equipped.');
     }
+    if(name==='finish-lesson' && s.playtest==='first_pair') {
+      if (options.showMenu?.()) open('restart');
+      return;
+    }
     if(name==='start-practice' && (global.CWPlaytest.getDeal?.(value) || global.CWPlaytest.deals[value])) {
       backStack.length=0;
       route('');
@@ -2064,32 +2207,41 @@
     }
     if(name==='deal-trick' && page==='lobby') return dealParlorTrick();
     if(name==='learn') { guideTab='rules'; return open('guide'); }
-    if(name==='replay' && (s.phase==='won' || s.phase==='lost')) {
-      backStack.length=0;
-      return options.restart(s.deckId,undefined,s.stakeId,s.challengeId,{grimoireMode:Boolean(s.grimoireMode)});
-    }
-    if(page==='lobby' && (name==='start-daily' || name==='start-daily-grimoire') &&
-        resumable() && !['won','lost'].includes(s.phase)) {
-      return open('daily-confirm',name);
-    }
-    if(name==='start-daily' && global.CWDaily) {
-      const cfg=global.CWDaily.dailyConfig(undefined,api());
-      if(!cfg) return;
-      backStack.length=0;
-      restartSeed='';
-      restartDeck='';
-      options.restart?.(cfg.deckId,cfg.seed,cfg.stakeId,undefined,{dailyKey:cfg.dateKey,grimoireMode:false});
-      sync();
+    if(name==='practice-loss' && page==='lost') {
+      const practice=global.CWVerdict.rehearse(s);
+      if(practice) options.enterPractice(practice);
       return;
     }
-    if(name==='start-daily-grimoire' && global.CWDaily?.grimoireDailyConfig) {
-      const cfg=global.CWDaily.grimoireDailyConfig(undefined,api());
-      if(!cfg) return;
-      backStack.length=0;
+    if(name==='verdict-recommend' && !s.sideSlot && (page==='won' || page==='lost')) {
+      const next=global.CWVerdict.recommend(s,progress());
+      if(value!==next.id || !['decks','challenges'].includes(next.group))return;
+      restartDeck=next.group==='decks'?next.id:'';
+      restartChallenge=next.group==='challenges'?next.id:'';
       restartSeed='';
-      restartDeck='';
-      options.restart?.(cfg.deckId,cfg.seed,cfg.stakeId,undefined,{dailyKey:cfg.dateKey,grimoireMode:true});
-      sync();
+      restartGrimoire=false;
+      backStack.push([page,detail]);
+      return route('restart');
+    }
+    if(name==='replay' && (s.phase==='won' || s.phase==='lost')) {
+      backStack.length=0;
+      if(s.dailyKey)return launchDaily(global.CWDaily.dailyConfig(s.dailyKey,api(),{grimoireMode:s.grimoireMode}));
+      if(s.sideSlot==='weekly')return options.restart(s.deckId,s.seed,s.stakeId,s.challengeId,{sideSlot:'weekly'});
+      return options.restart(s.deckId,undefined,s.stakeId,s.challengeId,{grimoireMode:Boolean(s.grimoireMode)});
+    }
+    if(name==='daily-campaign' && s.sideSlot){
+      restartDeck=restartSeed=restartChallenge='';
+      restartGrimoire=false;
+      backStack.length=0;
+      options.showMenu();
+      if(resumable() && !['won','lost'].includes(state().phase))return options.continueRun();
+      return open('restart');
+    }
+    if((name==='start-daily' || name==='start-daily-grimoire') && global.CWDaily) {
+      return open('daily-confirm',global.CWDaily.dailyConfig(undefined,api(),{grimoireMode:name==='start-daily-grimoire'}));
+    }
+    if(page==='daily-confirm' && name==='daily-start')return launchDaily(detail);
+    if(page==='daily-confirm' && name==='daily-resume'){
+      if(!options.resumeSideRun?.(detail.grimoireMode?'grimoire-daily':'daily'))announce('This Daily could not be resumed.');
       return;
     }
     if(name==='copy-result' && global.CWDaily) {
@@ -2123,6 +2275,8 @@
       return;
     }
     if(name==='replay-seed') {
+      const day=control.closest('[data-daily]')?.dataset.daily;
+      if(day)return open('daily-confirm',global.CWDaily.dailyConfig(day,api(),{grimoireMode:control.dataset.grimoire === 'true'}));
       restartSeed=String(value || '');
       const deckId=control?.dataset?.deck || '';
       const stakeId=control?.dataset?.stake || '';
@@ -2164,6 +2318,7 @@
       const [a, b] = cauldronPicks;
       const res=global.CWGrimoire.brewSpells(s, a, b);
       if(!res?.ok) { options.playSound?.('error'); announce('Choose 2 stored spells to brew (once per Ante).'); return; }
+      options.recordFeature?.('brew');
       options.haptic?.('brew');
       global.CWShopCat?.react?.('brew');
       options.toast?.(res.label);
@@ -2184,6 +2339,7 @@
     if(name==='deck-tab') { deckTab=value; return paint(false); }
     if(name==='deck-section') {
       deckSection=deckSection==='odds'?'cards':'odds';
+      if(deckSection==='odds')options.recordFeature?.('odds');
       return paint(true);
     }
     if(name==='collection-tab') { collectionTab=value; collectionFilter='all'; collectionQuery=''; collectionRarity='all'; collectionCovenant='all'; return paint(false); }

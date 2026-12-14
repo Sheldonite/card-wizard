@@ -4,6 +4,10 @@
 
   const familiarRules = root.CWFamiliarUnlocks || (typeof require === "function" && require("./familiar-unlocks.js"));
   const key = "card-wizard.profiles.1";
+  const chronicle = root.CWChronicle || (typeof require === "function" && require("./chronicle.js"));
+  const almanac = root.CWAlmanac || (typeof require === "function" && require("./almanac.js"));
+  const mastery = root.CWMastery || (typeof require === "function" && require("./mastery.js"));
+  const observations = root.CWObservations || (typeof require === "function" && require("./observations.js"));
   const legacyKey = "card-wizard.run.1";
   const counterKeys = ["handsPlayed", "discardsUsed", "roundsWon", "skipped",
     "purchases", "moneyEarned", "packsOpened", "bossesWon", "spellsCast",
@@ -136,6 +140,11 @@
 
   function validRun(run) {
     return Boolean(run && Array.isArray(run.deck) && Array.isArray(run.familiars) && run.stats);
+  }
+
+  function sideSlot(run) {
+    if (run?.dailyKey) return run.grimoireMode ? "grimoire-daily" : "daily";
+    return run?.sideSlot;
   }
 
   function savedStats(profile) {
@@ -339,6 +348,7 @@
     }
     const tracking = profile.tracking;
     if (tracking.practice) return;
+    chronicle?.track(profile, tracking, run);
 
     function applyDelta(previousCounts, id, current, totals) {
       const earlier = count(own(previousCounts, id));
@@ -484,7 +494,19 @@
       dirty = !saved;
       return saved;
     }
-    const active = () => data.profiles.find(profile => profile.id === activeId);
+    function active() {
+      const profile = data.profiles.find(entry => entry.id === activeId);
+      // Older profiles stored an in-progress Daily in the campaign slot.
+      // Migrate lazily, including after refresh(), before any save can overwrite it.
+      const slot = sideSlot(profile.run);
+      if (validId(slot)) {
+        profile.sideRuns ??= {};
+        profile.sideRuns[slot] ??= {...profile.run, sideSlot:slot};
+        if (profile.tracking?.id === profile.run.runId) profile.tracking = null;
+        profile.run = null;
+      }
+      return profile;
+    }
     const summarize = profile => ({ id: profile.id, name: profile.name, active: profile.id === activeId });
 
     return {
@@ -529,6 +551,12 @@
         run.unlocks = {...run.unlocks, familiars:availableFamiliars(game, familiarCareer(profile, game))};
         return run;
       },
+      getSideRun(slot) {
+        if (!validId(slot)) return null;
+        refresh();
+        const saved = active().sideRuns?.[slot];
+        return validRun(saved) ? copy(saved) : null;
+      },
       getEquippedCardStyle() {
         refresh();
         const profile = active();
@@ -539,11 +567,25 @@
         const profile = active();
         if (id !== "classic" && !profileStyles(profile).some(style => style.id === id && style.earned)) return false;
         profile.cardStyle = id;
+        delete profile.masteryBack;
         persist();
         return true;
       },
       takeCardStyleUnlocks() {
         return styleNotifications.splice(0);
+      },
+      getMastery() {
+        refresh();
+        return (root.CWMastery || mastery).palette(active());
+      },
+      equipMasteryBack(id) {
+        refresh();
+        const profile=active();
+        if (id !== '' && !(root.CWMastery || mastery).deckEarned(profile,id)) return false;
+        if (id) profile.masteryBack=id;
+        else delete profile.masteryBack;
+        persist();
+        return true;
       },
       getEquippedCardSet() {
         refresh();
@@ -578,17 +620,57 @@
         add(stats.puzzleWins, puzzleId);
         return persist();
       },
+      // Logging is profile-specific. No event history is created by default.
+      setObservations(enabled) {
+        refresh();
+        const profile = active();
+        if (enabled) profile.observations ??= observations.fresh();
+        else delete profile.observations;
+        return persist();
+      },
+      recordFeature(name) {
+        if (!Object.hasOwn(observations.features,name) || !active().observations) return;
+        refresh();
+        const counts = active().observations?.features;
+        if (!counts) return;
+        add(counts,name);
+        return persist();
+      },
       saveRun(run) {
         if (!validRun(run) || run.playtest) return false;
         refresh();
         const profile = active();
         const snapshot = copy(run);
+        const slot = sideSlot(run);
+        if (slot != null) {
+          if (!validId(slot)) return false;
+          profile.sideRuns ??= {};
+          snapshot.runId ||= profile.sideRuns[slot]?.runId || makeId();
+          snapshot.sideSlot = slot;
+          observations?.observe(profile.observations,profile.sideRuns[slot],snapshot);
+          profile.sideRuns[slot] = snapshot;
+          if (slot === 'weekly') almanac?.track(profile,snapshot);
+          run.runId = snapshot.runId;
+          run.sideSlot = slot;
+          return persist();
+        }
         snapshot.runId ||= profile.run?.runId || makeId();
         const game = dataForGame();
         const career = familiarCareer(profile, game);
         const previous = {...career.earned};
         const previousStyles = new Set(profileStyles(profile).filter(style => style.earned).map(style => style.id));
         const previousSets = new Set(profileCardSets(profile).filter(set => set.earned).map(set => set.id));
+        if (!run.seeded && !snapshot.startingRecords) {
+          const stats = savedStats(profile);
+          const achievements = earnedAchievements(stats, profile.discovered);
+          snapshot.startingRecords = {
+            bestScore:stats.bestScore, bestAnte:stats.bestAnte,
+            unlocked:getAvailability(game,stats,achievements,career).unlocked,
+            achievements:achievements.filter(a=>a.earned).map(a=>a.id),
+            cardStyles:[...previousStyles], cardSets:[...previousSets]
+          };
+          run.startingRecords = copy(snapshot.startingRecords);
+        }
         trackRun(profile, snapshot);
         for (const style of profileStyles(profile)) {
           if (style.earned && !previousStyles.has(style.id)) styleNotifications.push(style);
@@ -603,6 +685,7 @@
         for (const f of Object.values(game.familiars)) {
           if (career.earned[f.joker] && !previous[f.joker]) notifications.push(f.id);
         }
+        observations?.observe(profile.observations,profile.run,snapshot);
         profile.run = snapshot;
         return persist();
       },
@@ -619,6 +702,7 @@
       clearRun() {
         refresh();
         const profile = active();
+        observations?.abandon(profile.observations,'Cleared');
         if (profile.tracking && !profile.tracking.finished && !profile.tracking.practice) {
           profile.stats.runsAbandoned++;
           const career = familiarCareer(profile, dataForGame());
@@ -645,8 +729,10 @@
         const collection = buildCollection(game, discovered, availability);
         const styles = cardStyles(achievements);
         const sets = cardSets(achievements);
-        return { profile: summarize(profile), deckDifficulties: { ...profile.deckDifficulties },
-          stats, puzzleWins: { ...(stats.puzzleWins || {}) }, discovered, ...availability, achievements, familiarAchievements, collection,
+        return { profile: summarize(profile), chronicle: copy(profile.chronicle || chronicle?.blank() || {}), deckDifficulties: { ...profile.deckDifficulties },
+          observations:profile.observations ? copy(profile.observations) : null,
+          stats, weekly:copy(profile.weekly || {}), puzzleWins: { ...(stats.puzzleWins || {}) }, discovered, ...availability, achievements, familiarAchievements, collection,
+          masteryBack:profile.masteryBack || '',
           cardStyles:styles, equippedCardStyle:equippedStyle(profile,styles)?.id || "classic",
           cardSets:sets, equippedCardSet:equippedCardSet(profile,sets)?.id || "classic" };
       }

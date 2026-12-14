@@ -1,0 +1,49 @@
+/* Hand milestones on the felt and the same palette in the round receipt. */
+:is(.cw-fx-cast,.finishing-hand)[data-tier="0"] { --score-light:#b3f1d4 }
+:is(.cw-fx-cast,.finishing-hand)[data-tier="1"] { --score-light:#93e7ff }
+:is(.cw-fx-cast,.finishing-hand)[data-tier="2"] { --score-light:#d5b4ff }
+:is(.cw-fx-cast,.finishing-hand)[data-tier="3"] { --score-light:#ffb3ac }
+:is(.cw-fx-cast,.finishing-hand)[data-tier="4"] { --score-light:#ffe388 }
+.cw-score-insignia {
+  position:absolute; z-index:9; bottom:2%; left:50%; transform:translateX(-50%);
+  color:var(--score-light); background:linear-gradient(#2e203a,#161126);
+  font:700 clamp(10px,.98vw,16px)/1.25 var(--ui,system-ui);
+  padding:.32em .7em; border:1px solid; border-radius:1.25em; white-space:nowrap;
+  max-width:112%; text-overflow:ellipsis; overflow:hidden;
+  box-shadow:0 1px 8px #100726aa,0 0 16px color-mix(in srgb,var(--score-light) 36%,transparent);
+}
+.cw-fx-cast[data-tier] :is(.cw-fx-total,.cw-winning-total) {
+  color:var(--score-light); text-shadow:0 2px 2px #1d1127,0 0 12px color-mix(in srgb,var(--score-light) 65%,transparent);
+}
+.cw-fx-cast[data-tier] .cw-fx-receipt {position:relative; isolation:isolate}
+.cw-fx-cast[data-tier]:not([data-tier="0"]) .cw-fx-receipt::before {
+  content:""; position:absolute; z-index:-1; inset:-10% 0; pointer-events:none;
+  background:radial-gradient(ellipse at center,color-mix(in srgb,var(--score-light) 23%,transparent),transparent 68%);
+}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.still) .cw-score-insignia {animation:score-unseal .32s cubic-bezier(.18,.8,.22,1.22) both}
+  body:not(.still) .cw-fx-cast[data-tier] .cw-fx-receipt::before {animation:score-halo .56s ease-out}
+}
+@keyframes score-unseal { from {transform:translateX(-50%) scale(.82);opacity:0} }
+@keyframes score-halo { from {transform:scale(.7);opacity:0} 60% {transform:scale(1.15)} }
+.finishing-hand {border-block-start:1px solid #ba9cc13f; text-align:left; overflow-wrap:anywhere}
+.finishing-hand > summary {
+  display:grid; gap:.26em; padding:10px 0;
+  color:#e6dcec; font:500 clamp(13px,1vw,16px)/1.3 var(--ui,system-ui);
+  cursor:pointer; font-variant-numeric:tabular-nums;
+}
+.finishing-hand > summary::-webkit-details-marker {display:none}
+.finishing-hand > summary:focus-visible {outline:2px solid var(--score-light); outline-offset:3px}
+.finishing-hand > summary:hover .finish-top span {text-decoration:underline}
+.finish-top {display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.finish-top b {font-size:.85em;color:var(--score-light)}
+.finish-top span {color:#ffdf94;white-space:nowrap}
+.finish-top span::after {content:" ＋"}
+.finishing-hand[open] .finish-top span::after {content:" −"}
+.finishing-hand small {font-size:.92em; color:#d6c9de}
+.finishing-hand .cw-ledger-list {max-height:min(32dvh,280px)}
+.finishing-hand .cw-ledger-step {flex-wrap:wrap}
+@media(max-width:680px), (max-height:620px) {
+  .finishing-hand > summary {padding:6px 0;gap:2px}
+  .finishing-hand .cw-ledger-running {font-size:11px}
+}

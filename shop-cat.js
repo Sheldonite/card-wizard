@@ -303,6 +303,11 @@
     if (rerolls >= 3) {
       return { text: MANY_REROLL_LINES[rerolls % MANY_REROLL_LINES.length], mood: "tease" };
     }
+    const specialty = root.CWNightMarket?.special(run);
+    if (specialty) return {text:specialty.line,mood:"welcome"};
+    if (run.offers?.some(ref=>root.CW?.item?.(ref)?.rarity==="Rare")) {
+      return {text:"See that glint? I saved you a rare one.",mood:"rare"};
+    }
     if (typeof run.money === "number" && run.money < 3) {
       return { text: "Window shopping? Pockets look light~", mood: "tease" };
     }
@@ -369,6 +374,13 @@
     const now = root.performance?.now?.() ?? Date.now();
     if (kind === "pet") {
       pet();
+      return;
+    }
+    if (kind === "trade") {
+      happyBlinkStart = now;
+      spawnParticles("sparkle");
+      showReaction("A fair swap. I counted all the paws.", "buy", 3900);
+      syncMotion();
       return;
     }
     if (kind === "buy") {

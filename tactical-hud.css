@@ -22,6 +22,13 @@
   border-color: #a64a60;
   background: linear-gradient(155deg, #371e2c, #241724 58%, #2a1826);
 }
+.cw-ledger-ruling {
+  margin:0; padding:5px 9px; border-left:3px solid currentColor;
+  background:#201624; color:#ffd2a2; overflow-wrap:anywhere;
+  font:600 13px/1.4 var(--sans);
+}
+.cw-ledger-ruling.is-dispelled {color:#a9f4d6}
+body.high-contrast .cw-ledger-ruling {color:#fff}
 .cw-ledger-empty {
   margin: 0;
   padding: 6px 2px;

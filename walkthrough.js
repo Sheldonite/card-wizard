@@ -10,8 +10,8 @@
       number: 1,
       title: "Play a Poker Hand",
       placement: "top",
-      html: 'Select up to 5 cards, then press <strong>Play Hand</strong> to score.',
-      text: "Select up to 5 cards, then press Play Hand to score.",
+      html: 'Select up to 5 cards. <strong>Play Hand</strong> scores gold-edged cards. <strong>Discard</strong> draws replacements.',
+      text: "Select up to 5 cards. Play Hand scores gold-edged cards. Discard draws replacements.",
       confirmLabel: null
     },
     {
@@ -35,6 +35,45 @@
   ]);
 
   const STEP_MAP = Object.fromEntries(STEPS.map(step => [step.id, step]));
+
+  // A practice deal only. Never modify the live deck or reveal a campaign draw.
+  function lessonTip(run, selectedIds) {
+    const selected = run.hand.filter(c => selectedIds.includes(c.id));
+    const kings = run.hand.filter(c => c.rank === 13);
+    if (run.familiars.length < 2) return "Retry the deal to bring back both Familiars.";
+    if (run.discards) {
+      if (selected.some(c => c.rank === 13)) return "Keep the King. Deselect it and discard the 2♦.";
+      if (selected.length === 1 && selected[0].rank === 2) return "Press Discard to draw a card and keep your hand.";
+      return "Select the 2♦ and press Discard. Keep the King.";
+    }
+    if (kings.length < 2) return "Retry the deal and keep the King this time.";
+    if (!selected.length) return "Select both Kings. Your discard saved the hand.";
+    if (selected.length === 2 && selected.every(c => c.rank === 13)) {
+      return "Both Kings score. Press Play Hand to combine bonuses.";
+    }
+    return "Select just the two Kings to trigger both Familiars.";
+  }
+
+  function shopChoice(run) {
+    if (run.phase !== "shop" || run.pack || !root.CW?.canBuy) return null;
+    let egg = null;
+    for (const [index, ref] of (run.offers || []).entries()) {
+      if (!ref || !root.CW.canBuy(run, index)) continue;
+      const item = root.CW.item(ref);
+      if (item?.kind === "familiar") return { index, item };
+      if (item?.id === "familiar_egg" && !run.rules.noFamiliars &&
+          run.familiars.length < root.CW.capacity(run).familiars) egg = { index, item };
+    }
+    return egg;
+  }
+
+  function orderWarning(run) {
+    return root.CWTacticalHud?.lintRoost?.(run)?.warnings.find(w => w.type === "order");
+  }
+
+  function escapeHTML(text) {
+    return String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  }
 
   function browserStorage() {
     try { return root.localStorage || null; } catch { return null; }
@@ -97,12 +136,12 @@
     let initialized = false;
     let lastContext = { page: "", run: null };
     let baselineHands = 0;
-    let baselinePurchases = 0;
+    let lastRun = null;
+    let lastFamiliarCount = 0;
     let pendingBaseline = false;
     let container = null;
     let activeStepId = null;
     let spotlightEl = null;
-    const compactTable = root.matchMedia?.("(max-width: 760px), (orientation: landscape) and (max-width: 1050px) and (max-height: 500px)");
 
     function ensureLoaded() {
       if (!state) state = readState(storage);
@@ -136,7 +175,9 @@
         return document.querySelector(".action-bar .action-btn.play") || document.getElementById("hand");
       }
       if (stepId === "shop") {
-        return document.querySelector('.cw-dialog[data-page="shop"] .moon-stock');
+        const choice = shopChoice(lastContext.run);
+        return choice && document.querySelector('.cw-dialog[data-page="shop"] :is(.moon-purchase, .lantern-pack [data-cw="inspect-offer"])[data-value="' + choice.index + '"]')
+          ?.closest(".moon-item, .lantern-pack");
       }
       if (stepId === "reorder") {
         if (page === "shop") {
@@ -180,6 +221,10 @@
         const action = btn.dataset.wtAction;
         if (action === "dismiss") {
           dismiss();
+        } else if (action === "find") {
+          const target = resolveSpotlightTarget("shop", "shop");
+          target?.scrollIntoView({ block: "center", inline: "nearest" });
+          target?.querySelector('.moon-purchase, [data-cw="inspect-offer"]')?.focus({ preventScroll: true });
         } else if (action === "confirm") {
           const stepId = btn.dataset.wtStep || activeStepId;
           if (stepId && Object.hasOwn(state.completed, stepId)) {
@@ -202,7 +247,9 @@
         return `<i class="${cls}" aria-hidden="true"></i>`;
       }).join("");
 
-      const confirmBtn = step.confirmLabel
+      const confirmBtn = step.id === "shop"
+        ? '<button type="button" class="cw-wt-btn cw-wt-confirm" data-wt-action="find">Show me</button>'
+        : step.confirmLabel
         ? `<button type="button" class="cw-wt-btn cw-wt-confirm" data-wt-action="confirm" data-wt-step="${step.id}">${step.confirmLabel}</button>`
         : "";
 
@@ -231,19 +278,9 @@
       const page = typeof context?.page === "string" ? context.page : "";
       const onTable = (!page || page === "play") && run.phase === "play";
       const inShop = page === "shop" || (!page && run.phase === "shop");
-      const familiarCount = Array.isArray(run.familiars) ? run.familiars.length : 0;
-
-      if (onTable) {
-        if (!state.completed.play) return "play";
-        if (!state.completed.reorder && familiarCount >= 2) return "reorder";
-        return null;
-      }
-
-      if (inShop) {
-        if (!state.completed.shop) return "shop";
-        if (!state.completed.reorder && familiarCount >= 2) return "reorder";
-        return null;
-      }
+      if (onTable && !state.completed.play) return "play";
+      if (inShop && !state.completed.shop && shopChoice(run)) return "shop";
+      if ((onTable || inShop) && !state.completed.reorder && orderWarning(run)) return "reorder";
 
       return null;
     }
@@ -264,23 +301,35 @@
         return null;
       }
 
-      const step = STEP_MAP[stepId];
+      const step = { ...STEP_MAP[stepId] };
       const page = lastContext.page || lastContext.run?.phase;
-      const inlineHost = stepId === "play" && compactTable?.matches && document.getElementById("cast-zone");
-      const marketHost = page === "shop" && compactTable?.matches && document.querySelector('.cw-dialog[data-page="shop"] .cw-body');
+      if (stepId === "shop") {
+        const { item } = shopChoice(lastContext.run);
+        step.html = item.id === "familiar_egg"
+          ? 'Open the <strong>Familiar Egg</strong> under Booster packs. Choose one of three Familiars.'
+          : 'Try <strong>' + escapeHTML(item.name) + '</strong> from the Card counter. ' + escapeHTML(item.description);
+      }
+      if (stepId === "reorder") {
+        const warning = orderWarning(lastContext.run);
+        step.html = 'Move <strong>' + escapeHTML(warning.fromName) + '</strong> left of <strong>' +
+          escapeHTML(warning.rightOfName) + '</strong> so +Mult applies before ×Mult.';
+      }
+      const marketHost = page === "shop" && document.querySelector('.cw-dialog[data-page="shop"] .cw-body');
+      const inlineHost = !marketHost && document.getElementById("cast-zone");
       const host = inlineHost || marketHost || document.body;
       if (el.parentElement !== host) {
         if (marketHost) marketHost.prepend(el);
         else host.appendChild(el);
       }
 
-      if (el.dataset.step !== stepId || el.hidden) {
+      if (el.dataset.step !== stepId || el.hidden || el.dataset.copy !== step.html) {
         el.innerHTML = renderStepMarkup(step);
         el.dataset.step = stepId;
+        el.dataset.copy = step.html;
       }
       el.dataset.placement = inlineHost ? "inline" : marketHost ? "inline-market" : step.placement;
       el.hidden = false;
-      applySpotlight(inlineHost ? null : stepId, page);
+      applySpotlight(inlineHost && stepId === "play" ? null : stepId, page);
       return stepId;
     }
 
@@ -290,7 +339,6 @@
         state = null;
       }
       ensureLoaded();
-      if (!initialized && hasDOM()) compactTable?.addEventListener("change", render);
       initialized = true;
       if (hasDOM()) ensureBanner();
       return api;
@@ -306,15 +354,16 @@
 
       if (run && !run.playtest && isActive()) {
         const handsPlayed = Math.max(0, Number(run.stats?.handsPlayed) || 0);
-        const purchases = Math.max(0, Number(run.stats?.purchases) || 0);
+        const count = run.familiars?.length || 0;
+        const acquired = run === lastRun && count > lastFamiliarCount;
+        lastRun = run;
+        lastFamiliarCount = count;
 
         if (pendingBaseline) {
           baselineHands = handsPlayed;
-          baselinePurchases = purchases;
           pendingBaseline = false;
         } else {
           if (handsPlayed < baselineHands) baselineHands = handsPlayed;
-          if (purchases < baselinePurchases) baselinePurchases = purchases;
         }
 
         let changed = false;
@@ -322,7 +371,7 @@
           state.completed.play = true;
           changed = true;
         }
-        if (!state.completed.shop && purchases > baselinePurchases) {
+        if (!state.completed.shop && acquired && run.phase === "shop") {
           state.completed.shop = true;
           changed = true;
         }
@@ -335,16 +384,16 @@
     function onAction(kind) {
       if (!initialized) init();
       ensureLoaded();
-      if (state.dismissed) return null;
+      if (state.dismissed || lastContext.run?.playtest) return null;
 
       const normalized = String(kind || "").trim().toLowerCase();
       let stepKey = null;
       if (normalized === "hand-played" || normalized === "play" || normalized === "scored") {
         stepKey = "play";
       } else if (normalized === "bought" || normalized === "buy" || normalized === "purchase") {
-        stepKey = "shop";
+        return sync(lastContext);
       } else if (normalized === "reordered" || normalized === "reorder") {
-        stepKey = "reorder";
+        if (activeStepId === "reorder" && !orderWarning(lastContext.run)) stepKey = "reorder";
       }
 
       if (stepKey && !state.completed[stepKey]) {
@@ -361,11 +410,13 @@
       const refRun = runOverride || lastContext?.run || null;
       if (refRun && !refRun.playtest) {
         baselineHands = Math.max(0, Number(refRun.stats?.handsPlayed) || 0);
-        baselinePurchases = Math.max(0, Number(refRun.stats?.purchases) || 0);
+        lastRun = refRun;
+        lastFamiliarCount = refRun.familiars?.length || 0;
         pendingBaseline = false;
       } else {
         baselineHands = 0;
-        baselinePurchases = 0;
+        lastRun = null;
+        lastFamiliarCount = 0;
         pendingBaseline = true;
       }
       persist();
@@ -391,6 +442,18 @@
       };
     }
 
+    function selectionTip(run, selectedIds, view) {
+      if (run.playtest || !view || view.blocked || !isActive() || state.completed.play) return "";
+      const scoring = view.scoring?.length;
+      if (!scoring) return "";
+      if (scoring < selectedIds.length) {
+        return (scoring === 1 ? "Only the gold-edged card scores." : "Only gold-edged cards score.") +
+          (run.discards > 0 ? " Discard unwanted cards to draw replacements." : "");
+      }
+      if (view.name === "High Card" && run.discards > 0) return "Discard to draw again without spending a hand.";
+      return "Gold edges show scoring cards. Press Play Hand.";
+    }
+
     const api = {
       STORAGE_KEY,
       STEPS,
@@ -401,6 +464,9 @@
       dismiss,
       isActive,
       getState,
+      selectionTip,
+      lessonTip,
+      shopChoice,
       createWalkthrough
     };
 

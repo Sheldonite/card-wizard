@@ -1,0 +1,53 @@
+/* Bound in dark leather, with brass tooling to match the parlor menus. */
+.cw-dialog[data-page="journal"] {
+  width:min(100%, 840px); --j-gold:#ffe0a2; --j-muted:#d3bfd4; --j-line:#906e6399;
+  --j-paper:#f8eee2; --j-ink:#21182c; --j-green:#9ae7cd;
+}
+.cw-dialog[data-page="journal"] .cw-body {
+  background:radial-gradient(ellipse 70% 60% at 40% 0,#54324980,transparent),#201825;
+}
+.journal-index {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px}
+.journal-leaf {
+  display:grid; grid-template-columns:52px 1fr auto; align-items:center; gap:14px;
+  padding:18px 16px; border:1px solid var(--j-line); border-radius:8px; text-align:left;
+  color:var(--j-gold); font:inherit; background:linear-gradient(120deg,#4a2f43,#2c213a 72%);
+  box-shadow:0 3px 5px #120b1966,inset 0 0 0 3px #28172a,inset 0 0 0 4px #bd866733;
+}
+.journal-leaf:is(:hover,:focus-visible) {border-color:var(--j-gold);background:linear-gradient(115deg,#593951,#392b42)}
+.journal-leaf img {width:100%;max-height:64px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 4px 2px #120915aa)}
+.journal-leaf b {display:block;font:700 20px/1.15 var(--pixel)}
+.journal-leaf small {display:block;color:var(--j-muted);font:500 13px/1.4 var(--sans);margin-top:6px}
+.journal-leaf i {font:22px Georgia,serif}
+.journal-page {color:var(--j-paper); overflow-wrap:anywhere}
+.journal-page h3 {color:var(--j-gold);font:700 20px/1.2 var(--pixel);margin:18px 0 10px}
+.journal-page h3:first-child {margin-top:0}
+.journal-page p {line-height:1.5;margin:6px 0 12px}
+.journal-page details {border:1px solid var(--j-line);border-radius:6px;padding:12px;margin-top:10px}
+.journal-page summary {cursor:pointer;color:var(--j-gold);font-weight:700}
+.journal-page summary:focus-visible,.journal-leaf:focus-visible {outline:2px solid var(--j-green);outline-offset:2px}
+.journal-page progress {width:100%;height:8px;accent-color:var(--j-green)}
+.journal-page .cw-btn {white-space:normal;min-height:40px}
+.journal-page .journal-row {display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center;border-bottom:1px solid var(--j-line);padding:12px 0}
+.journal-page .journal-row small {display:block;color:var(--j-muted)}
+.journal-page .journal-grid {display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.journal-page .journal-card {padding:12px;border:1px solid var(--j-line);border-radius:8px;background:#39283e}
+.study-info .journal-card b {display:block; margin-top:6px; font:700 20px/1.2 var(--pixel); color:var(--j-green)}
+.study-info .study-hint,.study-info .journal-card small {font-size:13px;color:var(--j-muted)}
+.study-info ul {list-style:none;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.study-info li {color:var(--j-muted)}
+.study-info li.met,.study-info .journal-row strong {color:var(--j-green)}
+.study-info .journal-row {gap:4px 10px}
+.study-info details:last-child summary,.study-info [data-cw="journal-notes-erase"] {color:#ffc9b5}
+.parlor-hero .parlor-links .journal-link {color:#ffe3a5}
+@media(max-width:760px) {
+  .cw-body .parlor-hero .parlor-links {grid-template-columns:1.1fr 1fr 1fr 1fr .8fr}
+}
+body.high-contrast .cw-dialog[data-page="journal"] {--j-muted:white;--j-line:white;--j-paper:white}
+@media(max-width:680px) {
+  .journal-index {grid-template-columns:minmax(0,1fr);gap:8px}
+  .journal-leaf {padding:13px;gap:12px;grid-template-columns:42px 1fr auto}
+  .journal-leaf b {font-size:18px}
+  .journal-leaf small {margin-top:3px}
+  .cw-dialog[data-page="journal"] .cw-footer {display:flex;flex-wrap:wrap;gap:6px}
+  .cw-dialog[data-page="journal"] .cw-footer .cw-btn {flex:1;min-width:0;white-space:normal;padding-inline:6px}
+}
