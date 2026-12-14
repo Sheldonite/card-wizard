@@ -235,7 +235,7 @@ body.still .moon-cat-bubble.is-pop { animation: none; }
 /* Keep narrow/mobile headers uncluttered and never overlap title or close controls. */
 @container (max-width: 860px) {
   .moon-cat-bubble {
-    max-width: min(215px, calc(100cqw - 172cqh - 260px));
+    max-width: min(215px, calc(100cqw - 172cqh - 310px));
     padding: 5px 9px;
     font-size: 11.5px;
   }

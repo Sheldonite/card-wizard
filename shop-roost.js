@@ -1,10 +1,9 @@
 (function (root) {
   "use strict";
 
-  // Smooth pointer drag-to-reorder for the Moonlit Market familiar roost.
+  // Smooth pointer drag-to-reorder for owned familiars.
   const DRAG_THRESHOLD = 8;
   const slotSelector = ".moon-roost .companion-slots .moon-companion-slot";
-  const attached = new WeakMap();
   let styleInjected = false;
 
   function ensureStyles() {
@@ -32,6 +31,7 @@
         "transform:translateY(-6px) scale(1.06) rotate(0deg);outline:2px solid var(--rarity-color);outline-offset:2px;" +
         "box-shadow:0 0 12px color-mix(in srgb,var(--rarity-color) 40%,transparent);" +
       "}" +
+      slotSelector + ".roost-held .grimoire-card{transform:none;outline:none;}" +
       slotSelector + ".reorder-preview{" +
         "transition:translate .16s ease-out;pointer-events:none;" +
       "}" +
@@ -64,7 +64,7 @@
         const hint = document.createElement("span");
         hint.className = "moon-roost-order-hint";
         hint.setAttribute("data-colored-term", "");
-        hint.title = "Familiars trigger left to right. Drag to reorder — place +Mult before ×Mult.";
+        hint.title = "Familiars trigger left to right. Hold a portrait and drag to reorder. Place +Mult before ×Mult.";
         hint.innerHTML =
           '<span class="roost-add">+Mult</span> ' +
           '<span class="roost-arrow" aria-hidden="true">→</span> ' +
@@ -81,87 +81,100 @@
     }
   }
 
-  function isShopCompanion(card) {
-    const dialog = card.closest?.(".cw-dialog");
-    if (dialog && dialog.dataset.page && dialog.dataset.page !== "shop") return false;
-    return Boolean(card.closest?.(".companion-slots"));
-  }
-
   function resetDragVisuals(drag) {
-    if (!drag) return;
-    drag.container?.classList.remove("roost-dragging");
+    drag.container.classList.remove("roost-dragging");
     drag.cards.forEach((el, i) => {
-      el.classList.remove("lifted", "reorder-preview");
+      el.classList.remove("lifted", "roost-held", "reorder-preview");
       el.style.translate = "";
       if (drag.slots[i].tilt) el.style.setProperty("--tilt", drag.slots[i].tilt);
       if (drag.slots[i].drop) el.style.setProperty("--drop", drag.slots[i].drop);
     });
   }
 
-  function performReorder(state, from, to) {
-    if (from === to) return;
-    if (typeof state.onReorder === "function") {
-      state.onReorder(from, to);
-    } else if (state.run && typeof root.CW?.reorder === "function") {
-      root.CW.reorder(state.run, from, to);
+  // One gesture owner across the table, blind picker, shop and pack inventory.
+  // Only owned familiar buttons qualify. A pack choice is never a drag source.
+  const familiar = '#familiars [data-item],.companion-slots [data-companion],.pack-fan-card[data-owned-category="familiars"]';
+  const grip = ".familiar-drag-handle";
+  const holdMs = 250;
+  function attach({blocked, onReorder, playSound, haptic}) {
+    ensureStyles();
+    let drag = null, suppressClick = false;
+
+    function valid() {
+      return drag && drag.control.isConnected && !blocked(drag.control);
     }
-  }
-
-  function bindLayer(layer, state) {
-    layer.addEventListener("dragstart", e => {
-      if (e.target?.closest?.(".companion-slots [data-companion]")) e.preventDefault();
+    function lift() {
+      if (!valid()) return finish(false);
+      drag.active = true;
+      root.CWP.dismissSell();
+      drag.container.classList.add("roost-dragging");
+      drag.card.classList.add("lifted");
+      if (drag.liftY != null) {
+        drag.card.classList.add("roost-held");
+        drag.card.style.translate = "0px " + drag.liftY + "px";
+      }
+      playSound("select", drag.from);
+      haptic("select");
+    }
+    // Leave native rail/page scrolling and pinch zoom alone until pickup. Changing
+    // touch-action after the pointer is already down cannot claim the gesture.
+    function keepHold(e) {
+      if (e.touches.length > 1) return finish(false);
+      if (drag?.active && e.cancelable) e.preventDefault();
+    }
+    document.addEventListener("dragstart", e => {
+      if (e.target.closest(familiar)) e.preventDefault();
     });
-
-    layer.addEventListener("pointerdown", e => {
-      if (!e.isPrimary || e.button !== 0 || state.drag) return;
-      state.suppressClick = false;
-      const grip = e.target?.closest?.(".familiar-drag-handle");
-      const control = grip || e.target?.closest?.("[data-companion]");
-      const card = control?.closest(slotSelector);
-      if (!card || !isShopCompanion(card)) return;
-      if (e.pointerType === "touch" && !grip) return;
-      const container = card.closest(".companion-slots");
-      const cards = [...container.children].filter(el => el.matches(slotSelector));
-      if (cards.length < 2) return;
+    document.addEventListener("contextmenu", e => {
+      if ((root.CWCardTip.mobile || e.pointerType === "touch") && e.target.closest(familiar + "," + grip)) e.preventDefault();
+    });
+    document.addEventListener("pointerdown", e => {
+      if (!e.isPrimary || e.button !== 0 || drag) {
+        if (drag && e.pointerType === "touch" && drag.id !== e.pointerId) finish(false);
+        return;
+      }
+      suppressClick = false;
+      const handle = e.target.closest(grip);
+      const control = handle?.parentElement.querySelector(familiar) || e.target.closest(familiar);
+      if (!control || blocked(control)) return;
+      const card = control.closest(".familiar-slot") || control;
+      const container = card.parentElement;
+      const cards = [...container.children].filter(el => el.matches(".familiar-slot," + familiar));
       const from = cards.indexOf(card);
-      if (from < 0) return;
-
+      if (cards.length < 2 || from < 0) return;
+      const rail = container.closest(".pack-fan-scroll") || container;
       const slots = cards.map(el => {
         const rect = el.getBoundingClientRect();
         return {
-          x: rect.left + rect.width / 2,
-          y: rect.top + rect.height / 2,
-          tilt: el.style.getPropertyValue("--tilt"),
-          drop: el.style.getPropertyValue("--drop")
+          x: rect.left + rect.width / 2, y: rect.top + rect.height / 2,
+          tilt: el.style.getPropertyValue("--tilt"), drop: el.style.getPropertyValue("--drop")
         };
       });
-
-      state.drag = {
-        card, control, container, cards, slots,
-        id: e.pointerId, x: e.clientX, y: e.clientY,
-        from, to: from, active: false
+      const capture = handle || control;
+      const hold = e.pointerType === "touch" && !handle;
+      // Overflow clips portraits when a thumb arcs above or below a horizontal
+      // rail. Keep the art on that row and lift only into the available padding.
+      const source = card.getBoundingClientRect();
+      const singleRow = slots.every(slot => Math.abs(slot.y - slots[from].y) < source.height / 2);
+      const liftY = e.pointerType === "touch" && singleRow
+        ? Math.min(0, Math.max(-5, rail.getBoundingClientRect().top - source.top)) : null;
+      drag = {
+        card, control, capture, container, cards, slots, rail, scroll:rail.scrollLeft,
+        maxScroll:rail.scrollWidth - rail.clientWidth, hold, liftY, active:false,
+        id:e.pointerId, x:e.clientX, y:e.clientY, from, to:from
       };
-      try { control.setPointerCapture(e.pointerId); } catch {}
-      // Prevent document-level drag listeners (e.g. table.js) from double-handling this roost drag.
-      e.stopPropagation();
+      if (hold) {
+        control.addEventListener("touchmove", keepHold, {passive:false});
+        drag.timer = setTimeout(lift, holdMs);
+      }
+      try { capture.setPointerCapture(e.pointerId); } catch {}
     });
 
-    function updateDrag(e) {
-      const drag = state.drag;
-      if (!drag || drag.id !== e.pointerId) return;
-      e.stopPropagation();
-      const dx = e.clientX - drag.x;
-      const dy = e.clientY - drag.y;
-      if (!drag.active) {
-        if (Math.hypot(dx, dy) <= DRAG_THRESHOLD) return;
-        drag.active = true;
-        root.CWP?.dismissSell?.();
-        drag.container.classList.add("roost-dragging");
-        drag.card.classList.add("lifted");
-        state.playSound?.("select", drag.from);
-      }
+    function preview() {
+      if (!valid()) return finish(false);
+      const dx = drag.clientX - drag.x + drag.rail.scrollLeft - drag.scroll;
+      const dy = drag.liftY ?? (drag.clientY - drag.y);
       drag.card.style.translate = dx + "px " + dy + "px";
-
       const cx = drag.slots[drag.from].x + dx;
       const cy = drag.slots[drag.from].y + dy;
       let to = drag.from, best = Infinity;
@@ -171,8 +184,8 @@
       }
       if (to === drag.to) return;
       drag.to = to;
-      state.playSound?.("select", to);
-
+      playSound("select", to);
+      haptic("swipe");
       const order = drag.cards.slice();
       order.splice(to, 0, order.splice(drag.from, 1)[0]);
       order.forEach((el, pos) => {
@@ -185,82 +198,92 @@
         if (target.drop) el.style.setProperty("--drop", target.drop);
       });
     }
-    layer.addEventListener("pointermove", updateDrag);
-
-    function finishDrag(drop) {
-      const drag = state.drag;
+    // Long rows can extend past the edge of the phone.
+    function panRail() {
+      if (!valid()) return finish(false);
+      const {rail, maxScroll, clientX} = drag;
+      const {left, right} = rail.getBoundingClientRect();
+      const delta = clientX < left + 20 ? -4 : clientX > right - 20 ? 4 : 0;
+      const before = rail.scrollLeft;
+      rail.scrollLeft = Math.max(0, Math.min(maxScroll, before + delta));
+      if (rail.scrollLeft === before) return;
+      preview();
+      drag.frame = requestAnimationFrame(panRail);
+    }
+    function update(e) {
+      if (drag?.id !== e.pointerId) return;
+      if (!valid()) return finish(false);
+      if (!drag.active) {
+        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= DRAG_THRESHOLD) return;
+        if (drag.hold) return finish(false, true);
+        lift();
+      }
+      drag.clientX = e.clientX;
+      drag.clientY = e.clientY;
+      preview();
+      cancelAnimationFrame(drag.frame);
+      if (drag.maxScroll > 1 && e.type === "pointermove") drag.frame = requestAnimationFrame(panRail);
+    }
+    function finish(drop, scrolled = false) {
       if (!drag) return;
-      state.drag = null;
-      if (drag.control.hasPointerCapture(drag.id)) drag.control.releasePointerCapture(drag.id);
-      if (!drag.active) return;
-      resetDragVisuals(drag);
-      state.suppressClick = true;
-      if (drop) performReorder(state, drag.from, drag.to);
+      const current = drag;
+      const commit = drop && current.active && current.from !== current.to && valid();
+      drag = null;
+      clearTimeout(current.timer);
+      cancelAnimationFrame(current.frame);
+      current.control.removeEventListener("touchmove", keepHold);
+      if (current.capture.hasPointerCapture(current.id)) current.capture.releasePointerCapture(current.id);
+      if (current.active) resetDragVisuals(current);
+      suppressClick = current.active || scrolled;
+      if (commit) onReorder(current.from, current.to);
     }
-
-    function endDrag(e) {
-      if (state.drag?.id !== e.pointerId) return;
-      const drop = e.type === "pointerup";
-      if (drop) updateDrag(e);
-      finishDrag(drop);
-    }
-
+    document.addEventListener("pointermove", update);
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-      layer.addEventListener(type, endDrag);
+      document.addEventListener(type, e => {
+        if (drag?.id !== e.pointerId) return;
+        const drop = type === "pointerup";
+        if (drop) update(e);
+        finish(drop);
+      });
     }
-    const cancel = () => finishDrag(false);
+    const cancel = () => finish(false);
     for (const type of ["blur", "pagehide"]) root.addEventListener(type, cancel);
     root.matchMedia("(orientation: landscape)").addEventListener("change", cancel);
     document.addEventListener("visibilitychange", () => { if (document.hidden) cancel(); });
-
-    layer.addEventListener("click", e => {
-      if (!state.suppressClick || !e.detail) return;
-      state.suppressClick = false;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    }, true);
-
-    layer.addEventListener("keydown", e => {
-      if (!e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
-      const card = e.target?.closest?.(slotSelector);
-      if (!card || !isShopCompanion(card)) return;
-      const container = card.closest(".companion-slots");
-      const cards = [...container.children].filter(el => el.matches(slotSelector));
-      const from = cards.indexOf(card);
-      const to = from + (e.key === "ArrowLeft" ? -1 : 1);
-      if (from < 0 || to < 0 || to >= cards.length) return;
-      e.preventDefault();
-      e.stopPropagation();
-      performReorder(state, from, to);
-    });
-  }
-
-  function attach(layer, opts = {}) {
-    if (!layer || typeof layer.addEventListener !== "function") return;
-    ensureStyles();
-    let state = attached.get(layer);
-    if (!state) {
-      state = {
-        run: opts.run || null,
-        onReorder: opts.onReorder || null,
-        playSound: opts.playSound || null,
-        drag: null,
-        suppressClick: false
-      };
-      attached.set(layer, state);
-      bindLayer(layer, state);
-    } else {
-      state.run = opts.run || null;
-      state.onReorder = opts.onReorder || null;
-      state.playSound = opts.playSound || null;
-      if (state.drag && !state.drag.card?.isConnected) {
-        state.drag = null;
+    document.addEventListener("click", e => {
+      if (suppressClick && e.detail) {
+        suppressClick = false;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
       }
-    }
-    syncHint(layer, state.run);
+      // A tap on the instant-drag grip is still a tap on its portrait.
+      const handle = e.target.closest?.(grip);
+      if (!handle) return;
+      const control = handle.parentElement.querySelector(familiar);
+      if (control && !blocked(control)) {
+        e.stopPropagation();
+        control.click();
+      }
+    }, true);
+    document.addEventListener("keydown", e => {
+      if (drag && e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        return cancel();
+      }
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.repeat || drag || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      const control = e.target.closest?.(familiar);
+      if (!control || blocked(control)) return;
+      e.preventDefault();
+      const from = Number(control.dataset.companion ?? control.dataset.slot);
+      const to = from + (e.key === "ArrowLeft" ? -1 : 1);
+      const container = control.closest("#familiars,.companion-slots,.pack-inventory-fan");
+      if (to >= 0 && to < container.querySelectorAll(familiar).length) onReorder(from, to);
+    }, true);
   }
 
-  const api = { attach };
+  const api = { attach, syncHint };
   root.CWShopRoost = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : window);

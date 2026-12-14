@@ -21,7 +21,7 @@
   border-radius:8px; box-shadow:0 0 0 2px #f7ca79,0 0 16px #ffc55588;
 }
 .moon-pin {
-  pointer-events:none; position:absolute; top:0; z-index:2; transform:translateY(-28%);
+  pointer-events:none; position:absolute; top:0; z-index:2;
   max-width:100%; color:#bff8dc; background:#192d32; border:1px solid currentColor; padding:2px 6px;
   border-radius:9px; font:700 11px/1.2 var(--sans); text-align:center;
 }
@@ -45,6 +45,24 @@
 @keyframes market-glint {from {transform:translateX(-100%)} to {transform:translateX(100%)}}
 body.high-contrast .moon-outlook :is(strong,small,span) {color:white}
 
+/* Keep the two consequential actions on opposite ends of the thumb row.
+   Tablets and hybrid devices may use the wide shelves with this same row. */
+.cw-backdrop .cw-dialog[data-page=shop] .cw-footer:has(.moon-reroll) {
+  display:grid;grid-template-columns:minmax(60px,1.35fr) repeat(3,minmax(48px,1fr)) minmax(64px,1.65fr);
+}
+.cw-backdrop .cw-dialog[data-page=shop] .cw-footer:has(.moon-reroll) > .cw-btn {
+  min-height:48px;min-width:0;line-height:1.15;touch-action:manipulation;
+}
+.cw-backdrop .cw-dialog[data-page=shop] .cw-footer .moon-reroll {
+  color:#e5fff2;background:linear-gradient(#31584e,#213e3d);
+  border-color:#85bda8;border-radius:14px;
+}
+.cw-backdrop .cw-dialog[data-page=shop] .cw-footer .moon-reroll:disabled {opacity:.68}
+.cw-dialog[data-page=shop]:has(.market-jumps[data-touch]) :is(
+  .cw-wt-btn,.cw-wt-close,.moon-swap,.moon-item > .grimoire-shop-covenant,.moon-claim,
+  .moon-cast,.lantern-choice,.lantern-pack-actions .cw-btn,.cw-footer .cw-btn
+) {min-width:48px;min-height:48px}
+
 /* On a phone, bring the wares to the front of the counter. Keep the balance
    and section links together as players browse or inspect their collection. */
 @media (max-width:760px), (orientation:landscape) and (max-width:1050px) and (max-height:500px) {
@@ -60,9 +78,14 @@ body.high-contrast .moon-outlook :is(strong,small,span) {color:white}
     font:700 clamp(21px,5.9vw,32px)/1 Georgia,serif;color:#fff1d6;
   }
   .cw-backdrop .cw-dialog[data-page=shop] .cw-head .cw-kicker {margin-bottom:3px}
-  .cw-dialog[data-page=shop] .moon-stall-scene::after {display:none}
+  .cw-dialog[data-page=shop] .moon-stall-scene {
+    --cat-size:clamp(50px,8dvh,74px);
+    --cat-left:min(32%,calc(42% - var(--cat-size)));
+  }
+  .cw-dialog[data-page=shop] .moon-stall-scene::after,
+  .cw-dialog[data-page=shop] .moon-cat-bubble:not(.is-reacting) {display:none}
   .cw-dialog[data-page=shop] .moon-stall-painting {
-    left:24%;top:50%;width:clamp(46px,8dvh,74px);aspect-ratio:1;
+    left:var(--cat-left);top:50%;width:var(--cat-size);aspect-ratio:1;
     border:1px solid #f8dd9a;border-radius:50%;mask-image:none;
     background-position:80% 47%;background-size:410% auto;
     box-shadow:0 0 0 2px #492333,0 3px 8px #10071e99;
@@ -70,38 +93,52 @@ body.high-contrast .moon-outlook :is(strong,small,span) {color:white}
   .cw-dialog[data-page=shop] .moon-stall-painting :is(.moon-cat-pet,canvas) {
     inset:0;width:100%;height:100%;border-radius:50%;
   }
+  /* Reactions live to the left of the portrait so neither the title nor
+     the pet target moves when a purchase lands. */
+  .cw-dialog[data-page=shop] .moon-cat-bubble.is-reacting {
+    right:calc(100% - var(--cat-left) + 5px);top:50%;bottom:auto;
+    max-width:min(215px,calc(var(--cat-left) - 8px));padding:2px 3px;
+    font-size:clamp(10px,2.8vw,12px);line-height:1.12;letter-spacing:0;
+    text-align:center;transform:translateY(-50%);animation:none;
+  }
   .cw-backdrop .cw-dialog[data-page=shop] .cw-head:has(#cw-panel-title):has(.ferry-invitation) {
     padding-inline:8px;justify-content:space-between;
     background:radial-gradient(ellipse at top right,#324650,transparent 64%),#261c31;
   }
   .cw-dialog[data-page=shop] .cw-head .ferry-invitation {
-    flex:0 1 52%;min-height:44px;padding:3px 5px;gap:5px;
+    flex:0 1 52%;min-height:48px;padding:3px 5px;gap:5px;
   }
   .cw-dialog[data-page=shop] .cw-head .ferry-invitation img {width:34px}
   .cw-dialog[data-page=shop] .cw-head .ferry-invitation strong {font-size:15px}
   .cw-backdrop .cw-dialog[data-page=shop] .cw-body {
     display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;
-    align-content:start;gap:8px;padding:0 8px 10px;scroll-padding-top:52px;
+    align-content:start;gap:8px;padding:0 8px 10px;scroll-padding-top:56px;
     background:linear-gradient(140deg,#2a162ee0,#140c1bee),url("assets/velvet.webp") center/cover;
   }
   .cw-dialog[data-page=shop] .market-jumps {
     order:-1;position:sticky;top:0;z-index:8;margin:0;
-    display:flex;align-items:center;justify-content:space-between;
+    display:flex;align-items:center;justify-content:space-between;gap:3px;
     border:0;border-bottom:1px solid #ae8455;border-radius:0;
     background:linear-gradient(#321c36,#231327);box-shadow:0 5px 7px #1509198f;
   }
   .cw-dialog[data-page=shop] .market-jumps .cw-btn {
-    flex:1 1 auto;min-width:44px;min-height:44px;padding:2px;
+    flex:1 1 auto;min-width:48px;min-height:48px;padding:2px;
     font:600 clamp(12px,3.6vw,15px)/1.15 var(--sans);
     border:0;box-shadow:none;background:none;color:#fff1db;
   }
   .cw-dialog[data-page=shop] .market-jumps .cw-btn:is(:focus-visible,:active) {
     background:#57324f;outline-offset:-3px;
   }
+  .cw-dialog[data-page=shop] .market-jumps .cw-btn[aria-current] {
+    color:#ffe1a1;box-shadow:inset 0 -3px #edc37e;
+    background:linear-gradient(transparent,#77455770);
+  }
+  .cw-dialog[data-page=shop] .market-jumps .cw-btn [data-colored-term] {color:inherit}
   .cw-dialog[data-page=shop] .market-jumps strong {
     padding:2px 8px;border-left:1px solid #946740;max-width:26%;
-    color:#ffdc86;font:700 18px Georgia,serif;overflow-wrap:anywhere;
+    color:#ffdc86;font:700 clamp(14px,4.2vw,18px) Georgia,serif;overflow-wrap:anywhere;
   }
+  .cw-dialog[data-page=shop] .market-jumps .stat-money {white-space:normal}
   .cw-dialog[data-page=shop] .moon-roost .roost-purse {display:none}
   .cw-dialog[data-page=shop] .cw-walkthrough[data-placement=inline-market] {
     order:1;margin:0;align-self:start;
@@ -111,7 +148,7 @@ body.high-contrast .moon-outlook :is(strong,small,span) {color:white}
     border:1px solid #b88956;box-shadow:none;
   }
   .cw-dialog[data-page=shop] .cw-wt-copy {grid-area:1/1/2/-1;font-size:13px;line-height:1.35}
-  .cw-dialog[data-page=shop] .cw-wt-btn {min-height:44px;padding:4px 8px}
+  .cw-dialog[data-page=shop] .cw-wt-btn {min-height:48px;padding:4px 8px}
   .cw-dialog[data-page=shop] :is(.cw-wt-pips,.cw-wt-close) {display:none}
   .cw-dialog[data-page=shop] .cw-wt-skip {color:#f6dfd3}
 
@@ -133,7 +170,7 @@ body.high-contrast .moon-outlook :is(strong,small,span) {color:white}
     order:1;padding:5px 10px;gap:5px 10px;flex-wrap:nowrap;
     border-top:1px solid #a6784659;font-size:12px;
   }
-  .cw-dialog[data-page=shop] .moon-specialty .moon-swap {flex:0 1 auto;min-width:44%;min-height:44px;padding:4px 7px}
+  .cw-dialog[data-page=shop] .moon-specialty .moon-swap {flex:0 1 auto;min-width:44%;min-height:48px;padding:4px 7px}
   .cw-dialog[data-page=shop] .moon-shelf .moon-goods {
     --face-height:clamp(94px,16dvh,150px);
     --face-width:min(100%,calc(.75 * var(--face-height)));
@@ -146,15 +183,20 @@ body.high-contrast .moon-outlook :is(strong,small,span) {color:white}
     box-shadow:inset 0 0 0 3px #ffe6b0,inset 0 0 0 4px #9d6438,0 4px 6px #110b1a88;
     padding:10px 7px 9px;gap:4px;border-radius:11px;
   }
-  .cw-dialog[data-page=shop] .moon-purchase {min-width:0;gap:4px}
   .cw-dialog[data-page=shop] .moon-purchase .moon-title {
     display:block;align-content:center;min-height:2.15em;
     color:#341827;font:700 clamp(14px,4vw,16px)/1.08 Georgia,serif;text-wrap:balance;
   }
   .cw-dialog[data-page=shop] .moon-purchase .moon-title [class*="term-"] {color:#562452}
+  .cw-dialog[data-page=shop] .moon-caption {container-type:inline-size}
   .cw-dialog[data-page=shop] .moon-price {
-    padding:3px 14px;border-color:#866537;border-radius:20px;
+    padding:3px 10px;border-color:#866537;border-radius:20px;
     background:#30432d;font:700 15px/1.1 Georgia,serif;color:#fff0c9;
+  }
+  .cw-dialog[data-page=shop] .moon-price:has(del) {padding-inline:6px}
+  @container (width < 106px) {
+    .cw-dialog[data-page=shop] .moon-caption .moon-price {padding-inline:5px;font-size:13px}
+    .cw-dialog[data-page=shop] .moon-price .stat-money::before {display:none}
   }
   .cw-dialog[data-page=shop] .moon-price .stat-money {color:#ffedac}
   .cw-dialog[data-page=shop] .moon-purchase .moon-unavailable {color:#71213a}
@@ -166,8 +208,8 @@ body.high-contrast .moon-outlook :is(strong,small,span) {color:white}
     gap:4px 6px;margin:0;padding:8px;background:#26162d;
   }
   .cw-dialog[data-page=shop] .moon-roost .companion-slots {
-    display:grid;grid-auto-flow:column;grid-auto-columns:clamp(44px,calc((100% - 16px) / 5),74px);
-    grid-template-columns:none;gap:4px;padding:3px;
+    display:grid;grid-auto-flow:column;grid-auto-columns:clamp(48px,calc((100% - 24px) / 5),74px);
+    grid-template-columns:none;gap:6px;padding:3px;
   }
   .cw-dialog[data-page=shop] .moon-roost .companion-slots > :is(.moon-companion-slot,.moon-empty-slot) {
     grid-area:auto;width:100%;height:auto;
@@ -175,12 +217,20 @@ body.high-contrast .moon-outlook :is(strong,small,span) {color:white}
   .cw-dialog[data-page=shop] .moon-spell-slots {max-width:46vw}
   .cw-dialog[data-page=shop] .moon-outlook {order:3;margin:2px 5px 4px}
   .cw-backdrop .cw-dialog[data-page=shop] .cw-footer {
-    background:#201127;gap:5px;padding:6px 8px calc(7px + env(safe-area-inset-bottom));
+    display:grid;grid-template-columns:repeat(3,minmax(48px,1fr)) minmax(80px,1.65fr);
+    background:#201127;gap:6px;padding:6px 8px calc(7px + env(safe-area-inset-bottom));
   }
-  .cw-backdrop .cw-dialog[data-page=shop] .cw-footer .moon-next {
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-footer > .cw-btn[data-cw] {
+    min-width:48px;min-height:48px;margin:0;width:100%;padding:4px 2px;font-size:clamp(12px,3.6vw,15px);
+  }
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-footer .moon-next[data-cw] {
     color:#211020;background:linear-gradient(170deg,#fff3a3,#ffda57 52%,#f8b337);
     border-radius:18px;font:700 clamp(14px,4vw,17px)/1.1 Georgia,serif;
   }
+}
+@media (max-width:380px) {
+  .cw-dialog[data-page=shop] .market-jumps strong {padding-inline:4px}
+  .cw-dialog[data-page=shop] .market-jumps .stat-money::before {display:none}
 }
 
 /* Short, wide screens trade vertical artwork for a side-by-side label.
@@ -191,8 +241,11 @@ body.high-contrast .moon-outlook :is(strong,small,span) {color:white}
     background-position:left 57%;background-size:100% 100%,52% auto;
   }
   .cw-backdrop .cw-dialog[data-page=shop] .cw-head h2 {font-size:24px}
-  .cw-dialog[data-page=shop] .moon-stall-painting {width:46px}
-  .cw-dialog[data-page=shop] .moon-cat-bubble:not(.is-reacting) {visibility:hidden}
+  .cw-dialog[data-page=shop] .cw-head > div:has(.moon-cat-sale) {
+    display:grid;grid-template-columns:auto auto;gap:2px 6px;align-items:center;
+  }
+  .cw-dialog[data-page=shop] .cw-head:has(.moon-cat-sale) h2 {grid-area:2/1/3/-1}
+  .cw-dialog[data-page=shop] .cw-head .moon-cat-sale {margin:0;padding:1px 5px}
   .cw-backdrop .cw-dialog[data-page=shop] .cw-body:has(.cw-walkthrough:not([hidden])) {
     grid-template-columns:clamp(186px,26vw,235px) minmax(0,1fr);
   }

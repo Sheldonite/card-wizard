@@ -1,0 +1,35 @@
+/* Keep the real buttons stationary and usable throughout a transfer. */
+.market-flight, .market-spend {
+  position:fixed;
+  z-index:12;
+  pointer-events:none;
+}
+.market-flight {
+  translate:-50% -50%;
+  display:grid;
+  grid-template:minmax(0,1fr) / minmax(0,1fr);
+  place-items:center;
+  filter:drop-shadow(0 2px 5px #ffdb8b99);
+}
+.cw-dialog[data-page=shop] .market-flight > .moon-art, .market-flight > img {
+  width:100%;
+  height:100%;
+  object-fit:contain;
+}
+.market-flight > img {image-rendering:pixelated}
+.market-flight > .lantern-rank {font-weight:800;color:#ffdfa3}
+
+/* The same brief, stationary cues remain available with motion disabled. */
+.cw-dialog[data-page] [data-market-glow] {
+  --market-glow:#ffda82;
+  outline:2px solid var(--market-glow);
+  outline-offset:-2px;
+  filter:drop-shadow(0 0 5px var(--market-glow));
+}
+.cw-dialog[data-page] [data-market-glow=pair] {--market-glow:#92f3d0}
+.cw-dialog[data-page] [data-market-glow=balance] {
+  outline:none;
+  color:#fff1bd;
+  text-shadow:0 0 8px #ecb751;
+  filter:none;
+}

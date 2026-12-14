@@ -138,16 +138,31 @@
     muted:false,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,
     highContrast:false,roostHints:true,haptics:false,speed:1,musicVolume:1,effectVolume:1,sort:'rank',...read(prefKey)
   };
-  const hapticLengths={select:8,swipe:8,xmult:16,brew:20,clear:26};
-  let lastHaptic=-Infinity;
+  const hapticPatterns={
+    select:8,swipe:8,xmult:16,brew:20,clear:26,
+    'shop-inspect':9,'shop-browse':6,'shop-buy':22,'shop-rare':[10,26,9,30,24],
+    'shop-reroll':[8,28,13],'shop-sell':16,'shop-blocked':[10,44,10]
+  };
+  const shopResults=new Set(['shop-buy','shop-rare','shop-reroll','shop-sell','shop-blocked']);
+  let lastHaptic=-Infinity,lastShopResult=-Infinity;
+  function vibrate(pattern){
+    try{return typeof navigator.vibrate==='function' && navigator.vibrate(pattern);}
+    catch{return false;} // A restricted browser must never interrupt a transaction.
+  }
   function haptic(kind){
-    if(!prefs.haptics || document.hidden || typeof navigator.vibrate!=='function')return;
+    if(!prefs.haptics || document.hidden || !hapticPatterns[kind])return;
     const now=performance.now();
-    if(kind!=='clear' && kind!=='brew' && now-lastHaptic<65)return;
-    if(navigator.vibrate(hapticLengths[kind]))lastHaptic=now;
+    // A quick purchase can follow a preview tick. Protect its pattern from repeat taps.
+    const result=shopResults.has(kind);
+    if(result ? now-lastShopResult<115 : kind!=='clear' && kind!=='brew' &&
+        (now-lastHaptic<65 || now-lastShopResult<115))return;
+    if(vibrate(hapticPatterns[kind])){
+      lastHaptic=now;
+      if(result)lastShopResult=now;
+    }
   }
   function cancelHaptics(){
-    if(typeof navigator.vibrate==='function')navigator.vibrate(0);
+    vibrate(0);
   }
   function scoringMultiplier(step){
     return Number(step.text?.match(/[×x]\s*([\d.]+)\s*mult/i)?.[1] ?? step.fact?.xmult ?? 0);
@@ -296,7 +311,7 @@
   }
   const enhancementIcons={bonus:'chip',mult:'mult',wild:'stars',glass:'diamond',steel:'steel',stone:'diamond',gold:'coin',lucky:'lucky'};
   const sealIcons={red:'repeat',gold:'coin',blue:'stars',purple:'scroll'};
-  function cardMarkup(c,i,n,preview=false,packTarget=null,themeOverride=null){
+  function cardMarkup(c,i,n,preview=false,packTarget=null,themeOverride=null,decorative=false){
     if(c.id===CW.IOU) {
       const note='Borrowed Tomorrows · IOU\nDiscard this IOU alone or with other cards to free its hand slot.';
       return '<button type="button" class="playing-card prismatic-iou" data-card="'+CW.IOU+'" aria-label="IOU, discard to repay" aria-pressed="'+selected.has(c.id)+'" '+CWCardTip.attribute(note)+'><b>IOU</b><small>Discard to repay</small></button>';
@@ -327,8 +342,9 @@
     const badge=bonus?'<span class="card-enhance" aria-hidden="true">'+icon(enhancementIcons[bonus])+'<b>'+esc(bonus)+'</b></span>':'';
     const finish=window.CWContent.cardFinish(c);
     const foilStamp=c.edition==='foil'?'<span class="foil-stamp" aria-hidden="true">'+icon('spark')+'</span>':'';
-    const element=preview && !packTarget && !CWCardTip.mobile?'div':'button';
-    const controls=packTarget
+    // Shop art lives inside the offer's own button, including on touch screens.
+    const element=decorative?'span':preview && !packTarget && !CWCardTip.mobile?'div':'button';
+    const controls=decorative?'aria-hidden="true"':packTarget
       ? 'type="button" data-cw="'+(packTarget.action==='target'?'target':'pack-target')+'" data-value="'+esc(c.id)+'" aria-pressed="'+packTarget.selected+'"'+(packTarget.disabled?' disabled':'')
       : preview?(CWCardTip.mobile?'type="button" aria-haspopup="dialog"':'role="img" tabindex="0"'):'type="button" data-card="'+esc(c.id)+'" draggable="false" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" aria-pressed="'+selected.has(c.id)+'"';
     return '<'+element+' '+controls+' class="playing-card'+(preview?' card-preview':'')+'"'+themeAttribute+' data-suit="'+esc(c.suit)+'" aria-label="'+esc(label)+'" data-edition="'+esc(c.edition || '')+'" data-enhanced="'+Boolean(bonus)+'" data-enhancement="'+esc(bonus)+'" data-debuffed="'+!!debuffed+'" '+CWCardTip.attribute(CWCardTip.details(c,debuffed))+' style="--suit:'+suitSpec(c.suit,activeSet).color+';--rot:'+rot+'deg;--arc:'+Math.min(10,offset*offset*.6)+'px">'+face+finish+foilStamp+seal+badge+tally+(debuffed?CWCardTip.cross:'')+'</'+element+'>';
@@ -489,7 +505,7 @@
     for(const card of $('hand').children) card.classList.toggle('order-target',canMove && card.dataset.card===orderCardId);
   }
   function renderHand(){
-    if(drag?.isHandCard)finishDrag(false);
+    if(drag)finishDrag(false);
     currentHand=sortedHand();
     run.hand=currentHand;
     if(run.ferryman?.iouHeld && run.phase==='play')currentHand=[...currentHand,{id:CW.IOU}];
@@ -1449,7 +1465,11 @@
   // Capture the pointer so overlapping cards and gaps remain valid drop positions.
   let drag=null, suppressClick=false;
   const touchHoldMs=250, inspectHoldMs=450, touchSlop=10;
-  const movable='#hand [data-card], #familiars [data-item], .companion-slots [data-companion]';
+  const movable='#hand [data-card]';
+  window.CWShopRoost.attach({
+    blocked:control=>busy || !!drag || (control.closest('#familiars') && CWP.isOpen()),
+    onReorder:CWP.moveFamiliar,playSound:(name,step)=>audio.event(name,step),haptic
+  });
   function capturePointer(control,id){try{control.setPointerCapture(id);}catch{}}
   function positionHeldCard(state,x,y){
     const ghost=state.ghost;
@@ -1561,7 +1581,7 @@
   }
   document.addEventListener('dragstart',e=>{if(e.target.closest(movable))e.preventDefault();});
   document.addEventListener('contextmenu',e=>{
-    if((CWCardTip.mobile || e.pointerType==='touch') && e.target.closest('#hand,#familiars,.moon-roost .moon-companion-slot,#felt.is-resolving-hand'))e.preventDefault();
+    if((CWCardTip.mobile || e.pointerType==='touch') && e.target.closest('#hand,#felt.is-resolving-hand'))e.preventDefault();
   });
   $('felt').addEventListener('pointerdown',e=>{
     if(busy && !CWP.isOpen() && e.isPrimary && e.button===0 && ffPointerId===null){
@@ -1574,26 +1594,21 @@
     if(!e.isPrimary || e.button!==0 || drag)return;
     suppressClick=false;
     if(busy)return;
-    const grip=e.target.closest('#familiars .familiar-drag-handle');
-    const control=grip?.parentElement.querySelector('[data-item]') || e.target.closest(movable);
-    const card=control?.closest('.familiar-slot') || control;
+    const card=e.target.closest(movable);
     if(!card){
       if(!CWP.isOpen() && run.phase==='play' && e.target.closest('#hand')){
         const cards=[...hand.children].filter(el=>el.dataset.card!==undefined);
         if(cards.length>=2){
           drag={card:hand,capture:hand,cards,slots:[],id:e.pointerId,x:e.clientX,y:e.clientY,from:-1,to:-1,active:false,
-            isHandCard:true,mode:'swipe-edge',startedAt:performance.now(),paintSelect:true,visited:new Set(),lastSwipeIndex:null,warnedLimit:false};
+            mode:'swipe-edge',startedAt:performance.now(),paintSelect:true,visited:new Set(),lastSwipeIndex:null,warnedLimit:false};
           capturePointer(hand,e.pointerId);
         }
       }
       return;
     }
-    if(card.closest('.moon-roost') && window.CWShopRoost)return;
-    const isHandCard=card.dataset.card!==undefined;
-    const touchHand=isHandCard && e.pointerType==='touch';
-    if(isHandCard && (CWP.isOpen() || run.phase!=='play'))return;
-    if(!isHandCard && e.pointerType==='touch' && !grip)return;
-    const cards=[...card.parentElement.children].filter(el=>el.matches(movable+', .familiar-slot'));
+    if(CWP.isOpen() || run.phase!=='play')return;
+    const touchHand=e.pointerType==='touch';
+    const cards=[...card.parentElement.children].filter(el=>el.matches(movable));
     if(cards.length<2 && !touchHand)return;
     const slots=cards.map(el=>({
       width:el.offsetWidth,height:el.offsetHeight,
@@ -1601,15 +1616,14 @@
       rotation:el.style.getPropertyValue('--rot'), arc:el.style.getPropertyValue('--arc')
     }));
     const from=cards.indexOf(card);
-    const capture=grip || control;
-    drag={card,capture,cards,slots,id:e.pointerId,x:e.clientX,y:e.clientY,from,to:from,active:false,
-      isHandCard,touchHand,clientX:e.clientX,clientY:e.clientY,moved:false,mode:isHandCard?'pending':'reorder',startedAt:performance.now(),
-      paintSelect:isHandCard?!selected.has(card.dataset.card):true,visited:new Set(),lastSwipeIndex:null,warnedLimit:false};
+    drag={card,capture:card,cards,slots,id:e.pointerId,x:e.clientX,y:e.clientY,from,to:from,active:false,
+      touchHand,clientX:e.clientX,clientY:e.clientY,moved:false,mode:'pending',startedAt:performance.now(),
+      paintSelect:!selected.has(card.dataset.card),visited:new Set(),lastSwipeIndex:null,warnedLimit:false};
     if(touchHand){
       const state=drag;
       state.holdTimer=setTimeout(()=>liftTouchCard(state),touchHoldMs);
     }
-    capturePointer(capture,e.pointerId);
+    capturePointer(card,e.pointerId);
   });
   function updateDrag(e){
     if(!drag || drag.id!==e.pointerId)return;
@@ -1709,8 +1723,7 @@
       return;
     }
     if(!drop || from===to || busy)return;
-    if(card.dataset.card)moveCard(card.dataset.card,to,true);
-    else CWP.moveFamiliar(from,to);
+    moveCard(card.dataset.card,to,true);
   }
   function endDrag(e){
     if(e.pointerId===ffPointerId){ffPointerId=null;syncFastForward();}
@@ -1812,14 +1825,6 @@
         e.preventDefault();
         const i=currentHand.findIndex(c=>c.id===card.dataset.card);
         moveCard(card.dataset.card,i+(e.key==='ArrowLeft'?-1:1),true);
-      }else if(['ArrowLeft','ArrowRight'].includes(e.key)){
-        const familiar=e.target.closest?.('#familiars [data-item]');
-        if(familiar){
-          e.preventDefault();
-          const from=Number(familiar.dataset.slot);
-          const to=from+(e.key==='ArrowLeft'?-1:1);
-          if(to>=0 && to<run.familiars.length)CWP.moveFamiliar(from,to);
-        }
       }
       return;
     }
@@ -1900,7 +1905,7 @@
   }
   window.addEventListener('gamepadconnected',()=>{if(!pollHandle)pollGamepad();});
   CWP.configure({
-    cardPreview:(c,packTarget,layout)=>cardMarkup(c,layout?.index ?? 0,layout?.total ?? 1,true,packTarget,layout?.theme || null),
+    cardPreview:(c,packTarget,layout)=>cardMarkup(c,layout?.index ?? 0,layout?.total ?? 1,true,packTarget,layout?.theme || null,layout?.decorative),
     getState:()=>run,
     getSelection:spell=>['rankCopy','suitCopy'].includes(spell?.effect) ? [...selected] : selectedInPlayOrder(),
     getSettings:()=>({...prefs}),

@@ -28,8 +28,8 @@
       number: 3,
       title: "Familiar Order Matters",
       placement: "bottom",
-      html: 'Pro tip: Familiars trigger <strong>left to right</strong>. Drag <code class="cw-wt-plus">+Mult</code> familiars to the left of <code class="cw-wt-xmult">×Mult</code> familiars!',
-      text: "Pro tip: Familiars trigger left to right. Drag +Mult familiars to the left of ×Mult familiars!",
+      html: 'Familiars trigger <strong>left to right</strong>. Hold a portrait and drag <code class="cw-wt-plus">+Mult</code> before <code class="cw-wt-xmult">×Mult</code>.',
+      text: "Familiars trigger left to right. Hold a portrait and drag +Mult before ×Mult.",
       confirmLabel: "Got it!"
     }
   ]);

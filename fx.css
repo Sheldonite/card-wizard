@@ -155,14 +155,14 @@ body span.stat-mult {color:#ff8988;font-weight:700}
 #deck-suits svg {width:15px;height:15px}
 #deck-suits [data-suit="H"] svg,#deck-suits [data-suit="D"] svg {color:#ff919b}
 #hand,#felt.is-resolving-hand,.familiar-drag-handle {touch-action:none}
-#hand,#felt.is-resolving-hand,#familiars .item-card,.companion-card,.familiar-drag-handle {
+#hand,#felt.is-resolving-hand,#familiars .item-card,.companion-card,.familiar-drag-handle,.pack-fan-card[data-owned-category="familiars"] {
   -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;
 }
-#hand [data-card],#familiars [data-item],.companion-card,.familiar-drag-handle {cursor:grab}
+#hand [data-card],#familiars [data-item],.companion-card,.familiar-drag-handle,.pack-fan-card[data-owned-category="familiars"] {cursor:grab}
 #familiars .familiar-slot > .item-card {width:100%;height:100%;flex:none}
 .familiar-drag-handle {
-  position:absolute;inset-inline-start:2px;inset-block-end:3px;z-index:8;
-  display:none;width:24px;height:24px;place-items:start center;cursor:grab;
+  position:absolute;inset-inline-start:1px;inset-block-end:1px;z-index:8;
+  display:none;width:min(24px,42%);height:min(24px,42%);place-items:center;cursor:grab;
 }
 .familiar-drag-handle::before {
   content:"";width:14px;height:14px;border:1px solid #aa8baf;border-radius:4px;
@@ -173,8 +173,13 @@ body span.stat-mult {color:#ff8988;font-weight:700}
   #familiars .item-card {touch-action:pan-x;cursor:pointer}
   .moon-roost .moon-companion {cursor:pointer}
 }
-#hand .lifted,#familiars .lifted,.companion-slots .lifted {position:relative;z-index:30;cursor:grabbing;transition:none;filter:drop-shadow(0 8px 5px #120b1b88)}
-#hand .reorder-preview,#familiars .reorder-preview,.companion-slots .reorder-preview {transition:translate .16s ease-out,transform .16s ease-out;pointer-events:none}
+#hand .lifted,#familiars .lifted,.companion-slots .lifted,.pack-inventory-fan .lifted {position:relative;z-index:30;cursor:grabbing;transition:none;filter:drop-shadow(0 8px 5px #120b1b88)}
+#hand .reorder-preview,#familiars .reorder-preview,.companion-slots .reorder-preview,.pack-inventory-fan .reorder-preview {transition:translate .16s ease-out,transform .16s ease-out;pointer-events:none}
+#familiars.roost-dragging,.cw-dialog[data-page=shop] .moon-roost .companion-slots.roost-dragging {scroll-snap-type:none}
+.roost-dragging .lifted {outline:2px solid #ffe5a0;outline-offset:-1px;border-radius:6px}
+.pack-inventory-fan .pack-fan-card.roost-held > .grimoire-card {transform:none}
+.roost-dragging .lifted * {cursor:grabbing}
+body.still #familiars .reorder-preview,body.still .roost-dragging .reorder-preview {transition:none}
 #hand.is-touch-reordering .touch-drag-source { opacity:0; transition:none }
 body > .playing-card.touch-drag-ghost {
   left:0; top:0;
@@ -194,7 +199,7 @@ body > .playing-card.touch-drag-ghost {
 }
 body.still #hand.is-touch-reordering .reorder-preview { transition:none }
 @media (prefers-reduced-motion:reduce) {
-  #hand .reorder-preview,#familiars .reorder-preview,.companion-slots .reorder-preview {transition:none}
+  #hand .reorder-preview,#familiars .reorder-preview,.companion-slots .reorder-preview,.pack-inventory-fan .reorder-preview {transition:none}
 }
 .cw-dialog[data-page="pack"] .companion-rail {position:sticky;top:0;z-index:3}
 .pack-odds {display:inline-flex;align-items:center;gap:.3em;flex-wrap:wrap}

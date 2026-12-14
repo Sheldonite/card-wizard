@@ -191,6 +191,7 @@ function phoneMarket() {
   const checkCounter=()=>{
     check(body.scrollWidth<=body.clientWidth+1,'Counter overflows');
     check(nav.getBoundingClientRect().height>=44,'Navigation is missing');
+    check(nav.querySelector('[aria-current="location"]')?.dataset.value==='moon-stock','Shop opened on the wrong section');
     check(!get('.moon-roost .roost-purse').offsetHeight,'Balance is duplicated');
     const prices=[...document.querySelectorAll('.moon-stock .moon-price')];
     check(prices.length===2 && prices.every(visible),'Opening prices obscured');
