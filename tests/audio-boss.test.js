@@ -6,7 +6,10 @@ const vm = require('node:vm');
 
 const soundSource = fs.readFileSync(path.join(__dirname, '..', 'sound.js'), 'utf8');
 
-function createSoundHarness({ disableAudioElement = false, initialContextState = 'running', deferResume = false } = {}) {
+function createSoundHarness({
+  disableAudioElement = false, initialContextState = 'running', deferResume = false,
+  embeddedMusic, unsupportedSource
+} = {}) {
   const audioInstances = [];
   const oscillators = [];
   const noiseSources = [];
@@ -40,6 +43,7 @@ function createSoundHarness({ disableAudioElement = false, initialContextState =
     }
     play() {
       this.playCalls++;
+      if (unsupportedSource && this.src === unsupportedSource) return Promise.reject({ name: 'NotSupportedError' });
       if (this.blockNextPlay) {
         this.blockNextPlay = false;
         return Promise.reject({ name: 'NotAllowedError' });
@@ -170,6 +174,7 @@ function createSoundHarness({ disableAudioElement = false, initialContextState =
   };
 
   sandbox.window = {
+    CWEmbeddedMusic: embeddedMusic,
     Audio: disableAudioElement ? undefined : FakeAudio,
     AudioContext: FakeAudioContext,
     addEventListener: (type, fn) => listen(pageListeners, type, fn)
@@ -261,6 +266,98 @@ test('boss track restarts at 0:00 for a different boss but resumes for the same 
   h.sound.setScene('menu');
   h.sound.setScene('boss');
   assert.equal(boss.currentTime, 33, 'keyless setScene("boss") remains backward-compatible');
+});
+
+test('The Eclipse loops its own theme, resumes the same fight and restarts at a new encounter', () => {
+  const h = createSoundHarness();
+  h.sound.unlock();
+  h.sound.setScene('boss', '8:eclipse');
+  const eclipse = h.findPlayer('music/boss-eclipse.mp3');
+  assert.ok(eclipse);
+  assert.equal(eclipse.loop, true);
+  assert.equal(eclipse.paused, false);
+  assert.equal(h.findPlayer('music/boss.mp3'), undefined);
+
+  eclipse.currentTime = 36;
+  h.sound.setScene('menu');
+  assert.equal(eclipse.paused, true);
+  h.sound.setScene('boss', { key: '8:eclipse' });
+  assert.equal(eclipse.currentTime, 36);
+  assert.equal(eclipse.paused, false);
+  h.sound.setScene('boss', '16:eclipse');
+  assert.equal(eclipse.currentTime, 0);
+  eclipse.currentTime = 15;
+  h.sound.restartScene('boss');
+  assert.equal(eclipse.currentTime, 0);
+  assert.equal(eclipse.paused, false);
+
+  h.sound.setScene('boss', '8:starwell');
+  const standard = h.findPlayer('music/boss.mp3');
+  assert.equal(standard.paused, false);
+  assert.equal(eclipse.paused, true);
+  h.sound.setScene('boss', '1:eclipse');
+  assert.equal(standard.paused, true);
+  assert.equal(eclipse.paused, false);
+});
+
+test('embedded music resolves The Eclipse independently of the default boss theme', () => {
+  const standard = 'data:audio/mpeg;base64,Ym9zcw==';
+  const eclipse = 'data:audio/mpeg;base64,ZWNsaXBzZQ==';
+  const h = createSoundHarness({ embeddedMusic: { boss: standard, 'boss:eclipse': eclipse } });
+  h.sound.setScene('boss', '8:eclipse');
+  h.sound.unlock();
+  assert.equal(h.findPlayer(eclipse).paused, false);
+  h.sound.setScene('boss', '1:thorn');
+  assert.equal(h.findPlayer(eclipse).paused, true);
+  assert.equal(h.findPlayer(standard).paused, false);
+});
+
+test('a missing Eclipse recording falls back to the default boss theme before the synth', () => {
+  const h = createSoundHarness();
+  h.sound.unlock();
+  h.sound.setScene('boss', '7:moon');
+  const standard = h.findPlayer('music/boss.mp3');
+  standard.currentTime = 39;
+  h.sound.setScene('boss', '8:eclipse');
+  const eclipse = h.findPlayer('music/boss-eclipse.mp3');
+  eclipse.error = { code: 4 };
+  eclipse.onerror();
+  assert.equal(eclipse.paused, true);
+  assert.equal(standard.currentTime, 0, 'fallback starts at the beginning for a new fight');
+  assert.equal(standard.paused, false);
+  assert.equal(h.timers.size, 0);
+  standard.error = { code: 4 };
+  standard.onerror();
+  assert.equal(standard.paused, true);
+  assert.equal(h.timers.size, 1, 'synth takes over only after both recordings fail');
+});
+
+test('an unsupported Eclipse recording also falls back when play() rejects', async () => {
+  const h = createSoundHarness({ unsupportedSource: 'music/boss-eclipse.mp3' });
+  h.sound.unlock();
+  h.sound.setScene('boss', '8:eclipse');
+  assert.equal(h.findPlayer('music/boss-eclipse.mp3')?.playCalls, 1);
+  await Promise.resolve();
+  assert.equal(h.findPlayer('music/boss.mp3').paused, false);
+  assert.equal(h.timers.size, 0);
+});
+
+test('a late Eclipse load error leaves the menu playing and resets the previous boss recording on return', () => {
+  const h = createSoundHarness();
+  h.sound.unlock();
+  h.sound.setScene('boss', '7:moon');
+  const standard = h.findPlayer('music/boss.mp3');
+  standard.currentTime = 34;
+  h.sound.setScene('boss', '8:eclipse');
+  const eclipse = h.findPlayer('music/boss-eclipse.mp3');
+  h.sound.setScene('menu');
+  eclipse.error = { code: 4 };
+  eclipse.onerror();
+  assert.equal(h.findPlayer('music/rewards.wav').paused, false);
+  assert.equal(standard.paused, true);
+  h.sound.setScene('boss', '8:eclipse');
+  assert.equal(standard.paused, false);
+  assert.equal(standard.currentTime, 0);
 });
 
 test('pagehide and visibility suspend audio once, then pageshow restores previously unlocked audio', async () => {

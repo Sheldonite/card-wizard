@@ -2,7 +2,11 @@
 (() => {
   'use strict';
 
-  const tracks = { play: 'music/table.mp3', menu: 'music/rewards.wav', boss: 'music/boss.mp3', ...window.CWEmbeddedMusic };
+  const tracks = {
+    play: 'music/table.mp3', menu: 'music/rewards.wav', boss: 'music/boss.mp3',
+    'boss:eclipse': 'music/boss-eclipse.mp3',
+    ...window.CWEmbeddedMusic
+  };
   // Synth arrangements cover devices that cannot load the recorded tracks.
   const scenes = {
     menu: {
@@ -49,6 +53,7 @@
   let musicVolume = 1;
   let effectVolume = 1;
   let scene = 'play';
+  let recording = scene;
   let lastBossKey = null;
   let bossTick = 0;
   let timer = null;
@@ -192,7 +197,7 @@
   }
 
   function needsSynth() {
-    return !window.Audio || unavailable.has(scene) || playbackBlocked;
+    return !window.Audio || unavailable.has(recording) || playbackBlocked;
   }
 
   function schedule() {
@@ -224,36 +229,48 @@
     if (player && (pending || !player.paused)) player.pause();
   }
 
+  // Keep the synth arrangement tied to the scene. If a boss-specific file
+  // cannot play, try the shared boss recording before switching to the synth.
+  function recordingFailed(theme) {
+    unavailable.add(theme);
+    if (theme !== recording) return;
+    pauseTrack();
+    if (recording !== scene) {
+      recording = scene;
+      resetTrack();
+    }
+    syncMusic();
+  }
+
   function playerFor(theme) {
     if (players.has(theme)) return players.get(theme);
     const media = new window.Audio();
     media.preload = 'auto';
     media.loop = true;
     media.onerror = () => {
-      if (!media.error) return;
-      unavailable.add(theme);
-      if (theme === scene) syncMusic();
+      if (media.error) recordingFailed(theme);
     };
     media.src = tracks[theme];
     players.set(theme, media);
     return media;
   }
 
-  function resetTrack(theme) {
-    const media = players.get(theme);
+  function resetTrack() {
+    // A dedicated recording may fail while the menu is open. Its fallback
+    // must start at the new fight, not the previous boss's playback position.
+    if (recording !== scene) pendingRestart.add(scene);
+    const media = players.get(recording);
     if (media) {
       try {
         media.currentTime = 0;
-        pendingRestart.delete(theme);
+        pendingRestart.delete(recording);
       } catch {
-        pendingRestart.add(theme);
+        pendingRestart.add(recording);
       }
     }
-    if (theme === 'boss') bossTick = 0;
-    if (theme === scene) {
-      tick = 0;
-      nextTime = 0;
-    }
+    if (scene === 'boss') bossTick = 0;
+    tick = 0;
+    nextTime = 0;
   }
 
   function syncMusic() {
@@ -262,9 +279,9 @@
       syncClock();
       return;
     }
-    player = playerFor(scene);
-    if (pendingRestart.has(scene)) {
-      pendingRestart.delete(scene);
+    player = playerFor(recording);
+    if (pendingRestart.has(recording)) {
+      pendingRestart.delete(recording);
       try { player.currentTime = 0; } catch {}
     }
     player.volume = .23 * musicVolume * curtainLevel;
@@ -273,8 +290,8 @@
       playRequest = request;
       const failed = error => {
         if (playRequest !== request) return;
-        if (error?.name === 'NotSupportedError') unavailable.add(scene);
-        else playbackBlocked = true;
+        if (error?.name === 'NotSupportedError') return recordingFailed(recording);
+        playbackBlocked = true;
         syncMusic();
       };
       try {
@@ -402,11 +419,15 @@
     scene = name;
 
     if (name === 'boss' && key !== null) lastBossKey = key;
+    recording = scene;
+    if (scene === 'boss' && lastBossKey) {
+      // The key includes the ante for restarts. Music follows the boss ID.
+      const theme = 'boss:' + lastBossKey.split(':').pop();
+      if (Object.hasOwn(tracks, theme) && !unavailable.has(theme)) recording = theme;
+    }
 
     if (shouldRestart) {
-      resetTrack(name);
-      tick = 0;
-      nextTime = 0;
+      resetTrack();
     } else if (name === 'boss') {
       tick = bossTick;
       nextTime = 0;

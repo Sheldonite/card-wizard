@@ -25,7 +25,10 @@ const stylesheetTag = /^[ \t]*<link rel="stylesheet" href="([^"]+)">\r?\n?/gm;
 const scriptTag = /[ \t]*<script\b[^>]*\bsrc=(["'])([^"']+)\1[^>]*><\/script>(?:\r?\n)?/gi;
 const webAppTags = /^[ \t]*<!-- web app -->\r?\n([\s\S]*?)^[ \t]*<!-- \/web app -->\r?\n?/m;
 const external = path => /^(?:data:|https?:|\/\/|#)/i.test(path);
-const soundtrack = { play: 'table.mp3', menu: 'rewards.wav', boss: 'boss.mp3' };
+const soundtrack = {
+  play: 'table.mp3', menu: 'rewards.wav', boss: 'boss.mp3',
+  'boss:eclipse': 'boss-eclipse.mp3'
+};
 const mime = { '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
 
 function bundle(extension, parts) {
