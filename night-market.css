@@ -7,7 +7,6 @@
 .moon-outlook > div {display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 14px}
 .moon-outlook strong {font:700 16px/1.25 Georgia,serif; color:#f8deaa}
 .moon-outlook small {font:inherit; color:#d9cfe2}
-.moon-outlook .outlook-interest {color:#a2e4c1; font-weight:700}
 .moon-specialty {
   display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between;
   gap:8px; padding:8px 12px; color:#ffe6c1; background:#51344878;
@@ -45,3 +44,180 @@
 }
 @keyframes market-glint {from {transform:translateX(-100%)} to {transform:translateX(100%)}}
 body.high-contrast .moon-outlook :is(strong,small,span) {color:white}
+
+/* On a phone, bring the wares to the front of the counter. Keep the balance
+   and section links together as players browse or inspect their collection. */
+@media (max-width:760px), (orientation:landscape) and (max-width:1050px) and (max-height:500px) {
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-head:has(#cw-panel-title) {
+    min-height:clamp(64px,10dvh,94px);
+    padding:calc(6px + env(safe-area-inset-top)) 8px 6px 39%;
+    background:linear-gradient(90deg,transparent 20%,#1b0c21b8 50%,#190b1fed),
+      #190c20 url("assets/owl-market.webp") left 57% / cover no-repeat;
+    border-bottom:1px solid #bd915b;
+    flex-direction:row;justify-content:center;gap:8px;text-align:center;
+  }
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-head h2 {
+    font:700 clamp(21px,5.9vw,32px)/1 Georgia,serif;color:#fff1d6;
+  }
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-head .cw-kicker {margin-bottom:3px}
+  .cw-dialog[data-page=shop] .moon-stall-scene::after {display:none}
+  .cw-dialog[data-page=shop] .moon-stall-painting {
+    left:24%;top:50%;width:clamp(46px,8dvh,74px);aspect-ratio:1;
+    border:1px solid #f8dd9a;border-radius:50%;mask-image:none;
+    background-position:80% 47%;background-size:410% auto;
+    box-shadow:0 0 0 2px #492333,0 3px 8px #10071e99;
+  }
+  .cw-dialog[data-page=shop] .moon-stall-painting :is(.moon-cat-pet,canvas) {
+    inset:0;width:100%;height:100%;border-radius:50%;
+  }
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-head:has(#cw-panel-title):has(.ferry-invitation) {
+    padding-inline:8px;justify-content:space-between;
+    background:radial-gradient(ellipse at top right,#324650,transparent 64%),#261c31;
+  }
+  .cw-dialog[data-page=shop] .cw-head .ferry-invitation {
+    flex:0 1 52%;min-height:44px;padding:3px 5px;gap:5px;
+  }
+  .cw-dialog[data-page=shop] .cw-head .ferry-invitation img {width:34px}
+  .cw-dialog[data-page=shop] .cw-head .ferry-invitation strong {font-size:15px}
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-body {
+    display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;
+    align-content:start;gap:8px;padding:0 8px 10px;scroll-padding-top:52px;
+    background:linear-gradient(140deg,#2a162ee0,#140c1bee),url("assets/velvet.webp") center/cover;
+  }
+  .cw-dialog[data-page=shop] .market-jumps {
+    order:-1;position:sticky;top:0;z-index:8;margin:0;
+    display:flex;align-items:center;justify-content:space-between;
+    border:0;border-bottom:1px solid #ae8455;border-radius:0;
+    background:linear-gradient(#321c36,#231327);box-shadow:0 5px 7px #1509198f;
+  }
+  .cw-dialog[data-page=shop] .market-jumps .cw-btn {
+    flex:1 1 auto;min-width:44px;min-height:44px;padding:2px;
+    font:600 clamp(12px,3.6vw,15px)/1.15 var(--sans);
+    border:0;box-shadow:none;background:none;color:#fff1db;
+  }
+  .cw-dialog[data-page=shop] .market-jumps .cw-btn:is(:focus-visible,:active) {
+    background:#57324f;outline-offset:-3px;
+  }
+  .cw-dialog[data-page=shop] .market-jumps strong {
+    padding:2px 8px;border-left:1px solid #946740;max-width:26%;
+    color:#ffdc86;font:700 18px Georgia,serif;overflow-wrap:anywhere;
+  }
+  .cw-dialog[data-page=shop] .moon-roost .roost-purse {display:none}
+  .cw-dialog[data-page=shop] .cw-walkthrough[data-placement=inline-market] {
+    order:1;margin:0;align-self:start;
+  }
+  .cw-dialog[data-page=shop] .cw-walkthrough[data-placement=inline-market] .cw-wt-card {
+    display:grid;grid-template-columns:auto 1fr;gap:4px;padding:6px 9px;
+    border:1px solid #b88956;box-shadow:none;
+  }
+  .cw-dialog[data-page=shop] .cw-wt-copy {grid-area:1/1/2/-1;font-size:13px;line-height:1.35}
+  .cw-dialog[data-page=shop] .cw-wt-btn {min-height:44px;padding:4px 8px}
+  .cw-dialog[data-page=shop] :is(.cw-wt-pips,.cw-wt-close) {display:none}
+  .cw-dialog[data-page=shop] .cw-wt-skip {color:#f6dfd3}
+
+  .cw-dialog[data-page=shop] .moon-shelves {order:1;min-width:0;align-items:start}
+  .cw-dialog[data-page=shop] .moon-shelf {
+    border:1px solid #a7764f;border-radius:14px;
+    background:radial-gradient(ellipse at top,#562c4c88,transparent 80%),#28142c;
+    box-shadow:0 4px 10px #0f07186e;
+  }
+  .cw-dialog[data-page=shop] .moon-shelf > header {
+    min-height:40px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+    background:none;border:0;border-bottom:1px solid #a6784659;padding:4px 10px;
+  }
+  .cw-dialog[data-page=shop] .moon-shelf h3 {color:#ffebc7;font:700 clamp(16px,4.8vw,21px)/1.13 Georgia,serif}
+  .cw-dialog[data-page=shop] .moon-shelf .moon-reroll {
+    padding:3px 10px;min-height:44px;background:#36203b;border-radius:14px;color:#ffdec3;
+  }
+  .cw-dialog[data-page=shop] .moon-specialty {
+    order:1;padding:5px 10px;gap:5px 10px;flex-wrap:nowrap;
+    border-top:1px solid #a6784659;font-size:12px;
+  }
+  .cw-dialog[data-page=shop] .moon-specialty .moon-swap {flex:0 1 auto;min-width:44%;min-height:44px;padding:4px 7px}
+  .cw-dialog[data-page=shop] .moon-shelf .moon-goods {
+    --face-height:clamp(94px,16dvh,150px);
+    --face-width:min(100%,calc(.75 * var(--face-height)));
+    grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr));
+    gap:12px 8px;padding:12px 8px;
+  }
+  .cw-dialog[data-page=shop] .moon-item {max-width:174px}
+  .cw-dialog[data-page=shop] .moon-display {
+    background:radial-gradient(ellipse at top,#fff3cf,#ebc392);
+    box-shadow:inset 0 0 0 3px #ffe6b0,inset 0 0 0 4px #9d6438,0 4px 6px #110b1a88;
+    padding:10px 7px 9px;gap:4px;border-radius:11px;
+  }
+  .cw-dialog[data-page=shop] .moon-purchase {min-width:0;gap:4px}
+  .cw-dialog[data-page=shop] .moon-purchase .moon-title {
+    display:block;align-content:center;min-height:2.15em;
+    color:#341827;font:700 clamp(14px,4vw,16px)/1.08 Georgia,serif;text-wrap:balance;
+  }
+  .cw-dialog[data-page=shop] .moon-purchase .moon-title [class*="term-"] {color:#562452}
+  .cw-dialog[data-page=shop] .moon-price {
+    padding:3px 14px;border-color:#866537;border-radius:20px;
+    background:#30432d;font:700 15px/1.1 Georgia,serif;color:#fff0c9;
+  }
+  .cw-dialog[data-page=shop] .moon-price .stat-money {color:#ffedac}
+  .cw-dialog[data-page=shop] .moon-purchase .moon-unavailable {color:#71213a}
+  .cw-dialog[data-page=shop] .moon-vouchers .moon-art {height:65px;width:120px;max-width:100%}
+  .cw-dialog[data-page=shop] .moon-vouchers .moon-warrant {height:46px}
+  .cw-dialog[data-page=shop] .moon-roost {
+    order:2;grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"familiar-title familiar-title" "familiars familiars" "spell-title spells";
+    gap:4px 6px;margin:0;padding:8px;background:#26162d;
+  }
+  .cw-dialog[data-page=shop] .moon-roost .companion-slots {
+    display:grid;grid-auto-flow:column;grid-auto-columns:clamp(44px,calc((100% - 16px) / 5),74px);
+    grid-template-columns:none;gap:4px;padding:3px;
+  }
+  .cw-dialog[data-page=shop] .moon-roost .companion-slots > :is(.moon-companion-slot,.moon-empty-slot) {
+    grid-area:auto;width:100%;height:auto;
+  }
+  .cw-dialog[data-page=shop] .moon-spell-slots {max-width:46vw}
+  .cw-dialog[data-page=shop] .moon-outlook {order:3;margin:2px 5px 4px}
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-footer {
+    background:#201127;gap:5px;padding:6px 8px calc(7px + env(safe-area-inset-bottom));
+  }
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-footer .moon-next {
+    color:#211020;background:linear-gradient(170deg,#fff3a3,#ffda57 52%,#f8b337);
+    border-radius:18px;font:700 clamp(14px,4vw,17px)/1.1 Georgia,serif;
+  }
+}
+
+/* Short, wide screens trade vertical artwork for a side-by-side label.
+   The optional guide sits beside the shelves instead of pushing them away. */
+@media (orientation:landscape) and (max-width:1050px) and (max-height:500px) {
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-head:has(#cw-panel-title) {
+    min-height:50px;padding:calc(3px + env(safe-area-inset-top)) 12px 3px 38%;
+    background-position:left 57%;background-size:100% 100%,52% auto;
+  }
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-head h2 {font-size:24px}
+  .cw-dialog[data-page=shop] .moon-stall-painting {width:46px}
+  .cw-dialog[data-page=shop] .moon-cat-bubble:not(.is-reacting) {visibility:hidden}
+  .cw-backdrop .cw-dialog[data-page=shop] .cw-body:has(.cw-walkthrough:not([hidden])) {
+    grid-template-columns:clamp(186px,26vw,235px) minmax(0,1fr);
+  }
+  .cw-dialog[data-page=shop] .cw-body > :not(.moon-shelves,.cw-walkthrough) {grid-column:1/-1}
+  .cw-dialog[data-page=shop] .cw-body:has(.cw-walkthrough:not([hidden])) .moon-shelves {display:contents}
+  .cw-dialog[data-page=shop] .moon-shelf {order:1}
+  .cw-dialog[data-page=shop] .cw-body:has(.cw-walkthrough:not([hidden])) .moon-shelf:not(.moon-stock) {grid-column:1/-1}
+  .cw-dialog[data-page=shop] .cw-walkthrough[data-placement=inline-market] .cw-wt-card {grid-template-columns:1fr}
+  .cw-dialog[data-page=shop] .cw-wt-head {display:none}
+  .cw-dialog[data-page=shop] .cw-wt-actions {justify-content:center;gap:4px}
+  .cw-dialog[data-page=shop] .cw-wt-btn {padding:3px 5px}
+  .cw-dialog[data-page=shop] .moon-shelves {grid-template-columns:repeat(auto-fit,minmax(min(344px,100%),1fr))}
+  .cw-dialog[data-page=shop] .moon-shelf .moon-goods {gap:10px;padding:8px}
+  .cw-dialog[data-page=shop] .moon-item {max-width:245px}
+  .cw-dialog[data-page=shop] .moon-display {
+    grid-template-columns:42% minmax(0,1fr);align-items:center;
+    padding:9px 7px;gap:3px;
+  }
+  .cw-dialog[data-page=shop] .moon-art {width:min(100%,76px)}
+  .cw-dialog[data-page=shop] .moon-purchase .moon-title {font-size:14px}
+  .cw-dialog[data-page=shop] .moon-pin {left:3px;font-size:10px}
+  .cw-dialog[data-page=shop] .moon-vouchers .moon-art {width:100%}
+  .cw-dialog[data-page=shop] .moon-vouchers .moon-warrant {height:38px}
+  .cw-dialog[data-page=shop] .moon-roost {
+    grid-template-columns:minmax(0,5fr) minmax(0,3fr);
+    grid-template-areas:"familiar-title spell-title" "familiars spells";
+  }
+}

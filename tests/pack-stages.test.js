@@ -8,6 +8,7 @@ const content = require("../content.js");
 const market = require("../market.js");
 const grimoire = require("../grimoire.js");
 const stages = require("../pack-stages.js");
+const { runPhoneTable, skip } = require("./browser-fixture.js");
 
 function makePanelsCtx(run, overrides = {}) {
   const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
@@ -514,6 +515,77 @@ test("renderPackStage preserves mobile inspectPackChoice compatibility and escap
   assert.equal(view.body.includes("<script>"), false);
   assert.equal(view.body.includes("<b>+4 Mult</b>"), false);
 });
+
+test("the hatch respects speed, still mode and the remaining picks without changing the run", () => {
+  const run = makeShopRun("HATCH");
+  run.pack = { id: "familiar_roost", name: "Familiar Roost", pool: "familiar", remaining: 2,
+    choices: ["merlin", "plume_ferret", "night_owl", "paper_king", "coven"], hand: [] };
+  const before = structuredClone(run);
+  const render = overrides => stages.renderPackStage(run, makePanelsCtx(run, { mobile: true, elapsed: 0, ...overrides }));
+  const view = render({ speed: 2 });
+  assert.match(view.body, /data-cw="reveal-pack"/);
+  assert.match(view.body, /stage-reveal-duration:440ms/);
+  assert.match(view.body, /class="hatch-seam"/);
+  assert.equal(view.body.match(/class="pack-back"/g).length, 5);
+  assert.match(view.body, /aria-label="Inspect Merlin"/);
+  assert.doesNotMatch(view.body, /data-cw="close-pack"/);
+  assert.doesNotMatch(render({ speed: 2, elapsed: 441 }).body, /reveal-pack/);
+  assert.doesNotMatch(render({ reducedMotion: true }).body, /reveal-pack/);
+  assert.deepEqual(run, before);
+  assert.equal(game.pick(run, 0), true);
+  assert.doesNotMatch(render().body, /reveal-pack/);
+  assert.equal(run.pack.remaining, 1);
+  assert.equal(run.pack.choices.length, 4);
+});
+
+function phoneEgg() {
+  const get = selector => document.querySelector(selector);
+  const check = (ok, message) => { if (!ok) throw Error(message); };
+  const store = CWProgress.createStore();
+  const profile = store.createProfile("Egg " + innerWidth);
+  const run = CW.newRun("HATCH");
+  Object.assign(run, { phase: "payout", payout: {total: 6}, shopsVisited: 4 });
+  CW.cashOut(run);
+  run.pack = { id: "familiar_egg", name: "Familiar Egg", pool: "familiar", remaining: 1,
+    choices: ["merlin", "plume_ferret", "paper_king"], hand: [] };
+  store.saveRun(run);
+  CWP.open("profiles");
+  get('[data-cw="change-profile"][data-value="' + profile.id + '"]').click();
+  get('[data-cw="continue-run"]').click();
+  const reveal = get('[data-cw="reveal-pack"]');
+  check(reveal && get(".hatching-egg") && document.querySelectorAll(".pack-back").length === 3, "Missing egg opening");
+  check(get(".hatching-egg").getBoundingClientRect().height > 60, "Hidden hatch animation");
+  if (innerWidth === 390) {
+    for (const animation of reveal.getAnimations({subtree: true})) animation.finish();
+    check(getComputedStyle(reveal).visibility === "hidden", "Completed overlay blocks choices");
+  }
+  reveal.click();
+  check(!get(".hatching-egg") && store.getRun().pack?.remaining === 1, "Revealing must keep the pick");
+  const body = get(".cw-body");
+  const bounds = body.getBoundingClientRect();
+  const spread = get(".pack-spread");
+  check(body.scrollWidth <= body.clientWidth + 1, "Body overflows");
+  check(spread.scrollWidth <= spread.clientWidth + 1, "Spread overflows");
+  const choices = [...document.querySelectorAll(".pack-slot")];
+  check(choices.length === 3, "Missing a choice");
+  for (const choice of choices) {
+    const art = choice.querySelector(".pack-familiar-preview").getBoundingClientRect();
+    const button = choice.querySelector("button").getBoundingClientRect();
+    check(art.width >= 68 && art.height >= 80, "Undersized art " + art.width + "×" + art.height);
+    check(button.width >= 44 && button.height >= 44, "Tiny inspect button");
+    check(art.top >= bounds.top && button.bottom <= bounds.bottom, "Choices cropped vertically " + [art.top,button.bottom,bounds.top,bounds.bottom]);
+    check(choice.scrollWidth <= choice.clientWidth + 1, "Overlapping choices");
+  }
+  get('.pack-slot [data-cw="pick"]').click();
+  const gallery = get(".moon-preview .preview-art");
+  check(gallery && gallery.offsetWidth, "Inspect should enlarge the Familiar");
+  const portrait = gallery.querySelector(".familiar-tarot");
+  check(portrait.offsetWidth > get(".pack-familiar-preview").offsetWidth, "Inspect does not enlarge the art");
+  get('[data-preview-action="0"]').click();
+  check(!store.getRun().pack && store.getRun().familiars.includes("merlin"), "Chosen Familiar missing");
+}
+test("phone egg reveal is skippable, leaves a complete spread and opens an illustrated pick", {skip}, t =>
+  runPhoneTable(t, phoneEgg, {setup: () => { Object.defineProperty(navigator, "userAgent", {value: "iPhone"}); }}));
 
 test("pack-stages.css, pack-stages.js, and constellation-pack.css additions are standalone-safe and accessible", () => {
   const rootDir = path.resolve(__dirname, "..");

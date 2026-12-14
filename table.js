@@ -211,7 +211,8 @@
   let unlockTimer;
   const unlockQueue=[];
   function showUnlock(){
-    if(unlockTimer || !unlockQueue.length)return;
+    // Keep the hand and its counters clear until scoring finishes.
+    if(unlockTimer || !unlockQueue.length || (busy && phoneLayout.matches))return;
     const reward=unlockQueue.shift(), notice=$('familiar-unlock');
     notice.innerHTML='<img'+CWFamiliarFrames.rarityAttribute(reward)+' alt="" src="'+esc(CWContent.portrait(reward.art))+'"><div><small>'+esc(reward.title)+'</small><b>'+esc(reward.name)+'</b><span>'+esc(reward.hint)+'</span></div>';
     notice.hidden=false;
@@ -219,7 +220,7 @@
       notice.hidden=true;
       unlockTimer=null;
       showUnlock();
-    },4000);
+    },phoneLayout.matches ? 2800 : 4000);
   }
   function announceUnlocks(){
     for(const id of profileStore.takeFamiliarUnlocks()){
@@ -398,6 +399,7 @@
       swipePreviewFrame=0;
     }
     const selectedIds=selectedInPlayOrder();
+    $('table-kitten').dataset.mood=run.hands===1 ? 'worried' : selectedIds.length ? 'watch' : 'idle';
     const hasDebt=selected.has(CW.IOU);
     document.querySelector('[data-action="play"]').disabled=busy || run.phase!=='play' || hasDebt;
     const view=selected.size && !hasDebt?CW.preview(run,selectedIds):null;
@@ -466,9 +468,11 @@
       }
     }
     const willProc=new Set(view && run.familiars.length ? (CW.matchingFamiliars?.(run,selectedIds) || []) : []);
-    for(const slot of $('familiars').querySelectorAll('[data-item]')){
+    const familiarCards=$('familiars').querySelectorAll('[data-item]');
+    for(const slot of familiarCards){
       slot.classList.toggle('will-proc',Boolean(slot.dataset.item && willProc.has(slot.dataset.item)));
     }
+    window.CWFamiliarLife?.preview($('familiars'),familiarCards,prefs.roostHints!==false ? view : null);
     updateOrderTools();
   }
   function setCounter(node,text){
@@ -538,8 +542,11 @@
   function renderRoundScore(){
     const score=compact(run.score);
     $('round-score').textContent=score;
-    // The portrait scoreboard fits both values on one line, including endless runs.
-    document.querySelector('.side').style.setProperty('--tally-length',score.length+compact(run.target).length+2);
+    // Portrait shares a line. Short landscape reserves a narrower score column.
+    const side=document.querySelector('.side'), target=compact(run.target);
+    side.style.setProperty('--tally-length',score.length+target.length+2);
+    side.style.setProperty('--round-digits',score.length);
+    side.toggleAttribute('data-long-target',target.length>5);
   }
   function renderTable(){
     const deckArt=document.querySelector('.deck-art');
@@ -581,6 +588,7 @@
     renderRoundScore();$('score-progress').style.width=Math.min(100,100*run.score/run.target)+'%';
     const progress=$('score-progress').parentElement;progress.setAttribute('aria-valuemax',run.target);progress.setAttribute('aria-valuenow',Math.min(run.score,run.target));
     $('hands').textContent=run.hands;$('discards').textContent=run.discards;$('money').textContent='$'+num(run.money);
+    $('money').parentElement.toggleAttribute('data-long-purse',$('money').textContent.length>4);
     $('ante').textContent=run.ante;$('round').textContent=run.round;
     $('ante-limit').textContent=' / '+(run.rules?.anteLimit || run.anteLimit || 8);
     const stake=CW.STAKES?.[run.stakeId]?.name;
@@ -590,6 +598,7 @@
     $('run-status').textContent=showLobby?'Main menu':run.playtest?(run.rehearsal?.title || (firstPair?'The Two Kings':'Practice deal')):modePrefix+(['lost','won'].includes(run.phase)?'Run complete':run.phase==='shop'?'At market':'Run active');
     trackFamiliarUpgrades();
     familiarRail.innerHTML=itemSlots('familiars',capacity.familiars);
+    delete familiarRail.dataset.previewBond;
     spellRail.innerHTML=itemSlots('consumables',capacity.consumables);
     window.CWTacticalHud?.decorateRoost?.(familiarRail, run, { enabled: prefs.roostHints !== false });
     $('familiar-count').textContent=run.familiars.length+' / '+capacity.familiars;$('spell-count').textContent=run.consumables.length+' / '+capacity.consumables;describeFamiliar(run.familiars[0]);
@@ -765,6 +774,15 @@
   function marketEventsFor(id){
     return window.CWFamiliarScoreFX?.marketEvents?.[id] || null;
   }
+  // Depending on available height, the draw pile is a stack, a count or the Deck shortcut.
+  function deckAnchor(){
+    const stack=document.querySelector('.deck-stack');
+    if(stack.getClientRects().length && getComputedStyle(stack).visibility==='visible'){
+      const art=stack.querySelector('.deck-art');
+      return art.getClientRects().length ? art : stack;
+    }
+    return document.querySelector('.quick-deck');
+  }
   function visibleProcTarget(node){
     if(!node)return null;
     const rect=node.getBoundingClientRect();
@@ -852,7 +870,7 @@
       const startDelay=market && !prefs.reducedMotion ? Math.min(240,marketBeat*110) : 0;
       const neighborRef=fact.victimId || fact.copiedFrom;
       const neighbor=neighborRef ? familiarSlot(neighborRef,panel) : null;
-      const deck=panel ? null : document.querySelector('.deck-art');
+      const deck=panel ? null : deckAnchor();
       if(!familiarCue(fact,{source,card,cards:discardCards,consumable,money,deck,neighbor,startDelay}))continue;
       if(market)marketBeat++;
       let soundStep=0;
@@ -996,11 +1014,12 @@
       if(moving && node)node.animate(keyframes,{duration:fxTime(duration),easing:'ease-out'});
     };
     const priorBest=run.stats.bestScore;
+    const roundBefore=run.score;
     const walletBefore=run.money;
     const roundsWonBefore=run.stats.roundsWon;
     const discardCards=discarding ? [...$('hand').children].filter(el=>selected.has(el.dataset.card)).map(el=>el.getBoundingClientRect()) : [];
     const counters=$('chips').closest('.score-components');
-    let revealRewards,fireworks,bondNotice;
+    let revealRewards,fireworks,bondNotice,clearFlourish;
     let ghosts=[];
     busy=true;
     $('felt').classList.add('is-resolving-hand');
@@ -1057,8 +1076,10 @@
 
         }
       }
-      const {cleared,single,rescue,headline,tier,overkill,combo,tags}=CWScoreFlourish.describe(run);
+      const report=CWScoreFlourish.describe(run);
+      const {cleared,single,rescue,headline,tier,overkill,combo,tags}=report;
       const flourish=single || rescue || tier>=3 || overkill>=5;
+      $('table-kitten').dataset.mood=cleared || result.personalBest || flourish ? 'delighted' : 'watch';
       const rewardsHoldMs=!moving ? 450 : flourish ? 2000 : tags.length ? 1250 : 920;
       const count=(chips,mult)=>{
         chipText.textContent=compact(chips);
@@ -1099,7 +1120,7 @@
           },
           cardFace:face && {rank:face.rank,suit:face.suit,stone:face.enhancement==='stone'},
           neighbor:fact.copiedFrom && familiarSlot(fact.copiedFrom),
-          chips:chipText,mult:multText,money:$('table-purse'),deck:document.querySelector('.deck-art')
+          chips:chipText,mult:multText,money:$('table-purse'),deck:deckAnchor()
         },effectiveSpeed()*(first?1:2)*pace,still);
         if(triggered){
           if(fact.returnCard && handSlot && card && !still){
@@ -1167,8 +1188,18 @@
             }
             pulse(source,[{translate:'0 0'},{translate:'0 -8px',rotate:'-3deg',offset:.3},{translate:'0 0'}],210);
           }
-          if(last.chips!==step.chips)pulse(chipText,[{scale:'1.16'},{scale:'1'}],135);
-          if(last.mult!==step.mult)pulse(multText,[{scale:strongest?'1.31':'1.16'},{scale:'1'}],190);
+          if(last.chips!==step.chips){
+            pulse(chipText,[{scale:'1.16'},{scale:'1'}],135);
+            if(step.chips>last.chips)pulse(chipText.parentElement,[
+              {filter:'drop-shadow(0 0 6px #68cfff) brightness(1.35)'},{filter:'none'}
+            ],175);
+          }
+          if(last.mult!==step.mult){
+            pulse(multText,[{scale:strongest?'1.31':'1.16'},{scale:'1'}],190);
+            if(step.mult>last.mult)pulse(multText.parentElement,[
+              {filter:'drop-shadow(0 0 2px #ff547e)'},{filter:'drop-shadow(0 0 10px #ff4472) brightness(1.22)',offset:.34},{filter:'none'}
+            ],strongest?340:210);
+          }
           const xmultFactor=scoringMultiplier(step);
           if(xmultFactor>1 && (strongest || performance.now()-lastShake>=240)){
             lastShake=performance.now();
@@ -1194,8 +1225,8 @@
         insignia.textContent=tags[0];
         area.querySelector('.cw-fx-lane').append(insignia);
         if(combo){
-          for(const ref of new Set(steps.map(st=>st.familiarId).filter(Boolean))){
-            pulse(familiarSlot(ref),shine,420);
+          for(const ref of run.familiars){
+            if(report.contributors.includes(CWChronicle.compactId(ref)))pulse(familiarSlot(ref),shine,420);
           }
         }
       }
@@ -1229,6 +1260,8 @@
       renderRoundScore();
       $('score-progress').style.width=Math.min(100,100*run.score/run.target)+'%';
       $('score-progress').parentElement.setAttribute('aria-valuenow',Math.min(run.score,run.target));
+      clearFlourish=CWScoreFlourish.finish({felt:$('felt'),rack:$('familiars'),progress:$('score-progress').parentElement,
+        result,report,crossed:roundBefore<run.target && run.score>=run.target,ms:fxTime(550),moving});
       if(moving){
         $('round-score').classList.add('score-pop');
         pulse(cleared?call:equation,[{scale:'.94'},{scale:'1.04',offset:.4},{scale:'1'}],260);
@@ -1256,6 +1289,7 @@
       clearTimeout(shakeTimer);
       $('felt').classList.remove('cw-table-shake','is-resolving-hand');
       fireworks?.remove();
+      clearFlourish?.();
       counters.classList.remove('potion-eruption');
       dismissGhosts(ghosts);
       delete area.dataset.tier;
@@ -1264,11 +1298,12 @@
       busy=false;
       render(false);
       revealRewards?.();
-      if(bondNotice){unlockQueue.push(bondNotice);showUnlock();}
+      if(bondNotice)unlockQueue.push(bondNotice);
+      showUnlock();
       if(run.phase==='play'){
         audio.event('deal');
         if(discarding && moving){
-          const deck=document.querySelector('.deck-art').getBoundingClientRect();
+          const deck=deckAnchor().getBoundingClientRect();
           const incoming=[...$('hand').children].filter(node=>!held.has(node.dataset.card));
           const positions=incoming.map(node=>node.getBoundingClientRect());
           incoming.forEach((node,i)=>{
@@ -1699,6 +1734,26 @@
   document.addEventListener('click',e=>{
     if(suppressClick && e.detail){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}
   },true);
+  const moreTools=document.querySelector('.header-more');
+  function closeTools(){
+    moreTools.setAttribute('aria-expanded','false');
+  }
+  moreTools.addEventListener('click',()=>{
+    moreTools.setAttribute('aria-expanded',String(moreTools.getAttribute('aria-expanded')!=='true'));
+  });
+  document.addEventListener('click',e=>{
+    if(!moreTools.contains(e.target))closeTools();
+  },true);
+  document.addEventListener('focusin',e=>{
+    if(!e.target.closest('.header-tools'))closeTools();
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && moreTools.getAttribute('aria-expanded')==='true'){
+      e.preventDefault();
+      closeTools();
+      moreTools.focus();
+    }
+  });
   document.addEventListener('click',e=>{
     if(CWP.isOpen())return;
     const button=e.target.closest('button');if(!button || button.disabled)return;

@@ -86,7 +86,7 @@
     popup.remove();
     if (trigger?.isConnected) trigger.focus({preventScroll:true});
   }
-  function inspect(control, actions = [], {text = control.dataset.cardTip, type = '', reason = ''} = {}) {
+  function inspect(control, actions = [], {text = control.dataset.cardTip, type = '', reason = '', portrait = null} = {}) {
     if (!text || casting) return;
     dismissPreview();
     const [name,...effects] = text.split('\n');
@@ -101,7 +101,28 @@
       (actions.length ? '<div class="moon-preview-actions">'+actions.map((a,i)=>
         '<button type="button" class="cw-btn'+(i===0?' cw-primary':'')+'" data-preview-action="'+i+'"'+(a.disabled?' disabled':'')+'>'+esc(a.label)+'</button>'
       ).join('')+'</div>' : '');
-    if (control.matches('.playing-card')) {
+    const origin=control.closest('.familiar-tarot') || control.querySelector('.familiar-tarot');
+    if (portrait?.kind==='familiar' || origin) {
+      const gallery=document.createElement('div');
+      gallery.className='preview-art';
+      gallery.setAttribute('aria-hidden','true');
+      gallery.inert=true;
+      if (portrait?.kind==='familiar') gallery.innerHTML=familiarCard(portrait);
+      else {
+        // Copy only visual content. Never duplicate a live sell/drag control.
+        const face=document.createElement('span');
+        face.className='grimoire-card familiar-tarot';
+        for(const key of ['family','rarity','familiarEdition','edition']){
+          if(origin.dataset[key]!==undefined)face.dataset[key]=origin.dataset[key];
+        }
+        for(const child of origin.children) {
+          if(child.matches('img,.familiar-tarot-corners,.edition-finish,.familiar-tarot-name,.bond-halo,.boss-cross'))
+            face.append(child.cloneNode(true));
+        }
+        gallery.append(face);
+      }
+      popup.querySelector('.moon-preview-head').before(gallery);
+    } else if (control.matches('.playing-card')) {
       const face = document.createElement('span');
       face.className = 'playing-card moon-preview-card';
       face.setAttribute('aria-hidden','true');
@@ -111,7 +132,10 @@
       }
       face.style.setProperty('--suit',control.style.getPropertyValue('--suit'));
       for (const node of control.childNodes) face.append(node.cloneNode(true));
-      popup.querySelector('.moon-preview-head').prepend(face);
+      const gallery=document.createElement('div');
+      gallery.className='preview-art';
+      gallery.append(face);
+      popup.querySelector('.moon-preview-head').before(gallery);
     }
     popup.addEventListener('click', event=>{
       event.stopPropagation();
@@ -315,7 +339,7 @@
   function attachPageControls(panel) {
     const body = panel.querySelector('.cw-body');
     const pagedViews = new Set(['journal','collection','career','guide','playtest','settings','run',
-      'ledger','card-styles','style-preview','ferryman','cauldron','won','lost','deck',
+      'ledger','card-styles','style-preview','ferryman','cauldron','deck',
       'pack','spell','shop-spell','profiles','obol','prismatic','encounter']);
     const nav = document.createElement('nav');
     nav.className = 'panel-pages';
@@ -646,7 +670,7 @@
     const inventoryOpen = !reset && layer.querySelector('.celestial-inventory[open]');
     const focused = !reset && layer.contains(document.activeElement) && document.activeElement.dataset.cw ? {action:document.activeElement.dataset.cw,value:document.activeElement.dataset.value} : null;
     const focusedId = !reset && layer.contains(document.activeElement) && document.activeElement.id;
-    const openSections = !reset && ['restart','career','journal'].includes(page)
+    const openSections = !reset && ['restart','career','journal','won','lost','payout'].includes(page)
       ? [...body.querySelectorAll('details[id][open]')].map(section=>section.id) : [];
     const selection = !reset && document.activeElement?.tagName === 'INPUT' ? [document.activeElement.selectionStart,document.activeElement.selectionEnd] : null;
     const views = {menu:menuView,guide:guideView,deck:deckView,run:runView,ledger:ledgerView,cauldron:cauldronView,settings:settingsView,restart:restartView,spell:spellView,'shop-spell':spellView,'leave-rewards':leaveRewardsView,shop:shopView,pack:packView,payout:payoutView,select:selectView,won:endView,lost:endView,lobby:lobbyView,career:careerView,collection:collectionView,profiles:profilesView};
@@ -688,12 +712,23 @@
     }
     dialog().querySelector(':scope > .victory-sky')?.remove();
     if (view.victory) {
-      dialog().insertAdjacentHTML('afterbegin','<div class="victory-sky" aria-hidden="true"><div class="astrolabe"><i class="orbit-outer"></i><i class="orbit-middle"></i><i class="orbit-inner"></i><i class="victory-star"></i></div></div>');
+      dialog().insertAdjacentHTML('afterbegin','<div class="victory-sky" aria-hidden="true"></div>');
       layer.querySelector('.cw-head').insertAdjacentHTML('beforeend',victoryScore(s));
     }
     layer.querySelector('.cw-message').textContent = message;
     global.CWContent.colorStats(layer.querySelector('.cw-head'));
     body.innerHTML = view.body;
+    if (page==='won' || page==='lost' || page==='payout') {
+      // Keep the disclosure control in view and expose its contents above
+      // the fixed actions, even on a short landscape screen.
+      for (const section of body.querySelectorAll('#verdict-details,#finishing-hand')) {
+        section.addEventListener('toggle',()=>{
+          if (section.open && section.isConnected) {
+            body.scrollTop+=section.getBoundingClientRect().top-body.getBoundingClientRect().top;
+          }
+        });
+      }
+    }
     if (page === 'lobby') global.CWParlorCat?.mount(body);
     if (page === 'shop') {
       global.CWShopRoost?.attach(layer, {
@@ -1507,13 +1542,14 @@
     const control=offer.querySelector('[data-cw]');
     const s=state(), i=Number(control.dataset.value);
     const targeted=control.dataset.cw==='choose-pack-spell';
-    const cast=isSpell(item(s.pack.choices[i]));
+    const choice=item(s.pack.choices[i]);
+    const cast=isSpell(choice);
     let label=cast ? 'Cast' : 'Take';
     if (targeted && !api().canPick(s,i,targets)) label='Choose targets';
     else if (targeted && previewPackChange(s,i)) label='Preview change';
     const disabled=!api().canPick(s,i);
     inspect(control,[{label,disabled,run:()=>act(control.dataset.cw,control.dataset.value,control)}],
-      {text:offer.dataset.cardTip,reason:disabled?'Unavailable':''});
+      {text:offer.dataset.cardTip,portrait:choice,reason:disabled?'Unavailable':''});
   }
   function companionRail(s) {
     const cap=api().capacity(s).familiars;
@@ -1613,8 +1649,8 @@
     const castable=mayBuyAndUse(s,i,d);
     const description=d.kind==='pack' ? packDescription(s,d) : d.description;
     const details=global.CWCardTip.details({...d,description},false).split('\n');
-    const advice=global.CWNightMarket.offerAdvice(s,d,api().shopQuote(s,price,d));
-    details.push(...advice.lines);
+    const advice=global.CWNightMarket.offerAdvice(s,d);
+    if(advice.link) details.push(advice.link);
     return {d,price,reason,castable,type,details,advice};
   }
   function lanternShelf(s,indices) {
@@ -1628,8 +1664,9 @@
           ? '<span class="lantern-rank'+red(d.suit)+'">'+esc(d.enhancement==='stone'?'◆':rank(d.rank)+suits[d.suit])+'</span>'
           : '<img alt="" src="'+esc(global.CWContent.portrait(d.art))+'">';
         const variant = d.kind === 'card' ? d.rarity : [d.editionName,d.stickerName].filter(Boolean).join(' · ');
-        const advice=global.CWNightMarket.offerAdvice(s,d,api().shopQuote(s,pack.cost,d));
-        const tip=global.CWCardTip.attribute([global.CWCardTip.details(d,false),...advice.lines].join('\n'));
+        const advice=global.CWNightMarket.offerAdvice(s,d);
+        const balance=api().canBuyLanternCard(s,i,choice) && global.CWNightMarket.balanceAfter(s,pack.cost)+' after purchase';
+        const tip=global.CWCardTip.attribute([global.CWCardTip.details(d,false),advice.link,balance].filter(Boolean).join('\n'));
         return '<button type="button" class="lantern-choice" data-cw="inspect-lantern" data-value="'+i+','+choice+'" aria-haspopup="dialog"'+tip+'>'+
           face+'<span>'+esc(d.name)+(variant?'<small>'+esc(variant)+'</small>':'')+'</span></button>';
       }).join('');
@@ -1661,7 +1698,8 @@
         purchase='<button type="button" class="moon-purchase" data-cw="inspect-offer" data-value="'+i+'" aria-haspopup="dialog" aria-label="'+label+'"'+(ok?'':' data-unavailable')+'>'+caption+'</button>';
       } else {
         if (d.kind!=='familiar') details.splice(1,0,type);
-        const tip=global.CWCardTip.attribute([...details,reason || 'Buy for '+cash(price)].join('\n'));
+        const priceLine=reason || 'Buy for '+cash(price)+' · '+global.CWNightMarket.balanceAfter(s,price);
+        const tip=global.CWCardTip.attribute([...details,priceLine].join('\n'));
         const label=esc('Buy '+name+' for '+cash(price)+(reason?'. '+reason:''));
         purchase='<button type="button" class="moon-purchase" '+(ok?'data-cw="buy"':'data-cw="buy-blocked" aria-disabled="true" data-reason="'+esc(reason)+'"')+' data-value="'+i+'" aria-label="'+label+'"'+tip+'>'+caption+'</button>';
         if (castable) cast='<button type="button" class="moon-cast" data-cw="inspect-cast" data-value="'+i+'" aria-label="'+esc('Buy and cast '+d.name+' for '+cash(price))+'">Buy &amp; cast</button>';
@@ -1693,11 +1731,17 @@
     const grimoireRow=(covenants || brewBtn) ? '<div class="grimoire-shop-bar">'+covenants+brewBtn+'</div>' : '';
     const footer=button('show-menu','Menu')+button('open','Deck','','deck')+button('open','Hand guide','','guide')+button('leave-shop','Next blind →','cw-primary moon-next');
     const shortcuts='<nav class="market-jumps" aria-label="Shop sections">'+
-      button('market-jump','Items','','moon-roost')+button('market-jump','Cards','','moon-stock')+
-      button('market-jump','Packs','','moon-packs')+button('market-jump','Voucher','','moon-vouchers')+
+      button('market-jump','Cards','','moon-stock')+button('market-jump','Packs','','moon-packs')+
+      button('market-jump','Voucher','','moon-vouchers')+button('market-jump','Owned','','moon-roost')+
       '<strong aria-label="Available money">'+cash(s.money)+'</strong></nav>';
     const outlook=global.CWNightMarket.forecast(api().shopForecast(s),esc,num);
-    return result('Shop · Ante '+s.ante,'Moonlit Market',shortcuts+outlook+(global.CWEncounters?.banner(s)||'')+rewards+marketInventory(s,cap)+grimoireRow+'<div class="moon-shelves">'+stock+packs+voucher+'</div>',footer);
+    const extras=(global.CWEncounters?.banner(s)||'')+rewards;
+    const inventory=marketInventory(s,cap);
+    const shelves='<div class="moon-shelves">'+stock+packs+voucher+'</div>';
+    // Keep keyboard order aligned with the shelves on phones and the wide inventory on desktop.
+    const content=mobileTrials.matches ? extras+grimoireRow+shelves+inventory+outlook :
+      outlook+extras+inventory+grimoireRow+shelves;
+    return result('Shop · Ante '+s.ante,'Moonlit Market',shortcuts+content,footer);
   }
   function packInventoryFan(s,category,capacity) {
     const familiar=category==='familiars';
@@ -1735,7 +1779,8 @@
         '<span class="celestial-card-name">'+esc(entry.name)+'</span><span class="celestial-card-divider" aria-hidden="true">✧</span>'+
         (global.CWPackStages?.renderConstellationMeta?.(s, entry.value, { api: api(), esc, num }) || '<span class="celestial-card-effect">'+esc(entry.value)+' · +1 Level</span>')+'</button>').join('');
     const duration=680/speed;
-    const reveal=elapsed<duration ? '<div class="celestial-reveal" aria-hidden="true"></div>' : '';
+    const reveal=elapsed<duration && s.pack.remaining>=(item(s.pack.id)?.picks || 1) ?
+      '<button type="button" class="celestial-reveal" data-cw="reveal-pack"><span class="pack-open-now">Reveal now</span></button>' : '';
     const stage='<div class="celestial-stage" style="--celestial-reveal-time:'+duration+'ms;--celestial-reveal-age:'+(-elapsed)+'ms">'+
       '<div class="celestial-choices" role="group" aria-label="Constellations" style="--celestial-choice-count:'+Math.max(1,choices.length)+'">'+cards+'</div>'+reveal+'</div>';
     const cap=api().capacity(s);
@@ -1750,8 +1795,9 @@
   }
   function packView(s) {
     if (lastPack !== s.pack) { lastPack=s.pack; dealStart=performance.now(); targets=[]; detail=''; }
-    const speed=options.getSettings?.()?.speed || 1;
-    const elapsed=performance.now()-dealStart;
+    const settings=options.getSettings?.();
+    const speed=settings?.speed || 1;
+    const elapsed=dealStart===null || settings?.reducedMotion ? Infinity : performance.now()-dealStart;
     if (s.pack.pool==='star') return constellationPackView(s,speed,elapsed);
     const stage = global.CWPackStages?.renderPackStage?.(s, {
       api: api(), item, ownedItem, familiarCard, picture, badges, itemDescription, cardTip,
@@ -1809,15 +1855,17 @@
     });
   }
   function victoryScore(s) {
-    return '<div class="victory-score"><div><small>Round score</small><b>'+num(s.score)+'</b></div>'+
+    const kitten=s.blind===2 ? '<svg class="table-kitten prize-kitten" aria-hidden="true"><use href="#parlor-kitten"/></svg>' : '';
+    return '<div class="victory-dial" aria-hidden="true"><div class="astrolabe"><i class="orbit-outer"></i><i class="orbit-middle"></i><i class="orbit-inner"></i><i class="victory-star"></i></div>'+kitten+'</div>'+
+      '<div class="victory-score"><div><small>Round score</small><b>'+num(s.score)+'</b></div>'+
       '<div><small>Blind target</small><b>'+num(s.target)+'</b></div></div>';
   }
   function payoutView(s) {
     const p = s.payout;
     const row = (label,value) => '<li class="spoils-line" data-amount="'+Number(value)+'"><span>'+label+
       '</span><b>'+cash(value)+'</b></li>';
-    const ledger = row('Blind bounty',p.blind) + row('Unused hands',p.hands) +
-      (!s.rules?.noInterest || p.interest ? row('Interest',p.interest || 0) : '') + (p.bonus ? row('Bonus',p.bonus) : '');
+    const ledger = row('Blind bounty',p.blind) + (p.hands ? row('Unused hands',p.hands) : '') +
+      (p.interest ? row('Interest',p.interest) : '') + (p.bonus ? row('Bonus',p.bonus) : '');
     const carry = s.ferryman?.undertow ? '<p class="cw-explain">Gleaming Undertow carries '+num(s.ferryman.undertow)+' points, up to 25% of your next blind’s target.</p>' : '';
     const body = '<h3 class="victory-label">'+(global.CWDuels.payout(s) || 'Round winnings')+'</h3>'+
       '<div class="spoils-total" aria-label="'+cash(p.total)+' earned"><strong class="stat-money" aria-hidden="true">'+cash(p.total)+
@@ -1902,23 +1950,26 @@
     const crest='<div class="verdict-art" aria-hidden="true" inert><div class="verdict-halo"></div><i class="verdict-orbit"></i>'+
       '<div class="verdict-stars">✦ <i>✧</i> ✦</div><div class="verdict-hand">'+(fan || parlorCard('A',won?'☀':'☾','omen'))+'</div></div>';
     const blind=api().blindInfo(s).name;
-    const outcome=won ? (challenge?challenge.name+' complete':blind+' defeated') : num(Math.max(0,s.target-s.score))+' chips short of '+blind;
+    const gap=Math.max(0,s.target-s.score);
+    const outcome=won ? (challenge?challenge.name+' complete':blind+' defeated') : num(gap)+(gap===1?' chip':' chips')+' short of '+blind;
     const summary='<div class="verdict-summary">'+(last?'<div class="last-cast">Final hand <strong>'+esc(last.name)+'</strong></div>':'')+
       '<p>'+esc(outcome)+'</p><div class="verdict-meter" aria-hidden="true"><i style="width:'+Math.min(100,100*s.score/Math.max(1,s.target))+'%"></i></div>'+
       '<div class="verdict-total"><b>'+num(s.score)+'</b> / '+num(s.target)+' chips</div></div>';
     const stats='<div class="verdict-stats">'+stat('Blinds won',num(s.stats.roundsWon))+
       stat(s.stats.bestHand?'Best hand · '+s.stats.bestHand:'Best hand',num(s.stats.bestScore))+stat('Final purse',cash(s.money))+'</div>';
     const data=progress();
-    const notes=global.CWWeekly.verdict(s,data,num,esc)+global.CWVerdict.render(s,data,{button,num,esc});
+    const weekly=global.CWWeekly.verdict(s,data,num,esc);
     const showcase=global.CWTacticalHud?.renderEndShowcase?.(s, { familiarCard, ownedItem, item }) || '';
     const copyBtn=global.CWDaily ? button('copy-result','Copy Result') : '';
     const image = global.CWTacticalHud && prepareVerdictImage(s);
     const pngBtn = image ? button('download-share-png',verdictImageLabel(image),'','',!image.ready) : '';
     const campaign=s.sideSlot && options.getCampaign?.();
     const campaignBtn=s.sideSlot ? button('daily-campaign',campaign && !['won','lost'].includes(campaign.phase)?'Resume campaign':'New campaign') : '';
-    const actions=button('replay',s.dailyKey?'Retry Daily':s.sideSlot==='weekly'?'Retry Weekly':'Play Again','verdict-play')+campaignBtn+copyBtn+pngBtn+button('show-menu','Main Menu')+
+    const portrait=id=>global.CWContent.portrait(item(id).art);
+    const notes=global.CWVerdict.render(s,data,{button,num,esc,portrait,stats,weekly,showcase,share:copyBtn+pngBtn});
+    const actions=button('replay',s.dailyKey?'Retry Daily':s.sideSlot==='weekly'?'Retry Weekly':'Play Again','cw-primary verdict-play')+button('show-menu','Main Menu')+campaignBtn+
       (won && !s.challengeId?button('endless','Continue Endless','verdict-endless'):'');
-    return {...result('Ante '+s.ante+'  /  Round '+s.round,won?'You won!':'You lost',crest+summary+stats+notes+showcase,actions),showcase:Boolean(showcase)};
+    return {...result('Ante '+s.ante+'  /  Round '+s.round,won?'Victory':'Defeat',crest+summary+notes,actions),showcase:Boolean(showcase)};
   }
   const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
 
@@ -2119,6 +2170,14 @@
       if(perform(null,actions[name],...args))close();
       return;
     }
+    if (page==='pack' && name==='reveal-pack') {
+      // This is a presentation shortcut. Only "Skip remaining" forfeits picks.
+      dealStart=null;
+      control.remove();
+      const first=dialog().querySelector('.pack-slot .cw-btn:enabled,.celestial-card[aria-pressed="true"]');
+      (first || dialog()).focus({preventScroll:true});
+      return;
+    }
     if (page==='pack' && s.pack?.pool==='star') {
       if (name==='select-constellation') {
         if (detail===value || !api().canPick(s,index,[])) return;
@@ -2157,13 +2216,14 @@
       const label = pack.spent ? 'Lantern used · Resets next shop' : 'Buy card · '+cash(pack.cost);
       return inspect(control,[{label, disabled:!canBuy,
         run:()=>perform(control.getBoundingClientRect(),'buyLanternCard',slot,choice)}],
-        {text:control.dataset.cardTip,type:item(s.offers[slot]).name,reason});
+        {text:control.dataset.cardTip,type:item(s.offers[slot]).name,reason,portrait:d});
     }
     if (name==='inspect-offer') {
       const {d,price,reason,castable,type,details}=shopOffer(s,index,api().capacity(s));
+      if(!reason) details.push(global.CWNightMarket.balanceAfter(s,price)+' after purchase');
       const actions=[{label:'Buy '+cash(price),disabled:Boolean(reason),run:()=>act('buy',value,control)}];
       if (castable) actions.push({label:'Buy & cast '+cash(price),run:()=>act('inspect-cast',value,control)});
-      return inspect(control,actions,{text:details.join('\n'),type:d.kind==='familiar'?'':type,reason});
+      return inspect(control,actions,{text:details.join('\n'),type:d.kind==='familiar'?'':type,reason,portrait:d});
     }
     if(name==='close') return close();
     if(name==='view-style'){styleTab='backs';return open('card-styles',value);}
@@ -2437,11 +2497,13 @@
     if(name==='pick') {
       const choice=item(s.pack.choices[index]);
       if (isSpell(choice)) return resolveCast(s,choice,'pick',index,[],control);
-      const sourceRect=control?.getBoundingClientRect();
+      const art=choice.kind==='familiar' && control?.closest('.pack-slot')?.querySelector('.pack-familiar-preview');
+      const sourceRect=(art || control)?.getBoundingClientRect();
       if(!api().pick(s,index)) { announce('Make inventory space first.'); return; }
       detail='';
       targets=[];
       changed('buy',sourceRect);
+      if (art) global.CWPackStages?.joinCircle?.(art,sourceRect,layer,s.familiars.length-1,options.getSettings?.());
       return;
     }
     if ((name==='skip' || name==='leave-shop') && global.CWFerryman.docked(s) && !s.ferryman.upgrade) return open('ferry-reminder');

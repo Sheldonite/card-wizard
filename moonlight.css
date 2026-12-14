@@ -1,6 +1,6 @@
 .hand-base {display:none}
 /* Illustrated phone edition. Keep the original play controls and card skins. */
-@media (max-width: 600px) and (orientation: portrait) {
+@media (max-width:600px) and (orientation:portrait), (max-width:1050px) and (max-height:500px) and (orientation:landscape) {
   :root {
     --moon-type: Georgia, "Times New Roman", serif;
     --moon-ink: #211020;
@@ -40,6 +40,8 @@
     text-shadow:none;
   }
 
+}
+@media (max-width:600px) and (orientation:portrait) {
   /* The painting fills the space above the deck selector. Its cat still deals. */
   .in-parlor .cw-dialog[data-page=lobby] .cw-body {
     background: radial-gradient(ellipse at 50% 60%,#361c39,#120915 80%);
@@ -104,6 +106,8 @@
   .parlor-hero .parlor-links .cw-btn {font-size:12px;line-height:1.2;padding:2px;white-space:normal}
   .parlor-hero .resume-detail {color:#e7cda6;font-size:12px}
 
+}
+@media (max-width:600px) and (orientation:portrait), (max-width:1050px) and (max-height:500px) and (orientation:landscape) {
   /* Moonlit table */
   .game {
     background: url("assets/observatory.webp") center calc(36px + env(safe-area-inset-top)) / 100% auto no-repeat,#130916;
@@ -306,13 +310,15 @@
   .parlor-hero .deck-carousel {padding-block:8px}
   .parlor-hero .parlor-actions { gap:12px }
   .cw-body .parlor-hero { padding:8px 18px max(14px,env(safe-area-inset-bottom)) }
+}
+@media (max-width:600px) and (orientation:portrait) {
   .game .side.campaign {
     display:grid;
     grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);
     grid-template-rows:auto auto auto auto auto;
     align-items:center;
     gap:4px 0;
-    padding-top:clamp(2px,calc(15dvh - 104px),42px);
+    padding-top:0;
   }
   .game .side.campaign :is(.blind-box,.score-box) {display:contents}
   .game .side.campaign .blind-identity {

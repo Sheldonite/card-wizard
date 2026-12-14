@@ -1,0 +1,42 @@
+.dealer-drawing {position:absolute;width:0;height:0;pointer-events:none}
+.table-kitten {display:none}
+.kitten-eyes {transform-origin:50% 55%;scale:1 var(--eye-open,1)}
+.kitten-pupils {translate:var(--look-x,0px) var(--look-y,0px)}
+@media (max-width:600px) and (orientation:portrait), (max-width:1050px) and (max-height:500px) and (orientation:landscape) {
+  svg.table-kitten {
+    display:block;flex:none;width:40px;height:36px;pointer-events:none;
+    transform-origin:50% 90%;filter:drop-shadow(0 2px 4px #100617);
+  }
+  .game .mast .wordmark {align-self:stretch;gap:4px}
+  .game .mast .wordmark .table-kitten {align-self:flex-end;margin-bottom:-4px}
+  .game .mast .wordmark span {font-size:clamp(17px,5vw,24px)}
+  .table-kitten[data-mood=watch] {--look-y:2px;--look-x:2px;rotate:6deg}
+  .table-kitten[data-mood=worried] {--eye-open:1.24;--look-y:1px;rotate:-10deg;filter:drop-shadow(0 0 4px #d36657)}
+  .table-kitten[data-mood=delighted],.prize-kitten {--eye-open:.37;filter:drop-shadow(0 0 6px #ffbd50)}
+  .table-kitten.egg-kitten {
+    position:absolute;bottom:20%;left:6%;width:clamp(44px,15vw,76px);height:auto;aspect-ratio:100/88;
+    rotate:12deg;--look-x:4px;--look-y:-1px;
+  }
+  .table-kitten.prize-kitten {
+    position:absolute;bottom:7%;right:14%;width:min(26cqw,32cqh,80px);height:auto;aspect-ratio:100/88;
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    body:not(.still) .dealer-drawing .kitten-eyes {animation:kitten-blink 6.7s 1s infinite}
+    body:not(.still) .table-kitten {transition:rotate .22s ease-out,filter .22s}
+    body:not(.still) .table-kitten[data-mood=watch] {animation:kitten-peek .32s ease-out}
+    body:not(.still) .table-kitten[data-mood=delighted],body:not(.still) .prize-kitten {animation:kitten-pounce .62s ease-out}
+    body:not(.still) .table-kitten.egg-kitten {animation:kitten-hatch var(--ceremony)}
+  }
+}
+@media (max-width:392px) and (orientation:portrait) {
+  .game .mast .wordmark span {width:68px;white-space:normal;text-align:center;font-size:18px;line-height:.92}
+}
+@media (max-width:345px) and (orientation:portrait) {
+  .game .mast .wordmark {gap:0}
+  .game .mast .wordmark .table-kitten {width:32px;height:30px}
+  .game .mast .wordmark span {width:60px;font-size:16px}
+}
+@keyframes kitten-blink {0%,43%,48%,100% {transform:scaleY(1)} 45% {transform:scaleY(.04)}}
+@keyframes kitten-peek {from {translate:0 3px} 56% {translate:0 -3px}}
+@keyframes kitten-pounce {0%,100% {translate:0} 30% {translate:0 -7px;rotate:-8deg} 65% {translate:0 -2px;rotate:5deg}}
+@keyframes kitten-hatch {from {opacity:0;translate:-70% 10px} 22%,58% {opacity:1;translate:0} 68% {translate:0 -10px} 84%,100% {opacity:0;translate:-70% 10px}}

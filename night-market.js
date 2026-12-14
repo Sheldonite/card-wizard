@@ -40,27 +40,24 @@
   function special(run) {
     return run.marketNight && nights[run.marketNight.kind];
   }
-  function offerAdvice(run,def,quote) {
+  function offerAdvice(run,def) {
     const link = def.kind==='familiar' && !run.rules.noFamiliarEffects ?
       root.CWBonds?.suggestion(run,def.baseId || def.id) || '' : '';
     const rare = def.kind==='familiar' && ['Rare','Legendary'].includes(def.rarity);
-    const purse = 'Purse '+money(quote.balance);
-    const rent = quote.rent || quote.beforeRent ? ' after rent' : '';
-    const interest = quote.disabled ? 'No interest on this run' :
-      'Est. interest'+rent+' '+money(quote.before)+' → '+money(quote.after);
-    return {rare,link,lines:[link,purse+' · '+interest].filter(Boolean)};
+    return {rare,link};
   }
-  const money = n=>(n<0?'−':'')+'$'+Math.abs(n).toLocaleString('en-US');
+  function balanceAfter(run,cost) {
+    const remaining=run.money-cost;
+    return '$'+Math.abs(remaining).toLocaleString('en-US')+(remaining<0?' in debt':' left');
+  }
   function forecast(view,esc,num) {
-    const {next,boss,ante,interest}=view;
-    const current = view.disabled ? 'No interest' : 'Est. interest '+money(interest);
+    const {next,boss,ante}=view;
     const further = next.kind !== 'Boss Blind' ? '<span>Then '+esc(boss.name)+' · '+num(boss.target)+'</span>' : '';
     return '<div class="moon-outlook" aria-label="If you leave now">'+
-      '<div><strong>Next · '+esc(next.name)+' · '+num(next.target)+'</strong>'+further+
-      '<span class="outlook-interest">'+current+'</span></div>'+
+      '<div><strong>Next · '+esc(next.name)+' · '+num(next.target)+'</strong>'+further+'</div>'+
       '<small>Ante '+num(ante)+' · '+esc(boss.description)+'</small></div>';
   }
-  const api = {arrive,restock,special,offerAdvice,forecast};
+  const api = {arrive,restock,special,offerAdvice,balanceAfter,forecast};
   root.CWNightMarket = api;
   if (typeof module !== 'undefined') module.exports=api;
 })(globalThis);

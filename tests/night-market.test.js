@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const game=require('../engine');
 const market=require('../night-market');
-const {runTable,skip}=require('./browser-fixture');
+const {runTable,runPhoneTable,skip}=require('./browser-fixture');
 
 function store(seed='theme13',extra={}) {
   const r=game.newRun(seed);
@@ -96,7 +96,15 @@ test('shop estimates share payout math for rate, cap, Gilded Guild, Mooncalf, re
   assert.equal(calc(3,'merlin').after,6);
   r.rules.noInterest=true;
   assert.equal(calc(0,'merlin').after,0);
-  assert.match(market.offerAdvice(r,game.item('merlin'),calc(0,'merlin')).lines.at(-1),/No interest/);
+});
+
+test('purchase labels use the actual cost and distinguish cash left from debt',()=>{
+  const r=store();
+  r.money=10;
+  assert.equal(market.balanceAfter(r,game.price(r,'familiar_egg')),'$4 left');
+  assert.equal(market.balanceAfter(r,10),'$0 left');
+  assert.equal(market.balanceAfter(r,12),'$2 in debt');
+  assert.equal(r.money,10);
 });
 
 function exercise() {
@@ -112,24 +120,35 @@ function exercise() {
     CW.cashOut(run);
     run.offers[0]='plume_ferret';
     run.offers[1]='paper_king';
+    run.offers[2]='familiar_egg';
     store.saveRun(run);
     CWP.open('profiles');
     click('[data-cw="change-profile"][data-value="'+profile.id+'"]');
     click('[data-cw="continue-run"]');
     check(get('.moon-outlook').textContent.includes('450'),'Wrong next blind');
+    check(!/interest/i.test(get('.moon-outlook').textContent),'Shop still forecasts interest');
     const body=get('.cw-body');
     check(body.scrollWidth<=body.clientWidth+2,'Shop overflows horizontally');
     const offer=get('.moon-stock .moon-purchase');
+    const egg=get('.moon-packs .moon-purchase[data-value="2"]');
     check(get('[data-rare] .moon-pin')?.textContent.includes('Rare'),'Rare find is not marked');
     check(get('[data-pairing] .moon-pin')?.textContent.includes('Pairing'),'Pairing is not marked');
     if(offer.dataset.cw==='inspect-offer'){
+      egg.click();
+      const eggText=get('.moon-preview-body').textContent;
+      check(eggText.includes('$4 left after purchase') && !/interest|purse/i.test(eggText),'Confusing Egg preview '+eggText);
+      check(get('[data-preview-action="0"]').textContent.includes('$6'),'Missing Egg price');
+      click('.moon-preview-close');
       offer.click();
-      check(get('.moon-preview-body').textContent.includes('Est. interest'),'No touch interest');
+      check(get('.moon-preview-body').textContent.includes('$7 left after purchase'),'Wrong touch balance');
       check(get('.moon-preview-body').textContent.includes('Merlin'),'Missing touch combination');
       click('.moon-preview-close');
     } else {
+      egg.focus();
+      const eggText=get('#cw-card-tooltip').textContent;
+      check(eggText.includes('Buy for $6 · $4 left') && !/interest|purse/i.test(eggText),'Confusing Egg tooltip '+eggText);
       offer.focus();
-      check(get('#cw-card-tooltip').textContent.includes('Est. interest'),'No keyboard interest');
+      check(get('#cw-card-tooltip').textContent.includes('Buy for $3 · $7 left'),'Wrong keyboard balance');
       check(get('#cw-card-tooltip').textContent.includes('Merlin'),'Missing keyboard combination');
     }
     click('[data-cw="night-trade"]');
@@ -147,3 +166,45 @@ function exercise() {
 for(const width of [390,1366]) {
   test('market inspection, preview, cancellation and confirmed trade at '+width+'px',{skip},t=>runTable(t,exercise,{width}));
 }
+
+function phoneMarket() {
+  const get=selector=>document.querySelector(selector);
+  const check=(ok,message)=>{if(!ok)throw Error(message);};
+  CWWalkthrough.init({storage:null});
+  const store=CWProgress.createStore();
+  const profile=store.createProfile('Market '+innerWidth);
+  const run=CW.newRun('theme13');
+  Object.assign(run,{phase:'payout',payout:{total:6},shopsVisited:4,familiars:['merlin']});
+  CW.cashOut(run);
+  run.offers.splice(0,3,'plume_ferret','paper_king','familiar_egg');
+  store.saveRun(run);
+  CWP.open('profiles');
+  get('[data-cw="change-profile"][data-value="'+profile.id+'"]').click();
+  get('[data-cw="continue-run"]').click();
+  const body=get('.cw-body');
+  const nav=get('.market-jumps');
+  const visible=el=>{
+    const rect=el.getBoundingClientRect();
+    return rect.height>0 && rect.width>0 && rect.left>=0 && rect.right<=innerWidth &&
+      rect.top>=nav.getBoundingClientRect().bottom && rect.bottom<=body.getBoundingClientRect().bottom;
+  };
+  const checkCounter=()=>{
+    check(body.scrollWidth<=body.clientWidth+1,'Counter overflows');
+    check(nav.getBoundingClientRect().height>=44,'Navigation is missing');
+    check(!get('.moon-roost .roost-purse').offsetHeight,'Balance is duplicated');
+    const prices=[...document.querySelectorAll('.moon-stock .moon-price')];
+    check(prices.length===2 && prices.every(visible),'Opening prices obscured');
+  };
+  checkCounter();
+  const skipGuide=get('.cw-walkthrough:not([hidden]) .cw-wt-skip');
+  check(skipGuide && visible(skipGuide),'Guide cannot be dismissed');
+  skipGuide.click();
+  checkCounter();
+  for (const [jump,child] of [['moon-packs','.moon-price'],['moon-vouchers','.moon-price'],
+      ['moon-roost','.moon-companion'],['moon-stock','.moon-price']]) {
+    get('[data-cw="market-jump"][data-value="'+jump+'"]').click();
+    check(visible(get('.'+jump+' '+child)),jump+' hidden after section jump');
+  }
+}
+test('phone market opens on prices and links reach every shelf and the inventory',{skip},t=>
+  runPhoneTable(t,phoneMarket));

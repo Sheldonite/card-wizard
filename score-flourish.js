@@ -27,7 +27,61 @@
     const bond = root.CWBonds?.matches?.(result)?.[0]?.name;
     const tags = [result.personalBest && 'Personal best', names[tier],
       overkill && overkill + '× target', bond || (combo && combo + ' Familiar combo')].filter(Boolean);
-    return {cleared,single,rescue,headline,tier,overkill,combo,tags};
+    return {cleared,single,rescue,headline,tier,overkill,combo,tags,
+      contributors:contributors.map(row=>row.id)};
+  }
+
+  // Connect only visible, positive contributors, in their actual rack order.
+  // A clipped extra slot should not draw a line to the edge of the screen.
+  function constellation(rack, contributors) {
+    const targets=new Set(contributors);
+    const nodes=[...rack.querySelectorAll('[data-item]')].filter(node=>targets.has(chronicle.compactId(node.dataset.item)));
+    const bounds=rack.getBoundingClientRect();
+    const stars=[];
+    for (const node of nodes) {
+      const box=node.getBoundingClientRect();
+      const x=box.left+box.width/2-bounds.left;
+      if(!box.width || x<4 || x>bounds.width-4)continue;
+      stars.push({x:Math.round(x+rack.scrollLeft),y:Math.round(box.top+box.height*.78-bounds.top)});
+    }
+    if(stars.length<2)return;
+    let path='M'+stars[0].x+' '+stars[0].y;
+    const knots=stars.map(({x,y},i)=>{
+      if(i)path+=' Q'+((x+stars[i-1].x)/2)+' '+(y+8)+' '+x+' '+y;
+      return '<path transform="translate('+x+' '+y+')" d="M0 -6 1.8 -1.8 6 0 1.8 1.8 0 6 -1.8 1.8 -6 0 -1.8 -1.8Z"/>';
+    }).join('');
+    const layer=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    layer.setAttribute('class','score-constellation');
+    layer.setAttribute('aria-hidden','true');
+    layer.innerHTML='<path d="'+path+'" pathLength="1" fill="none"/>'+knots;
+    layer.style.width=rack.scrollWidth+'px';
+    rack.append(layer);
+    return layer;
+  }
+
+  // A single hand owns these cues. Their lifetimes follow the existing tally
+  // and they leave the playing surface before the next deal, even at 3×.
+  function finish({felt,rack,progress,result,report,crossed,ms,moving}) {
+    const exceptional=report.tier>=2 || report.overkill>=5 || report.rescue;
+    if(crossed)progress.classList.add('score-crossing');
+    if(exceptional)felt.dataset.scoreSky=report.tier;
+    const seal=result.personalBest ? felt.querySelector('.cw-score-insignia') : null;
+    seal?.classList.add('record-seal');
+    const thread=report.combo ? constellation(rack,report.contributors) : null;
+    for(const el of [felt,progress,rack]){
+      el.style.setProperty('--score-beat',ms+'ms');
+      if(!moving)el.setAttribute('data-score-still','');
+    }
+    return ()=>{
+      thread?.remove();
+      seal?.classList.remove('record-seal');
+      delete felt.dataset.scoreSky;
+      progress.classList.remove('score-crossing');
+      for(const el of [felt,progress,rack]){
+        el.style.removeProperty('--score-beat');
+        el.removeAttribute('data-score-still');
+      }
+    };
   }
 
   // Highlight up to two Familiars in trigger order. Sum additive changes, keep
@@ -66,7 +120,7 @@
     const formula = result.secondary ? compact(result.primaryTotal)+' + '+compact(result.secondary.total)
       : result.chips*result.mult === result.total ? product : '⌊'+product+'⌋';
     return '<details id="finishing-hand" class="finishing-hand" data-tier="'+tier+'"><summary>'+
-      '<span class="finish-top"><b>'+esc([headline,...tags].join(' · '))+'</b><span>Ledger</span></span>'+
+      '<span class="finish-top"><b'+(result.personalBest?' class="finish-best"':'')+'>'+esc([headline,...tags].join(' · '))+'</b><span>Ledger</span></span>'+
       '<strong>'+esc(result.name+' · '+formula+' = '+compact(result.total))+'</strong>'+
       (line ? '<small>'+esc(line)+'</small>' : '')+'</summary>'+
       root.CWTacticalHud.renderScoreLedger(run)+'</details>';
@@ -94,7 +148,7 @@
     }));
   }
 
-  const api = {describe,newRecord,highlights,payout,rhythm};
+  const api = {describe,newRecord,highlights,payout,rhythm,finish};
   root.CWScoreFlourish = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(globalThis);

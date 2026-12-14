@@ -1,0 +1,227 @@
+/* The table remains one surface. Rules, score and resources share the sky. */
+#table-tools {display:contents}
+.game .mast .header-tools .header-more {display:none}
+@media (max-width:600px) and (orientation:portrait), (max-width:1050px) and (max-height:500px) and (orientation:landscape) {
+  .game {background:linear-gradient(180deg,#130a1be6,#170b20ac 20%,#190c1fed 43%,#13091b 76%),url("assets/observatory.webp") top center / 100% auto no-repeat,#160b21}
+  .game .mast {position:relative;z-index:9;background:none;justify-content:space-between;gap:0;border-bottom:1px solid #d7a36055}
+  .game .mast .wordmark,.game .mast .wordmark span {
+    position:static;clip-path:none;height:auto;width:auto;overflow:visible;letter-spacing:-.05em;
+    font:700 clamp(18px,5.4vw,25px)/.95 var(--moon-type);color:var(--moon-paper);
+  }
+  .game .mast .wordmark img {display:none}
+  .game .mast .wordmark em {font:italic 700 1em var(--moon-type)}
+  .game .mast .header-tools {
+    display:flex;gap:0;flex:none;width:auto;background:none;border:none;box-shadow:none;
+  }
+  .game .mast .header-tools button,.game .mast .header-tools .header-more {
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    min-width:44px;height:44px;padding:0 3px;border:0;background:transparent;box-shadow:none;
+    border-radius:10px;color:#f8dfb9;font:600 11px/1 var(--sans);text-transform:none;letter-spacing:0;
+  }
+  .game .mast .header-tools button i {display:grid;place-items:center;width:18px;height:18px;color:#ffda8c;font:700 13px/1 var(--sans)}
+  .game .mast .header-tools button span {display:block}
+  .game .mast .header-tools button:is(:active,:focus-visible,[aria-expanded=true]) {background:#513045}
+  .game .mast #table-tools {
+    display:none;position:absolute;top:calc(100% + 2px);right:0;z-index:1;
+    background:linear-gradient(155deg,#46253e,#201229);border:1px solid #ce9f66;border-radius:14px;
+    box-shadow:0 12px 24px #0d0716cb;padding:5px;width:168px;
+  }
+  .game .mast .header-more[aria-expanded=true] + #table-tools {display:grid}
+  .game .mast #table-tools button {width:100%;flex-direction:row;gap:12px;font-size:15px;padding-inline:13px;justify-content:flex-start}
+  .game .mast #table-tools button + button {border-top:1px solid #e0b28340}
+  .game .inventory-strip {background:linear-gradient(90deg,#34203f55,#1b0f23bb);padding:4px 3px;border:0;border-radius:0;box-shadow:none}
+  .game .slot-title > span {border:0;color:#e2cba9;background:none}
+  .game .inventory-strip .slot-title h2 {font-size:14px;font-family:var(--moon-type)}
+  .game .side .resource-box > div {border:none;background:none;box-shadow:none}
+  .game .side .resource-box span {font:500 12px/1.1 var(--sans);color:#eddcc7}
+  .game .side .resource-box strong {font:700 17px/1 var(--moon-type)}
+  .game .side .score-ledger-btn {border:1px solid #c3945a99;background:#291629;color:#ffe5af;border-radius:11px;font:600 12px var(--sans);box-shadow:none}
+  .game .side .blind-details:not([hidden]) {
+    white-space:normal;min-height:44px;text-align:left;
+    background:linear-gradient(100deg,#522737e0,#31192dec);border:0;border-left:3px solid var(--boss-accent,#efad83);
+    font:600 13px/1.2 var(--sans);padding:4px 7px;
+  }
+  .game .blind-details .blind-details-summary {overflow:visible;text-overflow:clip}
+  .game .side .blind-details i {flex:none}
+  .game .felt {
+    background:radial-gradient(ellipse at 50% 34%,#ffad6511,transparent 63%),
+      linear-gradient(110deg,#521f460a 18%,#9b54701a 50%,#210f2b33 78%),#321533 url("assets/velvet.webp") center/100% 100%;
+    border-radius:19px;box-shadow:inset 0 0 0 4px #150b1c80,inset 0 0 34px #0b0716ac,0 4px 14px #0905108f;
+  }
+  .game .felt .felt-thread {opacity:.45;inset:5px;border-color:#dbb36e73;border-radius:14px}
+  .game .felt .cast-prompt h3 {text-wrap:balance;text-shadow:0 2px 3px #120915,0 0 18px #ffc45a5c}
+  .game .felt .cast-prompt p {color:#f6e9d3}
+  .game .action-bar {background:none;box-shadow:none;border:none}
+  .game .action-bar .action-btn {border-radius:16px}
+  .game .action-bar .action-btn.play {border-radius:16px}
+  .game .action-bar .selection-meta .pick-slot {border-radius:50%;border-color:#dba768}
+  .game .action-bar .action-btn:active {translate:0 2px}
+  .game #spells .item-card b {display:none}
+  .game .cw-fx-lane .playing-card .court {opacity:.94}
+  #familiar-unlock:not([hidden]) {
+    right:8px;top:max(3px,env(safe-area-inset-top));width:max-content;max-width:calc(100vw - 16px);
+    gap:7px;padding:4px 10px;line-height:1.1;border-radius:12px;
+    background:linear-gradient(115deg,#472343,#1d1127);border-color:#e5bd76;
+  }
+  #familiar-unlock img {width:28px;height:34px}
+  #familiar-unlock b {font:700 15px/1.1 var(--moon-type)}
+  #familiar-unlock div {gap:2px}
+  #familiar-unlock small {font-size:11px}
+  #familiar-unlock div > span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  body:has(.cw-dialog[data-page=payout]) #familiar-unlock:not([hidden]) {
+    top:23dvh;left:50%;right:auto;translate:-50% -50%;box-shadow:0 3px 14px #100716aa;
+  }
+  body:has(.felt.is-resolving-hand) #familiar-unlock {visibility:hidden}
+  body:not(:has(.cw-backdrop:not([hidden]))) #familiar-unlock:not([hidden]) {
+    left:max(5px,env(safe-area-inset-left));right:auto;max-width:min(220px,calc(100vw - 210px));
+    padding:4px 6px;gap:5px;
+  }
+  body:not(:has(.cw-backdrop:not([hidden]))) #familiar-unlock div {min-width:0}
+  body:not(:has(.cw-backdrop:not([hidden]))) #familiar-unlock :is(b,small) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:370px) {
+    body:not(:has(.cw-backdrop:not([hidden]))) #familiar-unlock img {display:none}
+  }
+}
+@media (max-width:600px) and (orientation:portrait) {
+  .game .side.campaign {
+    grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);
+    gap:3px 0;padding-top:1px;
+  }
+  .game .side.campaign .blind-identity,.game .side.campaign .run-box {
+    background:none;border:0;box-shadow:none;padding:0 4px;
+  }
+  .game .side.campaign .blind-identity {grid-area:1 / 1 / 2 / -1;max-width:calc(100% - 144px);gap:6px}
+  .game .side.campaign .blind-identity h2 {font:bold clamp(15px,4.8vw,20px)/1.02 var(--moon-type)}
+  .game .side.campaign .run-box {grid-area:1 / 1 / 2 / -1}
+  .game .side .run-box .micro {font-size:10px;letter-spacing:.06em;color:#eac79c}
+  .game .side .run-box strong {font-size:14px}
+  .game .side.campaign .score-box .round-score,.game .side.campaign .blind-target {
+    background:none;padding:3px 0;font-size:min(42px,10vw,calc(71vw / var(--tally-length,8)));line-height:1.05;
+  }
+  .game .side.campaign .blind-target strong {color:#ffe4a6}
+  .game .side.campaign .reward-line,.game .side.campaign .score-components {background:none;padding:0;margin:0}
+  .game .side.campaign .reward-line {font-size:12px;gap:2px}
+  .game .side.campaign .progress {height:7px;margin:1px 6px 3px;background:#0e0613}
+  .game .side.campaign .resource-box {border-bottom:1px solid #c1905b68;padding-right:54px;gap:0}
+  .game .side.campaign .resource-box > div {gap:5px}
+  .game .side.campaign .resource-box > div[data-long-purse] {flex-direction:column;gap:1px}
+  .game .side .resource-box [data-long-purse] strong {font-size:14px}
+  .game .side.campaign .resource-box > div + div {border-left:1px solid #eebb7f38;border-radius:0}
+  .game .inventory-strip {gap:6px}
+  .game .inventory-strip .spell-zone {flex:0 0 clamp(85px,24vw,106px);min-width:0;padding-left:4px}
+  .game .inventory-strip .slot-title {gap:3px;margin:0 0 2px}
+  .game .slot-title > span {padding:0}
+  .game .inventory-strip .spell-zone .slot-title {justify-content:center}
+  .game .inventory-strip .spell-zone h2 {font-size:13px}
+  .game .inventory-strip #familiars {gap:4px;scrollbar-width:thin;scrollbar-color:#b7935a #241528}
+  .game .inventory-strip .spell-zone .slot-title i {display:none}
+  .game .inventory-strip #familiars > .item-slot {width:clamp(38px,calc((100% - 16px) / 5),61px)}
+  .game .inventory-strip #spells {justify-content:flex-start;gap:4px}
+  .game .inventory-strip #spells > .item-slot {width:calc(50% - 2px);min-height:44px}
+  .game .inventory-strip #spells .item-card img {object-fit:contain}
+  .game .felt .deck-stack {right:10px;min-width:44px}
+  .game .felt:has(.cast-prompt.scoring) .deck-stack {visibility:hidden}
+  .game .felt .cast-prompt.cw-fx-cast {inset:6px 8px 3px}
+  @container (max-height:270px) {
+    .game .felt:has(.cast-prompt.scoring) .felt-foot {display:none}
+    .game .felt:has(.cast-prompt.scoring) .hand-area {
+      height:clamp(46px,calc(100cqh - 105px),96px);padding-bottom:12px;
+    }
+    .game .felt .cast-prompt.cw-fx-cast {inset:4px 7px}
+    .game .felt .cast-prompt.cw-fx-cast .cw-score-insignia {bottom:1px}
+  }
+  @container (min-height:211px) and (max-height:299px) {
+    .game .felt .deck-stack {top:3px;right:5px;min-height:44px;align-items:center;transform:none}
+    .game .felt .deck-art {display:none}
+    .game .felt .deck-count {padding:4px 3px;font-size:10px;transform:none}
+    .game .felt .cast-prompt:not(.scoring) {max-width:calc(100% - 106px);margin-inline:auto}
+  }
+  @container (min-height:245px) and (max-height:299px) {
+    .game .felt .deck-stack {display:grid;top:8px;gap:5px;right:8px}
+    .game .felt .deck-art {display:block;width:24px;rotate:7deg;box-shadow:-1px 2px #eedebc,-2px 3px #422839,-3px 5px #d6ac80}
+    .game .felt .deck-count {padding:2px 3px}
+  }
+  @container (min-height:300px) {
+    .game .felt .deck-stack {top:clamp(36px,20cqh,90px);display:grid;gap:7px}
+    .game .felt .deck-art {display:block;width:32px;box-shadow:-1px 2px #f0daba,-2px 3px #513335,-3px 5px #d3b897,-4px 6px #492337,-5px 9px 5px #130916ae}
+    .game .felt .deck-count {padding:3px;font-size:10px;background:#1c1126}
+    .game .felt .cast-prompt:not(.scoring) {max-width:calc(100% - 102px);margin-inline:auto}
+  }
+}
+@media (max-width:365px) and (orientation:portrait) {
+  .game .mast .wordmark span {white-space:normal;width:60px;line-height:.92;text-align:center}
+  .game .side.campaign .resource-box > div {gap:3px}
+  .game .side .resource-box span {font-size:11px}
+  .game .side .resource-box strong {font-size:15px}
+  .game .inventory-strip .slot-title > span {font-size:10px}
+  .game .inventory-strip .spell-zone {flex-basis:80px}
+  .game .inventory-strip .spell-zone h2 {font-size:12px}
+  .game .inventory-strip #familiars {gap:2px}
+  .game .inventory-strip #familiars > .item-slot {width:calc((100% - 8px) / 5);min-height:47px}
+}
+@media (max-width:480px) and (max-height:675px) and (orientation:portrait) {
+  .game,.game .table-layout,.game .table-column {gap:3px}
+  .game .side.campaign .score-box .round-score,.game .side.campaign .blind-target {font-size:min(29px,calc(70vw / var(--tally-length,8)))}
+  .game .inventory-strip {padding-block:1px}
+  .game .inventory-strip #familiars > .item-slot {max-width:49px}
+  .game .side.campaign .progress {height:5px}
+  .game .action-bar .selection-meta {min-height:50px}
+  .game .action-bar .action-btn {min-height:50px}
+}
+@media (max-width:1050px) and (max-height:500px) and (orientation:landscape) {
+  body:has(.cw-dialog[data-page=payout]) #familiar-unlock:not([hidden]) {top:52dvh;left:24%;max-width:42vw}
+  .game {background-size:cover;gap:4px}
+  .game .mast {padding-block:max(0px,env(safe-area-inset-top)) 0}
+  .game .mast .header-tools {gap:10px}
+  .game .mast .header-tools button,.game .mast .header-tools .header-more {flex-direction:row;gap:6px;font-size:13px}
+  .game .mast .header-tools button i {width:17px;height:17px}
+  .game .table-layout {grid-template-columns:clamp(168px,25vw,215px) minmax(0,1fr)}
+  .game .side .blind-details:not([hidden]) {font-size:12px;padding:4px}
+  .game .side {overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+  .game .side .resource-box {grid-column:1;min-width:0;padding:3px 8px 3px 5px}
+  .game .side .score-shell .score-ledger-btn {font-size:11px;text-transform:none;letter-spacing:0}
+  .game .side .resource-box > div {padding-inline:0}
+  .game .felt .corner {display:none}
+  .game .felt .hand-area {padding-bottom:15px}
+  .game .felt #hand .playing-card {max-height:calc(100% - 4px)}
+  .game .side .run-box {max-width:100%}
+  .game .side :is(.blind-box,.score-box) {border:none;background:#211124d1;box-shadow:none}
+  .game .side .blind-identity h2 {font-size:17px}
+  .game .side .score-box .round-score {white-space:nowrap;font-size:min(22px,calc(210px / var(--round-digits,3)))}
+  .game .side[data-long-target] .reward-line > span:first-child {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .game .side[data-long-target] .blind-target strong {font-size:14px}
+  .game .side .resource-box span {font-size:11px}
+  .game .side .resource-box strong {font-size:14px}
+  .game .side .run-box {padding:2px 4px}
+  .game .inventory-strip .slot-title h2 {font-size:12px}
+  .game .action-bar .action-btn {font-size:18px}
+  .game .action-bar {padding:0 3px 3px}
+  .game .action-bar .selection-meta {position:relative;flex:0 0 56px;height:48px;justify-content:center}
+  .game .action-bar .selection-meta:has(.clear-sel-btn:not([hidden])) .selected-count {
+    position:absolute;top:1px;line-height:10px;pointer-events:none;
+  }
+  .game .action-bar .pick-slot {width:8px;height:8px;rotate:6deg}
+  .game .action-bar .clear-sel-btn:not([hidden]) {
+    width:100%;min-height:44px;padding:12px 0 0;font:600 12px var(--sans);text-transform:none;
+    letter-spacing:0;border-radius:10px;border-color:#af8857;color:#ffe6b8;background:#2a162e;
+  }
+  .game .felt .hand-tools button {font:600 12px var(--sans);border-radius:12px}
+  .game .felt .hand-tools button[aria-pressed=true] {background:#ffdf92;color:#291121}
+  .game .inventory-strip .spell-zone {padding-left:4px}
+  .game .inventory-strip .spell-zone .slot-title {display:none}
+  .game .inventory-strip #spells {max-width:89px}
+  .game .inventory-strip #spells > .item-slot {width:36px}
+}
+@media (max-height:360px) and (max-width:1050px) and (orientation:landscape) {
+  .game .side .score-box {grid-template-columns:minmax(0,1.3fr) minmax(54px,1fr)}
+  .game .side .score-box .round-score {font-size:min(20px,calc(121px / var(--round-digits,3)))}
+  .game .side :is(.blind-box,.score-box) {padding-block:3px}
+  .game .side .blind-identity h2 {font-size:15px}
+  .game .side .blind-identity .cw-boss-token-svg {width:28px;height:28px}
+  .game .side .resource-box [data-long-purse] strong {font-size:12px}
+}
+@media (max-width:730px) and (orientation:landscape) and (max-height:500px) {
+  .game .inventory-strip #familiars {gap:3px}
+  .game .inventory-strip #familiars > .item-slot {width:clamp(39px,calc((100% - 12px) / 5),50px)}
+  .game .inventory-strip .familiar-zone .slot-title {display:none}
+}

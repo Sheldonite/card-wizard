@@ -30,6 +30,97 @@
   border-color: color-mix(in srgb, var(--boss-accent, #c2a1e8) 44%, #ad8eac52);
 }
 
+/* Decorative light stays inside the non-interactive sky, under every control.
+   The two narrow particle strips move as units, even on a full table. */
+.boss-inlay {
+  --weather: boss-fall;
+  --grain: 1px;
+  --light: var(--boss-accent);
+  position:absolute;inset:-7px;overflow:hidden;border-radius:inherit;
+  pointer-events:none;color:var(--light);
+  background:
+    radial-gradient(ellipse 34% 48% at top left,var(--boss-accent-soft),transparent),
+    radial-gradient(ellipse 27% 90% at right,var(--boss-accent-soft),transparent);
+}
+.boss-inlay > svg {
+  position:absolute;top:2%;left:1.5%;width:clamp(58px,14%,128px);opacity:.73;
+  filter:drop-shadow(0 1px 2px #170b21) drop-shadow(0 0 5px var(--boss-accent));
+}
+.boss-inlay i {
+  position:absolute;top:-44px;bottom:-44px;width:14%;left:0;
+  opacity:.55;
+  background:
+    radial-gradient(circle at 13% 21%,currentColor var(--grain),transparent 1.9px) 0 0 / 100% 44px,
+    radial-gradient(circle at 55% 50%,currentColor .7px,transparent 1.3px) 0 0 / 100% 22px,
+    radial-gradient(circle at 85% 84%,currentColor .8px,transparent 1.5px) 0 0 / 100% 44px;
+  mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent);
+}
+.boss-inlay i + i {left:auto;right:0;scale:-1 1}
+.felt[data-boss-theme=suit] .boss-inlay {--weather:boss-rise;--grain:1.5px}
+.felt[data-boss-theme=silence] .boss-inlay {
+  --weather:boss-mist;
+  background:radial-gradient(ellipse 72% 35% at 15% 0,var(--boss-accent-soft),transparent),
+    linear-gradient(118deg,var(--boss-accent-soft),transparent 38% 80%,var(--boss-accent-soft));
+}
+.felt[data-boss-theme=silence] .boss-inlay i {
+  width:36%;opacity:.8;
+  background:radial-gradient(ellipse 65% 60% at 0 50%,var(--boss-accent-soft),transparent);
+}
+.felt[data-boss-theme=tax] .boss-inlay {
+  background:radial-gradient(ellipse 64% 34% at 16% 0,var(--boss-accent-soft),transparent),
+    repeating-linear-gradient(100deg,transparent 0 17%,#f0a4650a 18%,transparent 20%);
+}
+.felt[data-boss-theme=restriction] .boss-inlay {--weather:boss-glint}
+.felt[data-boss-theme=restriction] .boss-inlay i {
+  background:repeating-linear-gradient(135deg,transparent 0 23px,currentColor 24px,transparent 25px 30px);
+  mask-image:linear-gradient(90deg,#0006,transparent);
+}
+.felt[data-boss-theme=finale] .boss-inlay {
+  --weather:boss-rise;
+  background:repeating-conic-gradient(from 8deg at 50% 33%,transparent 0 15deg,#f6c4870d 16deg,transparent 17deg 24deg),
+    radial-gradient(ellipse 72% 84% at 50% 33%,transparent 54%,var(--boss-accent-soft) 85%,transparent);
+}
+.felt[data-boss-id=sandglass] .boss-inlay {
+  --light:#ffdb8e;
+  background:radial-gradient(ellipse 110% 60% at 20% -15%,#e89b3b52,transparent),
+    radial-gradient(ellipse 60% 55% at bottom right,#da782347,transparent);
+}
+.felt[data-boss-id=sandglass] .boss-inlay i {
+  background-size:51% 22px,65% 22px,47% 44px;
+}
+.felt[data-boss-id=moon] .boss-inlay {
+  --light:#deeeff;--weather:boss-glint;
+  background:radial-gradient(ellipse 42% 57% at 8% 10%,#c1e4ff5a,transparent),
+    linear-gradient(126deg,#0d204582 4%,#5998d373 17%,#1637537d 44%,#12264552);
+}
+.felt:is([data-boss-id=cinder],[data-boss-id=candle_eater],[data-boss-id=dust_lantern]) .boss-inlay {
+  --light:#ffbd69;--weather:boss-rise;--grain:1.6px;
+  background:radial-gradient(ellipse 48% 86% at -15% 65%,#ff66266b,transparent),
+    radial-gradient(ellipse 50% 95% at 110% 83%,#f04d3363,transparent);
+}
+.felt[data-boss-id=frost_refinery] .boss-inlay {--weather:boss-fall;--light:#d2ffff;--grain:1.55px}
+.felt:has(.cast-prompt.scoring) .boss-inlay,
+.high-contrast .boss-inlay {opacity:.38}
+@media (max-width:760px), (max-height:500px) and (orientation:landscape) {
+  .game .boss-inlay > svg {width:clamp(36px,13cqw,64px);max-height:38cqh;left:2%;top:2%}
+  @container (max-height:200px) {
+    .game .boss-inlay > svg {width:32px;opacity:.48}
+  }
+  .game .cw-boss-token-svg {width:27px;height:27px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.still,.panel-fullscreen) .boss-inlay i {
+    animation:var(--weather) 5s linear infinite;
+  }
+  body:not(.still,.panel-fullscreen) .boss-inlay i + i {animation-duration:7s;animation-delay:-3s}
+  body:not(.still,.panel-fullscreen) .boss-trickle {animation:boss-grains 1.3s linear infinite}
+}
+@keyframes boss-grains {to {stroke-dashoffset:-8}}
+@keyframes boss-fall {to {transform:translateY(44px)}}
+@keyframes boss-rise {to {transform:translateY(-44px)}}
+@keyframes boss-glint {50% {opacity:.18}}
+@keyframes boss-mist {50% {transform:translateX(12%) scale(1.3);opacity:.45}}
+
 .blind-box[data-boss-theme] {
   border-color: color-mix(in srgb, var(--boss-accent, #c2a1e8) 58%, #4c4750);
   background:

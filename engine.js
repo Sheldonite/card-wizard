@@ -2033,9 +2033,7 @@
     const projection = structuredClone(s);
     if (!leaveShop(projection)) return null;
     if (hasJoker(projection,"Chicot")) projection.bossDisabled = true;
-    const estimate = shopQuote(s,0);
-    return {next:blindInfo(projection),boss:blindInfo(projection,2),ante:projection.ante,
-      interest:estimate.before,disabled:estimate.disabled};
+    return {next:blindInfo(projection),boss:blindInfo(projection,2),ante:projection.ante};
   }
   // Hold unknown hand income and future spending at zero. Subtract fixed rent.
   // Project the very next boss's silences before evaluating the payout formula.

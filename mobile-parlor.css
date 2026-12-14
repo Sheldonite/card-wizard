@@ -1,0 +1,196 @@
+/* Keep the painted cover intact next to the controls when a phone turns. */
+@media (max-width:1050px) and (max-height:500px) and (orientation:landscape) {
+  .in-parlor .cw-dialog[data-page=lobby] .cw-body {
+    display:grid; grid-template:100% / minmax(0,1fr) minmax(0,1.05fr);
+    align-items:center; padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);
+    background:radial-gradient(ellipse at 67% 35%,#442446,transparent 66%),#170d1e;
+  }
+  .cw-body .parlor-scene {
+    position:relative; inset:auto; order:-1; width:100%; height:100%; z-index:0;
+    background:#140b1b;
+  }
+  .parlor-scene .parlor-painting {
+    position:absolute; inset:0; width:100%; height:100%; transform:none;
+    background:url("assets/christmas-cover.webp") center 8% / 100% 100% no-repeat;
+  }
+  .parlor-scene .dealer-window {left:27%;top:37%;width:48%;height:46%}
+  .parlor-scene :is(.dealer-cat-canvas,.parlor-candle-glow,.parlor-lantern) {visibility:hidden}
+  .cw-body .parlor-scene::after {background:linear-gradient(90deg,transparent 92%,#221126);pointer-events:none}
+  .parlor-scene .hearth-seal {
+    inset:auto 50% max(7px,env(safe-area-inset-bottom)) auto;translate:50% 0;
+    width:calc(100% - 24px);grid-template-columns:42px 1fr 10px;padding:5px 8px;
+  }
+  .parlor-scene .hearth-seal b {font-size:15px}
+  .parlor-hero .parlor-logo {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .cw-body .parlor-hero {
+    width:100%; max-height:100%; overflow-y:auto; margin:0; text-align:center;
+    padding:max(9px,env(safe-area-inset-top)) clamp(9px,2vw,20px) max(6px,env(safe-area-inset-bottom));
+  }
+  .parlor-hero .deck-carousel {border-radius:14px;margin:0 auto 9px;padding-block:3px}
+  .parlor-hero .deck-slide {grid-template-columns:44px 1fr;gap:4px}
+  .parlor-hero .deck-caption h3 {font:bold clamp(16px,2.5vw,22px)/1.1 var(--moon-type);margin:1px}
+  .parlor-hero .parlor-actions {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+  }
+  .parlor-hero .parlor-actions .parlor-play {
+    grid-column:1/-1;min-height:46px;justify-content:center;font:700 20px/1 var(--moon-type);
+    text-transform:uppercase;letter-spacing:.05em;gap:10px;border-radius:15px;
+  }
+  .parlor-hero .parlor-play::before,.parlor-hero .parlor-play::after {content:"✦";font:17px var(--moon-type)}
+  .parlor-hero .parlor-secondary {padding:4px;min-height:44px;font:600 14px/1.1 var(--sans);border-radius:12px}
+  .parlor-hero .parlor-actions .parlor-secondary:last-child:nth-child(even) {grid-column:1/-1}
+  .parlor-hero .parlor-links {margin-top:5px;justify-content:space-evenly;flex-wrap:nowrap;border-top:1px solid #a67b4e}
+  .parlor-hero .parlor-links .cw-btn {font:600 12px/1.1 var(--sans);padding:2px;min-width:44px;white-space:normal;margin:0}
+  .parlor-hero .resume-detail {font-size:12px;margin-top:7px}
+  .parlor-hero .parlor-links [data-value=career] {font-size:11px}
+  .parlor-hero .deck-record {font-size:12px;line-height:1.15;text-wrap:balance}
+  .parlor-hero .parlor-links > .cw-btn + .cw-btn {margin-left:0}
+
+  /* The observatory and the selected ticket share the short side of the
+     screen. Keep the choice and both buttons inside the first view. */
+  .cw-backdrop .cw-dialog[data-page=select] {
+    background:linear-gradient(90deg,#180b20bf,#160b21dd),url("assets/observatory.webp") center/cover;
+  }
+  .cw-backdrop .cw-dialog[data-page=select] .cw-head {
+    padding:max(3px,env(safe-area-inset-top)) 12px 3px;background:#180c1db3;border-bottom:1px solid #c6915c70;
+  }
+  .cw-dialog[data-page=select] .cw-head > div {display:flex;align-items:center;gap:12px}
+  .cw-dialog[data-page=select] .cw-head .cw-kicker {margin:0;letter-spacing:.08em}
+  .cw-dialog[data-page=select] .cw-head h2 {font-size:clamp(22px,3.7vw,32px)}
+  .cw-backdrop .cw-dialog[data-page=select] .cw-body {
+    display:grid;grid-template-columns:clamp(182px,34%,339px) minmax(0,1fr);
+    grid-template-rows:1fr auto auto 1fr;gap:0 6px;
+    padding:4px 8px max(5px,env(safe-area-inset-bottom));
+  }
+  .cw-dialog[data-page=select] .ferry-invitation {grid-area:1/1;align-self:end;max-width:100%;margin:0 0 6px}
+  .cw-dialog[data-page=select] .ferry-invitation img {width:36px}
+  .cw-dialog[data-page=select] .companion-rail {
+    grid-area:2/1;grid-template-columns:1fr;justify-items:center;gap:2px;min-width:0;
+    padding:7px 5px;margin:0 0 8px;border:1px solid #ad8352;background:var(--moon-panel);border-radius:13px;
+  }
+  .cw-dialog[data-page=select] .companion-rail > div {max-width:100%;min-width:0;text-align:center}
+  .cw-dialog[data-page=select] .companion-rail h3 {font:bold 15px/1.1 var(--moon-type);color:#ffdfa5}
+  .cw-dialog[data-page=select] .companion-slots {padding:2px 0;gap:3px;flex-wrap:wrap;justify-content:center}
+  .cw-dialog[data-page=select] .companion-slots > :is(.familiar-slot,.companion-empty) {flex:0 0 44px}
+  .cw-dialog[data-page=select] .companion-slots :is(.companion-empty,.companion-card) {width:44px}
+  .cw-dialog[data-page=select] .roost-purse {width:auto;height:auto;aspect-ratio:auto;min-height:0;background:none}
+  .cw-dialog[data-page=select] .roost-purse strong {position:static;font:700 18px/1.1 var(--moon-type)}
+  .cw-dialog[data-page=select] .trial-nav {
+    grid-area:3/1;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0;
+  }
+  .cw-dialog[data-page=select] .trial-nav .cw-btn {
+    min-width:0;padding:2px 4px;border-radius:12px;font:600 13px var(--sans);background:#28152d;
+  }
+  .cw-dialog[data-page=select] .trial-position {
+    display:block;grid-area:2/1/3/-1;text-align:center;color:#f9d691;font:600 12px var(--sans);
+  }
+  .cw-dialog[data-page=select] .blind-board {
+    grid-area:1/2/5/3;min-width:0;align-self:stretch;align-items:stretch;
+    padding:6px clamp(15px,4vw,44px) 8px;gap:12px;
+  }
+  .cw-dialog[data-page=select] .blind-board .blind-ticket {
+    display:grid;grid-template-columns:minmax(0,39%) minmax(0,1fr);align-content:space-evenly;align-items:center;
+    justify-items:center;gap:4px 6px;padding:clamp(8px,1.5vw,15px);min-height:min-content;
+    border-radius:15px;border:1px solid #ad804b;box-shadow:inset 0 0 0 3px #1f102825,inset 0 0 0 4px #ae7f51;
+    background:#efcf9c var(--ticket-art) center 65%/132% 360%;color:#35182a;
+  }
+  .cw-dialog[data-page=select] .blind-board .current {
+    outline:2px solid #ffe2a0;outline-offset:1px;
+  }
+  .cw-dialog[data-page=select] .tier-0 {--ticket-art:url("assets/owl-ticket.webp")}
+  .cw-dialog[data-page=select] .tier-1 {--ticket-art:url("assets/fox-ticket.webp")}
+  .cw-dialog[data-page=select] .blind-ticket header {
+    grid-column:2;width:auto;padding:0;color:inherit;background:none;font:bold clamp(18px,3.6vw,32px)/1.1 var(--moon-type);
+  }
+  .cw-dialog[data-page=select] .blind-ticket .blind-stamp {
+    grid-area:1/1/4/2;width:min(100%,42dvh);aspect-ratio:1.3;border:none;margin:0;box-shadow:none;
+    background:var(--ticket-art) center 1%/154% auto;mask-image:radial-gradient(ellipse,#000 60%,transparent 74%);
+  }
+  .cw-dialog[data-page=select] :is(.tier-0,.tier-1) .blind-stamp i {display:none}
+  .cw-dialog[data-page=select] .blind-ticket .blind-goal {
+    color:inherit;font:bold clamp(22px,4.3vw,38px)/1 var(--moon-type);overflow-wrap:anywhere;
+  }
+  .cw-dialog[data-page=select] .blind-goal::before {
+    display:block;content:"TARGET";font:700 10px var(--sans);letter-spacing:.17em;
+  }
+  .cw-dialog[data-page=select] .blind-ticket .blind-prize {
+    background:#444d26;color:#fff1c9;margin:0;border-radius:25px;padding:3px 10px;
+    font:bold 16px var(--moon-type);border:1px solid #b0823e;
+  }
+  .cw-dialog[data-page=select] .blind-prize::before {content:"REWARD  ";font:700 10px var(--sans);letter-spacing:.08em}
+  .cw-dialog[data-page=select] .blind-board :is(.blind-actions,.boss-brief,.grimoire-curse-card) {grid-column:1/-1}
+  .cw-dialog[data-page=select] .blind-board .blind-actions {
+    grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:7px;margin:0;padding:0;
+  }
+  .cw-dialog[data-page=select] .blind-actions > :is(:only-child,.tag-bonus,.blind-state,.cw-boss-tools) {grid-column:1/-1}
+  .cw-dialog[data-page=select] .blind-actions .cw-btn {font:700 16px/1.1 var(--moon-type);border-radius:16px;min-height:44px}
+  .cw-dialog[data-page=select] .blind-actions [data-cw=skip] {background:#311831}
+  .cw-dialog[data-page=select] .blind-actions :is(.tag-bonus,.blind-state) {
+    color:inherit;font:600 clamp(12px,1.65vw,15px)/1.22 var(--sans);text-wrap:balance;
+  }
+  .cw-dialog[data-page=select] .blind-actions .tag-bonus :is([class^=term-],[class^=stat-]) {color:#612043}
+  .cw-dialog[data-page=select] .blind-board .tier-2 {
+    background:#2b102d url("assets/velvet.webp") center/cover;color:#fff0d0;row-gap:3px;
+  }
+  .cw-dialog[data-page=select] .tier-2 .blind-stamp {
+    background:none;mask-image:none;width:min(100%,26dvh);
+  }
+  .cw-dialog[data-page=select] .tier-2 .blind-stamp i {width:90%;border:none;background:none}
+  .cw-dialog[data-page=select] .boss-brief {gap:3px;text-wrap:balance}
+}
+@media (max-width:1050px) and (max-height:355px) and (orientation:landscape) {
+  .parlor-hero .deck-carousel {padding-block:1px;margin-bottom:5px}
+  .parlor-hero .parlor-actions {gap:5px}
+  .parlor-hero .resume-detail {margin-top:3px}
+  .cw-body .parlor-hero {padding-block:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-bottom))}
+  .cw-dialog[data-page=select] .blind-ticket .blind-stamp {width:min(100%,29dvh)}
+  .cw-dialog[data-page=select] .tier-2 .blind-stamp {width:min(100%,18dvh)}
+  .cw-dialog[data-page=select] .blind-board .tier-2 {padding-block:8px}
+  .cw-dialog[data-page=select] .tier-2 .boss-brief {line-height:1.1}
+  .cw-dialog[data-page=select] .tier-2 .boss-brief :is(small,em) {line-height:1.15}
+  .cw-dialog[data-page=select] .blind-ticket:has(.grimoire-curse-toggle) {
+    grid-template-columns:minmax(0,28%) 1fr 1fr;row-gap:2px;
+  }
+  .cw-dialog[data-page=select] .blind-ticket:has(.grimoire-curse-toggle) header {grid-column:2/-1}
+  .cw-dialog[data-page=select] .blind-ticket:has(.grimoire-curse-toggle) .blind-stamp {grid-row:1/3}
+  .cw-dialog[data-page=select] .blind-ticket:has(.grimoire-curse-toggle) .blind-prize {padding-inline:6px}
+}
+@media (max-width:600px) and (orientation:portrait), (max-width:1050px) and (max-height:500px) and (orientation:landscape) {
+  .parlor-scene .parlor-painting .dealer-call {
+    top:auto;bottom:74px;left:50%;border-radius:10px;z-index:3;
+    padding:5px 10px;max-width:94%;white-space:normal;text-align:center;
+    color:#fff2d8;background:#1a0b21f5;font:700 14px/1.2 var(--moon-type);
+  }
+  .parlor-scene .parlor-painting .dealer-hand {
+    top:auto;bottom:87px;left:44%;width:12%;z-index:2;
+  }
+  .parlor-hero .deck-folio {color:#ffda96}
+  .parlor-hero .deck-caption h3 {color:#fff3d8}
+  .parlor-scene .dealer-window:focus-visible {outline:2px solid #ffe291}
+  .parlor-scene .parlor-painting {aspect-ratio:auto}
+  .cw-dialog[data-page=select] .blind-board {scrollbar-width:none}
+  .cw-dialog[data-page=select] .trial-position {font-variant-numeric:tabular-nums}
+}
+@media (max-width:600px) and (max-height:700px) and (orientation:portrait) {
+  .parlor-hero .parlor-actions {gap:6px}
+  .cw-body .parlor-hero {padding-block-start:1px}
+  .parlor-hero .deck-carousel {margin-bottom:7px;padding-block:2px}
+  .parlor-hero .parlor-links {margin-top:5px}
+  .parlor-hero .resume-detail {margin-top:4px}
+  .parlor-scene .hearth-seal {bottom:3px;padding-block:4px}
+}
+@media (max-width:600px) and (max-height:610px) and (orientation:portrait) {
+  .parlor-scene .parlor-painting {background-size:100% 122%; background-position:center 5%}
+  .parlor-scene .parlor-painting .dealer-call {bottom:60px}
+  .parlor-scene .parlor-painting .dealer-hand {bottom:78px}
+}
+@media (max-width:374px) and (orientation:portrait) {
+  .cw-dialog[data-page=select] .companion-rail {padding-inline:5px;gap:4px}
+  .cw-dialog[data-page=select] .companion-slots {padding-inline:0;gap:2px}
+  .cw-dialog[data-page=select] .companion-slots > :is(.familiar-slot,.companion-empty) {
+    flex:0 0 clamp(39px,calc((100% - 8px) / 5),48px);
+  }
+  .cw-dialog[data-page=select] .companion-slots .companion-card {width:100%}
+  .cw-dialog[data-page=select] .roost-purse {width:clamp(56px,calc(100vw - 264px),72px)}
+  .cw-dialog[data-page=select] .roost-purse strong {font-size:16px}
+}

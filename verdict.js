@@ -97,7 +97,7 @@
     return {group:'puzzle',id:chosen.id,name:chosen.title};
   }
 
-  function render(run,data,{button,num,esc}) {
+  function render(run,data,{button,num,esc,portrait,stats='',showcase='',weekly='',share=''}) {
     const earned=rewards(run,data), next=recommend(run,data,earned), before=run.startingRecords;
     const ace=root.CWBonds?.mvp(run), combo=root.CWBonds?.leading(run);
     const records=[];
@@ -108,28 +108,37 @@
     const goal=before && !run.seeded && !run.sideSlot && data.familiarAchievements?.filter(f=>
       !f.earned && f.target>0 && f.current>0 && !/^Lose /i.test(f.description)
     ).sort((a,b)=>b.current/b.target-a.current/a.target)[0];
-    const keepsake=earned.length?'<details class="verdict-unlocks"><summary>✦ Unlocked '+esc(earned[0].name)+
-      (earned.length>1?' · +'+num(earned.length-1)+' more':'')+'</summary><ul>'+earned.map(e=>
-        '<li>'+esc(labels[e.group])+' · <b>'+esc(e.name)+'</b></li>').join('')+'</ul></details>':'';
-    const highlights=ace || combo ? '<div class="verdict-stars-earned">'+
-      (ace?'<div><small>Run MVP</small><strong>'+esc(ace.name)+'</strong><span>+'+num(ace.points)+' points at trigger time</span></div>':'')+
-      (combo?'<div><small>Top combo</small><strong>'+esc(combo.name)+'</strong><span>'+
-        num(combo.count)+(combo.count===1?' hand':' hands')+' together</span></div>':'')+'</div>':'';
+    const rewardCount=earned.length?'<span class="verdict-earned">✦ '+num(earned.length)+
+      (earned.length===1?' unlock':' unlocks')+'</span>':'';
+    const keepsake=earned.length?'<section class="verdict-unlocks"><h3>Unlocked</h3><ul>'+earned.map(e=>
+        '<li>'+esc(labels[e.group])+' · <b>'+esc(e.name)+'</b></li>').join('')+'</ul></section>':'';
+    // One illustrated highlight above the fold. The details retain exact
+    // contributions, including an MVP outside the most frequent pairing.
+    const ids=combo?.ids || (ace?[ace.id]:[]);
+    const art=portrait && ids.length?'<div class="verdict-portraits" aria-hidden="true">'+
+      ids.map(id=>'<img alt="" src="'+esc(portrait(id))+'">').join('')+'</div>':'';
+    const highlight=combo || ace || run.stats.bestHand ? '<div class="verdict-highlight">'+art+'<div><small>'+
+      (combo?'Top combo':ace?'Run MVP':'Best hand')+'</small><strong>'+
+      esc(combo?.name || ace?.name || run.stats.bestHand+' · '+num(run.stats.bestScore))+'</strong></div></div>':'';
+    const contributions=(ace?'<p>Run MVP · <b>'+esc(ace.name)+'</b> · +'+num(ace.points)+' points at trigger time</p>':'')+
+      (combo?'<p><b>'+esc(combo.name)+'</b> · '+num(combo.count)+(combo.count===1?' hand':' hands')+' together</p>':'');
     const hint=advice(run);
     const practice=run.phase==='lost' && run.defeatSnapshot?.phase==='play' && run.defeatSnapshot.hand?.length;
     const cta=button(next.group==='puzzle'?'start-practice':'verdict-recommend',
       (next.group==='puzzle'?'Puzzle':labels[next.group])+' · '+next.name,'',next.id);
-    return '<section class="verdict-notes" aria-label="Run highlights">'+
-      (records.length?'<p class="verdict-medal">✦ '+esc(records.join('　✦ '))+'</p>':'')+
-      (hint?'<p class="verdict-hint">'+esc(hint)+'</p>':'')+
-      '<div class="verdict-study">'+
+    const study=practice || run.lastScore ? '<div class="verdict-study">'+
       (practice?button('practice-loss','Practice this hand','verdict-rehearse'):'')+
-      (run.lastScore?button('open','Last hand Ledger','','ledger'):'')+'</div>'+
-      (practice?'<small>Same deal. Your original result stays saved.</small>':'')+
-      highlights+keepsake+
+      (run.lastScore?button('open','Last hand Ledger','','ledger'):'')+'</div>':'';
+    return '<section class="verdict-notes" aria-label="Run highlights">'+highlight+
+      (records.length?'<p class="verdict-medal">✦ '+esc(records[0])+'</p>':'')+
+      (hint?'<p class="verdict-hint">'+esc(hint)+'</p>':'')+study+
+      (practice?'<small>Practice keeps this result saved.</small>':'')+'</section>'+
+      '<details class="verdict-details" id="verdict-details"><summary>Run details'+(share?' &amp; sharing':'')+rewardCount+'</summary>'+
+      (share?'<div class="verdict-share">'+share+'</div>':'')+weekly+stats+
+      records.slice(1).map(record=>'<p>✦ '+esc(record)+'</p>').join('')+contributions+keepsake+
       (goal?'<div class="verdict-progress"><span>Next Familiar · '+esc(goal.name)+'</span><small>'+esc(goal.description)+
         ' · '+num(goal.current)+' / '+num(goal.target)+'</small><progress aria-label="'+esc(goal.name)+'" max="'+goal.target+'" value="'+goal.current+'"></progress></div>':'')+
-      '<div class="verdict-next"><strong>Try something new</strong>'+cta+'</div></section>';
+      '<div class="verdict-next"><strong>Try something new</strong>'+cta+'</div>'+showcase+'</details>';
   }
   const api={rewards,advice,rehearse,recommend,render};
   root.CWVerdict=api;

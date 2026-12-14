@@ -1,0 +1,76 @@
+/* One highlighted recipe at a time. The thread joins slot centers and never
+   changes their measurements, gesture targets or drag order. */
+#familiars .familiar-slot[data-bond-link]::before,
+#familiars .familiar-slot[data-bond-link]:not([data-bond-link=bridge])::after {
+  content:"";
+  position:absolute;
+  pointer-events:none;
+  z-index:9;
+}
+#familiars .familiar-slot[data-bond-link]::before {
+  bottom:0;left:-7px;right:-7px;height:2px;
+  background:#ffe3a1;
+  box-shadow:0 0 4px #faaa4a;
+}
+#familiars .familiar-slot[data-bond-link=left]::before {left:50%}
+#familiars .familiar-slot[data-bond-link=right]::before {right:50%}
+#familiars .familiar-slot[data-bond-link]:not([data-bond-link=bridge])::after {
+  width:11px;height:11px;
+  left:50%;bottom:2px;translate:-50% 50%;
+  background:#fff2b5;
+  clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%);
+}
+.game:has(.is-resolving-hand,.lifted,.touch-drag-source) #familiars [data-bond-link]::before,
+.game:has(.is-resolving-hand,.lifted,.touch-drag-source) #familiars [data-bond-link]::after {display:none}
+
+/* Carry each edition's light and rarity through to the large illustration. */
+.moon-preview .preview-art > .familiar-tarot[data-rarity] {
+  border:2px solid var(--tarot-light);
+  background:radial-gradient(ellipse at 50% 53%,color-mix(in srgb,var(--rarity-color) 33%,#180c25),#170b24 73%);
+  box-shadow:0 0 0 2px #150c22,0 0 0 3px var(--tarot-rim),
+    inset 0 0 16px color-mix(in srgb,var(--rarity-color) 22%,transparent),
+    0 0 28px color-mix(in srgb,var(--rarity-color) 38%,transparent);
+}
+.moon-preview .preview-art > .familiar-tarot[data-rarity] .familiar-tarot-corners {
+  color:var(--tarot-light);opacity:1;
+}
+.moon-preview .preview-art > .familiar-tarot[data-rarity]::before {
+  position:absolute;content:"✦";color:var(--tarot-light);
+  font:700 clamp(11px,10cqi,17px)/1 Georgia,serif;
+  bottom:3%;left:50%;translate:-50% 0;letter-spacing:2px;
+}
+.moon-preview .preview-art > .familiar-tarot[data-rarity=Uncommon i]::before {content:"✦✦"}
+.moon-preview .preview-art > .familiar-tarot[data-rarity=Rare i]::before {content:"✦✦✦"}
+.moon-preview .preview-art > .familiar-tarot[data-rarity=Legendary i]::before {content:"✦✦✦✦"}
+#familiars .familiar-tarot[data-proc-active] {
+  outline:2px solid var(--tarot-light);
+  outline-offset:1px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.still) #familiars .familiar-slot {--breath-delay:-1.3s;--gaze:1.7deg}
+  body:not(.still) #familiars .familiar-slot:nth-child(even) {--breath-delay:-3.5s;--gaze:-2deg}
+  body:not(.still) #familiars .familiar-slot:nth-child(3n) {--breath-delay:-5.4s;--gaze:2.4deg}
+  body:not(.still) #familiars .familiar-tarot:not(.will-proc,[data-proc-active],:has(.boss-cross)) > .familiar-tarot-portrait {
+    transform-origin:50% 85%;
+    animation:familiar-idle 7.8s var(--breath-delay) ease-in-out infinite;
+  }
+  body:not(.still) .game #familiars .familiar-tarot.item-card[data-proc-active] > .familiar-tarot-portrait {
+    animation:familiar-spring .32s ease-out;
+  }
+  body:not(.still) #familiars .familiar-slot[data-bond-link]:not([data-bond-link=bridge])::after {
+    animation:bond-glint .45s ease-out;
+  }
+}
+@keyframes familiar-idle {
+  0%,57%,88%,100% {transform:none}
+  71% {transform:translateY(-2%) rotate(var(--gaze)) scale(1.03)}
+}
+@keyframes familiar-spring {
+  0%,100% {transform:none}
+  42% {transform:translateY(-6%) rotate(calc(var(--gaze) * 2)) scale(1.09)}
+}
+@keyframes bond-glint {
+  from {scale:.4;rotate:-65deg}
+  70% {scale:1.27}
+  to {scale:1;rotate:0deg}
+}

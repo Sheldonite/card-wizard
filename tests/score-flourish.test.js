@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const game = require('../engine');
 const practice = require('../playtest');
 const show = require('../score-flourish');
+const {runPhoneTable,skip} = require('./browser-fixture');
 require('../tactical-hud');
 
 test('the 304 point Flush on FEEDBACK3 is a two-hand clear',()=>{
@@ -59,4 +60,47 @@ test('a long repeat chain preserves source debuts, the peak and finish without 2
   assert.equal(beats.at(-1).note,24);
   assert.ok(beats[0].wait>beats.at(-1).wait);
   assert.deepEqual(show.rhythm(steps.slice(0,6),4).map(b=>b.index),[1,2,3,4,5]);
+});
+
+test('the score thread credits positive products, excluding coin-only and suppressed triggers',()=>{
+  const run={lastScore:{total:100,steps:[
+    {chips:5,mult:1},{chips:10,mult:1,familiarId:'merlin~foil'},
+    {chips:10,mult:1,familiarId:'bank'},{chips:10,mult:10,familiarId:'coven'},
+    {chips:10,mult:10,familiarId:'silenced'}
+  ]}};
+  assert.deepEqual(show.describe(run).contributors,['coven','merlin']);
+  assert.equal(show.describe(run).combo,2);
+});
+
+test('score lights, combo thread and record seal share the existing hand lifetime',{skip},t=>{
+  runPhoneTable(t,()=>{
+    const get=s=>document.querySelector(s);
+    const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+    get('.parlor-play').click();
+    get('[data-cw="start-practice"][data-value="first_pair"]').click();
+    const felt=get('#felt'), rack=get('#familiars'), progress=get('#score-progress').parentElement;
+    const area=get('#cast-prompt');
+    area.innerHTML='<div class="cw-score-insignia">Personal best</div>';
+    const sample=CWPlaytest.start('first_pair');
+    CW.discard(sample,[sample.hand.find(c=>c.rank===2).id]);
+    CW.play(sample,sample.hand.filter(c=>c.rank===13).map(c=>c.id));
+    const result=sample.lastScore;
+    const report=CWScoreFlourish.describe(sample);
+    const state={result:{...result,personalBest:true},felt,rack,progress,report:{...report,tier:3},crossed:true,ms:230};
+    const before=rack.scrollWidth;
+    for(const moving of [true,false]){
+      const reset=CWScoreFlourish.finish({...state,moving});
+      check(get('.score-crossing') && get('.record-seal') && felt.dataset.scoreSky==='3','Missing payoff');
+      const thread=get('.score-constellation');
+      check(thread && thread.children.length===3,'Wrong combo path');
+      check(getComputedStyle(thread).pointerEvents==='none','Thread intercepted a touch');
+      check(before===rack.scrollWidth,'Scoring moved inventory');
+      if(!moving)check(getComputedStyle(thread.firstElementChild).animationName==='none','Animated in still mode');
+      reset();
+      check(!get('.score-crossing,.record-seal,.score-constellation,[data-score-sky],[data-score-still]'),'Leaked hand cue');
+    }
+    const reset=CWScoreFlourish.finish({...state,moving:true,result,crossed:false,report:{...report,combo:0}});
+    check(!get('.score-crossing,.record-seal,.score-constellation,[data-score-sky]'),'False celebration');
+    reset();
+  });
 });

@@ -73,7 +73,8 @@
   };
 
   const STAGE_THEMES = new Set(["familiar", "spectral", "spell", "standard"]);
-  const REVEAL_DURATION_MS = 650;
+  const REVEAL_DURATION_MS = 660;
+  const HATCH_DURATION_MS = 880;
   const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
   function defaultEsc(value) {
@@ -654,20 +655,56 @@
       "</svg>"
   };
 
-  function renderStageReveal(theme, speed, elapsed) {
-    const duration = REVEAL_DURATION_MS / Math.max(0.25, Number(speed) || 1);
-    if (elapsed >= duration) return "";
+  // Both halves use the same path so the crack tracks the seam exactly.
+  const HATCHING_EGG = `<svg class="hatching-egg" viewBox="0 0 120 156" focusable="false">
+    <defs>
+      <radialGradient id="hatch-shell" cx=".35" cy=".28" r=".77">
+        <stop stop-color="#fff6c6"/><stop offset=".17" stop-color="#f6b372"/>
+        <stop offset=".52" stop-color="#b25f6a"/><stop offset=".88" stop-color="#391d57"/>
+        <stop offset="1" stop-color="#ce7994"/>
+      </radialGradient>
+      <linearGradient id="hatch-brass" x1="0" y1="0" x2=".82" y2="1">
+        <stop stop-color="#ffeba8"/><stop offset=".3" stop-color="#ba6533"/>
+        <stop offset=".55" stop-color="#fff2ae"/><stop offset=".9" stop-color="#ce894e"/>
+        <stop offset="1" stop-color="#ffebb5"/>
+      </linearGradient>
+      <g id="hatch-whole" stroke="url(#hatch-brass)" fill="none" stroke-width="2">
+        <path fill="url(#hatch-shell)" d="M60 3C31 3 4 56 4 95a56 57 0 0 0 112 0C116 56 89 3 60 3Z"/>
+        <path d="M25 29Q60 53 95 29M20 38Q60 63 100 38M5 98Q60 132 115 98M6 105Q60 142 114 105"/>
+        <path d="M11 61Q60 126 109 61M5 82Q60 24 115 82M16 130Q60 107 104 130" stroke-width="1.2"/>
+        <circle cx="60" cy="79" r="26" fill="#39204a" stroke-width="3"/>
+        <path fill="#fff0ab" d="M65 61a18 18 0 1 0 12 26Q48 92 65 61Z"/>
+        <path fill="#fffdec" d="M71 65l2 7 6 2-6 2-2 7-2-7-6-2 6-2Z" stroke="none"/>
+        <path fill="#552557" d="M60 26l6 10-6 10-6-10ZM60 108l6 10-6 10-6-10Z"/>
+        <g fill="#fff3ad" stroke="none"><circle cx="23" cy="79" r="3"/><circle cx="97" cy="79" r="3"/>
+          <circle cx="42" cy="24" r="2"/><circle cx="78" cy="24" r="2"/><circle cx="60" cy="136" r="2"/></g>
+      </g>
+      <clipPath id="hatch-left"><path d="M0 0H63L51 37 62 55 47 75 69 97 56 119 64 156H0Z"/></clipPath>
+      <clipPath id="hatch-right"><path d="M120 0H63L51 37 62 55 47 75 69 97 56 119 64 156H120Z"/></clipPath>
+    </defs>
+    <g class="shell-left"><use href="#hatch-whole" clip-path="url(#hatch-left)"/></g>
+    <g class="shell-right"><use href="#hatch-whole" clip-path="url(#hatch-right)"/></g>
+    <path class="hatch-seam" pathLength="1" d="M63 3L51 37 62 55 47 75 69 97 56 119 64 151"
+      stroke="#fffbe1" stroke-width="3" fill="none"/>
+  </svg>`;
+
+  function renderStageReveal(theme, duration, elapsed, spread) {
+    if (elapsed >= duration || !spread) return "";
     const style = "--stage-reveal-duration:" + duration + "ms;--stage-reveal-age:" + (-elapsed) + "ms";
-    if (theme === "familiar") {
-      return (
-        '<div class="pack-stage-reveal pack-reveal-shell" aria-hidden="true" style="' + style + '">' +
-          '<span class="shell-half shell-left"></span>' +
-          '<span class="shell-half shell-right"></span>' +
-          '<span class="shell-flash"></span>' +
-        "</div>"
-      );
-    }
-    return '<div class="pack-stage-reveal pack-reveal-' + theme + '" aria-hidden="true" style="' + style + '"></div>';
+    const hatch = theme === "familiar";
+    const motes = Array.from({length: 16}, (_, i) =>
+      '<i style="--ray:' + (22.5 * i) + 'deg;--reach:' + (72 + (i * 37) % 70) + 'px"></i>'
+    ).join("");
+    const backs = Array.from({length: spread}, (_, i) => {
+      const offset = (i - (spread - 1) / 2) / Math.max(1, (spread - 1) / 2);
+      return '<i class="pack-back" style="--fan:' + offset + '">✦</i>';
+    }).join("");
+    return '<button type="button" data-cw="reveal-pack" class="pack-reveal-toggle" style="' + style + '">' +
+      '<span aria-hidden="true" class="pack-stage-reveal pack-reveal-' + (hatch ? "shell" : theme) + '">' +
+        (hatch ? '<span class="shell-flash"></span><svg class="table-kitten egg-kitten" aria-hidden="true"><use href="#parlor-kitten"/></svg>' + HATCHING_EGG : "") +
+      '</span><span class="pack-motes" aria-hidden="true">' + motes + '</span>' +
+      '<span class="pack-backs" aria-hidden="true">' + backs + '</span>' +
+      '<span class="pack-open-now">Reveal now</span></button>';
   }
 
   function packKicker(theme, remaining, num) {
@@ -711,7 +748,8 @@
     const marketPurse = ctx.marketPurse || (money => '<div class="cw-purse"><strong class="stat-money">$' + esc(num(money)) + "</strong></div>");
 
     const speed = Math.max(0.25, Number(ctx.speed) || 1);
-    const elapsed = Number.isFinite(Number(ctx.elapsed)) ? Number(ctx.elapsed) : REVEAL_DURATION_MS + 100;
+    const duration = (theme === "familiar" ? HATCH_DURATION_MS : REVEAL_DURATION_MS) / speed;
+    const elapsed = !ctx.reducedMotion && Number.isFinite(ctx.elapsed) ? Math.max(0, ctx.elapsed) : duration;
     const mobile = Boolean(ctx.mobile);
     const grimoire = ctx.grimoire !== undefined ? ctx.grimoire : (root.CWGrimoire || null);
     const targets = Array.isArray(ctx.targets) ? ctx.targets : [];
@@ -745,8 +783,12 @@
             : "Take";
 
       const offset = position++ - (spread - 1) / 2;
-      const delay = (240 + i * 80) / speed - elapsed;
-      const control = button(action, mobile ? "Inspect" : label, active === i ? "cw-active" : "cw-primary", i, blocked && !mobile);
+      const delay = (duration * (.63 + .12 * (position - 1) / Math.max(1, spread - 1))) - elapsed;
+      const variant = active === i ? "cw-active" : "cw-primary";
+      const control = mobile
+        ? '<button type="button" class="cw-btn ' + variant + '" data-cw="' + action + '" data-value="' + i +
+          '" aria-label="Inspect ' + esc(d.name) + '">Inspect</button>'
+        : button(action, label, variant, i, blocked);
 
       const family = content?.cardType ? content.cardType(d) : d.kind;
       const isFamiliar = d.kind === "familiar";
@@ -758,7 +800,7 @@
       const art = isFamiliar
         ? '<div class="pack-familiar-preview" aria-hidden="true">' + familiarCard(d) + "</div>"
         : picture(d, false, { includeFinish: false });
-      const title = "<h3" + (isFamiliar ? ' class="visually-hidden"' : "") + ">" + esc(d.name) + "</h3>";
+      const title = "<h3>" + esc(d.name) + "</h3>";
 
       let metaExtras = "";
       if (isFamiliar) {
@@ -804,13 +846,15 @@
       ? '<section class="cw-pack-hand pack-stage-hand pack-hand-' + theme + '">' + previewBar + targetCards(hand, activeDef, "pack-target") + "</section>"
       : "";
 
-    const reveal = renderStageReveal(theme, speed, elapsed);
+    // A multi-pick pack must never replay its ceremony after a choice.
+    const reveal = active < 0 && pack.remaining >= (api?.item?.(pack.id)?.picks || 1)
+      ? renderStageReveal(theme, duration, elapsed, spread) : "";
     const ornament = STAGE_ORNAMENTS[theme] || "";
     const body =
-      '<div class="pack-stage pack-stage-' + theme + '" data-pack-stage="' + theme + '">' +
+      reveal +
+      '<div class="pack-stage pack-stage-' + theme + '" data-pack-stage="' + theme + '" style="--pack-flip-time:' + (duration * .25) + 'ms">' +
         ornament +
         '<div class="pack-spread" style="--pack-choice-count:' + Math.max(1, spread) + '">' +
-          reveal +
           cardsHtml +
         "</div>" +
       "</div>";
@@ -842,6 +886,33 @@
     };
   }
 
+  // Animate a noninteractive copy, never the live button or the actual purchase.
+  // A shop may return with its roster collapsed, so finish at its inventory control.
+  function joinCircle(art, start, layer, slot, settings) {
+    if (!start?.width || !art?.animate || settings?.reducedMotion ||
+        root.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
+        root.document.body.classList.contains("still")) return;
+    const target = layer.querySelector('[data-owned-category="familiars"][data-slot="' + slot + '"],[data-companion="' + slot + '"]');
+    const rect = target?.getBoundingClientRect();
+    const visible = rect?.width && rect.bottom > 0 && rect.top < root.innerHeight &&
+      rect.left < root.innerWidth && rect.right > 0;
+    const end = visible ? rect : layer.querySelector('.pack-inventory-group, [data-cw="market-jump"][data-value="moon-roost"]')?.getBoundingClientRect();
+    if (!end?.width) return;
+    const card = art.cloneNode(true);
+    const x = start.left + start.width / 2, y = start.top + start.height / 2;
+    const dx = end.left + end.width / 2 - x, dy = end.top + end.height / 2 - y;
+    card.inert = true;
+    card.classList.add("pack-new-familiar");
+    Object.assign(card.style, {left: start.left + "px", top: start.top + "px", width: start.width + "px", height: start.height + "px"});
+    layer.append(card);
+    const arrival = card.animate([
+      {transform: "none"},
+      {transform: "translateY(-8px) scale(1.14)", offset: .23, opacity: 1},
+      {transform: "translate(" + dx + "px," + dy + "px) scale(" + (visible ? end.width / start.width : .18) + ")", opacity: 0}
+    ], {duration: 430 / (settings?.speed || 1), easing: "cubic-bezier(.25,.6,.32,1)"});
+    arrival.oncancel = arrival.onfinish = () => card.remove();
+  }
+
   const api = {
     constellationDelta,
     renderConstellationMeta,
@@ -854,7 +925,8 @@
     standardCardContext,
     renderStandardContext,
     renderFamiliarCovenant,
-    renderPackStage
+    renderPackStage,
+    joinCircle
   };
 
   root.CWPackStages = api;

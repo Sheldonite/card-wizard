@@ -582,7 +582,9 @@ body.high-contrast .celestial-meta-step .stat-mult { color: #ffa6b4; }
     z-index: 2;
     inset: -8% 0 0;
     display: block;
-    pointer-events: none;
+    width: 100%;
+    border: 0;
+    padding: 0;
     background:
       radial-gradient(ellipse at 50% 44%, #fff8d6c4 0, #d6aafa44 9%, #7549a930 22%, transparent 56%),
       radial-gradient(ellipse 17% 1px at 50% 44%, #fff2bb, transparent);
@@ -625,9 +627,9 @@ body.high-contrast .celestial-meta-step .stat-mult { color: #ffa6b4; }
 }
 
 @keyframes celestial-starlight {
-  0%, 15% { opacity: 0; transform: scale(.82); }
-  35% { opacity: .86; }
-  85%, 100% { opacity: 0; transform: scale(1.045); }
+  0%, 15% { opacity: .75; transform: scale(.94); visibility: visible; }
+  35% { opacity: .92; }
+  72%, 100% { opacity: 0; transform: scale(1.045); visibility: hidden; }
 }
 
 @keyframes celestial-packet-split {

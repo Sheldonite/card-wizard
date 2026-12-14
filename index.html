@@ -52,6 +52,11 @@
   <link rel="stylesheet" href="bonds.css">
   <link rel="stylesheet" href="hearth.css">
   <link rel="stylesheet" href="weekly.css">
+  <link rel="stylesheet" href="mobile-parlor.css">
+  <link rel="stylesheet" href="mobile-table.css">
+  <link rel="stylesheet" href="mobile-cards.css">
+  <link rel="stylesheet" href="familiar-life.css">
+  <link rel="stylesheet" href="table-cat.css">
   <script defer src="familiar-unlocks.js"></script>
   <script defer src="familiars.js"></script>
   <script defer src="market.js"></script>
@@ -96,24 +101,58 @@
   <script defer src="mastery.js"></script>
   <script defer src="verdict.js"></script>
   <script defer src="bonds.js"></script>
+  <script defer src="familiar-life.js"></script>
   <script defer src="hearth.js"></script>
   <script defer src="weekly.js"></script>
   <script defer src="panels.js"></script>
   <script defer src="table.js"></script>
 </head>
 <body>
+  <svg class="dealer-drawing" width="0" height="0" aria-hidden="true">
+    <defs>
+      <linearGradient id="dealer-fur" x1=".16" x2=".74" y1=".13" y2="1">
+        <stop stop-color="#554366"/><stop offset=".48" stop-color="#21142e"/><stop offset="1" stop-color="#0c0718"/>
+      </linearGradient>
+      <linearGradient id="dealer-iris" x2="0" y2="1">
+        <stop stop-color="#d97929"/><stop offset=".6" stop-color="#ffd85b"/><stop offset="1" stop-color="#fff5ab"/>
+      </linearGradient>
+      <symbol id="parlor-kitten" viewBox="0 0 100 88">
+        <path d="M13 46Q10 18 16 5Q21 4 36 22Q50 17 64 22Q75 8 85 5Q91 23 87 46L94 53L87 52L90 60Q85 76 50 78Q18 76 10 60L13 52L6 53Z" fill="url(#dealer-fur)" stroke="#dbac76" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M18 35Q16 25 18 13Q27 18 31 26ZM82 35Q84 25 82 13Q73 18 69 26Z" fill="#b16a79"/>
+        <path d="M54 26a7 7 0 1 0 4 9a6 6 0 0 1-4-9" fill="#fdd785"/>
+        <g class="kitten-eyes">
+          <path d="M20 43Q37 35 43 53Q24 60 20 43M80 43Q63 35 57 53Q76 60 80 43" fill="url(#dealer-iris)" stroke="#130b21" stroke-width="1.5"/>
+          <g class="kitten-pupils" fill="#150c1e"><ellipse cx="32" cy="48" rx="3" ry="6"/><ellipse cx="68" cy="48" rx="3" ry="6"/></g>
+          <g fill="white"><circle cx="29" cy="45" r="2.4"/><circle cx="65" cy="45" r="2.4"/></g>
+        </g>
+        <g fill="none" stroke-linecap="round"><path d="M43 63Q47 65 50 60Q53 65 57 63" stroke="#daae93" stroke-width="2.1"/>
+          <path d="M28 59L3 56M28 63L6 67M72 59L97 56M72 63L94 67" stroke="#ecd3b5" stroke-width="1.7"/>
+        </g>
+        <path d="M45 56Q50 54 55 56L50 61Z" fill="#fcb6ad"/>
+        <path d="M47 77L51 72L55 77L51 85Z" fill="#ffcd5a"/>
+        <g fill="url(#dealer-fur)" stroke="#d3a275" stroke-width="2.4">
+          <path d="M14 80C10 66 35 63 36 78Q35 86 24 85Q15 85 14 80Z"/>
+          <path d="M86 80C90 66 65 63 64 78Q65 86 76 85Q85 85 86 80Z"/>
+        </g>
+        <path d="M21 84v-6m7 6v-6m44 6v-6m7 6v-6" stroke="#846588" stroke-width="2"/>
+      </symbol>
+    </defs>
+  </svg>
   <div class="game">
     <header class="mast">
-      <h1 class="wordmark"><img src="art/logo.png" alt=""><span>Card <em>Wizard</em></span></h1>
+      <h1 class="wordmark"><img src="art/logo.png" alt=""><svg class="table-kitten" id="table-kitten" aria-hidden="true"><use href="#parlor-kitten"/></svg><span>Card <em>Wizard</em></span></h1>
       <div class="run-status"><i></i><span id="run-status">Run active</span></div>
       <div class="header-tools">
         <button type="button" class="top-guide top-menu" data-action="menu" aria-label="Main menu"><i data-icon="menu"></i><span>Menu</span></button>
         <button type="button" class="top-guide" data-action="guide" aria-label="Hand Guide"><i data-icon="book"></i><span>Hand Guide</span></button>
-        <button type="button" class="square-btn compact-run-info" data-action="run" aria-label="Run Info" title="Run Info"><i data-icon="scroll"></i><span class="phone-label">Run</span></button>
         <button type="button" class="top-guide quick-deck" data-action="deck-odds"><i class="phone-label" data-icon="cards"></i>Deck</button>
+        <button type="button" class="top-guide header-more" aria-expanded="false" aria-controls="table-tools" aria-label="More table options"><i aria-hidden="true">•••</i><span>More</span></button>
+        <div id="table-tools">
+        <button type="button" class="square-btn compact-run-info" data-action="run" aria-label="Run Info" title="Run Info"><i data-icon="scroll"></i><span class="phone-label">Run</span></button>
         <span class="tool-rule"></span>
         <button type="button" class="square-btn" data-action="mute" id="sound-btn" aria-label="Mute sound" title="Mute sound"><i data-icon="sound"></i></button>
         <button type="button" class="square-btn" data-action="settings" aria-label="Settings" title="Settings"><i data-icon="settings"></i><span class="phone-label">Settings</span></button>
+        </div>
       </div>
     </header>
     <main class="table-layout">

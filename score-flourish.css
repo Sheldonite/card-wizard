@@ -43,6 +43,56 @@
 .finishing-hand small {font-size:.92em; color:#d6c9de}
 .finishing-hand .cw-ledger-list {max-height:min(32dvh,280px)}
 .finishing-hand .cw-ledger-step {flex-wrap:wrap}
+
+/* One constellated thread joins the portraits responsible for this hand. */
+#familiars {position:relative}
+#familiars .score-constellation {
+  position:absolute;inset:0 auto auto 0;z-index:8;height:100%;pointer-events:none;
+  fill:#fff6c3;stroke:#d28437;stroke-width:1;
+  filter:drop-shadow(0 1px 1px #311725) drop-shadow(0 0 3px #ffbd34);
+}
+#familiars .score-constellation > path:first-child {stroke:#ffe299;stroke-width:1.6}
+.game .progress.score-crossing {
+  position:relative;box-shadow:0 0 0 1px #ffd47e,0 0 12px #ffb239c9;
+}
+.game .side .progress.score-crossing #score-progress {background:linear-gradient(#fff6b3,#eb9833)}
+.cw-score-insignia.record-seal {
+  color:#ffecb4;background:linear-gradient(#9d3342,#661933);
+  border:1px solid #ffdb7d;box-shadow:inset 0 0 0 2px #652038,0 0 9px #edb442a6;
+}
+.cw-score-insignia.record-seal::before,.finish-best::before {
+  content:"";display:inline-block;width:1em;height:1em;vertical-align:-.14em;margin-right:.45em;
+  background:radial-gradient(circle,#fff6c3 14%,#a14432 18% 37%,#fcc065 43%,#fff6ae);
+  clip-path:polygon(50% 0,62% 13%,80% 6%,83% 24%,100% 32%,91% 49%,100% 68%,82% 74%,79% 94%,62% 88%,50% 100%,38% 88%,21% 94%,18% 74%,0 68%,9% 49%,0 32%,17% 24%,20% 6%,38% 13%);
+}
+.finish-top b.finish-best {color:#ffda82}
+.felt[data-score-sky] .sky::after {
+  --starlight:#dbabff;
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:.8;
+  background:radial-gradient(ellipse at center,transparent 38%,color-mix(in srgb,var(--starlight) 27%,transparent)),
+    radial-gradient(1.6px 1.6px at 22% 26%,var(--starlight),transparent) 0 0/43px 51px,
+    radial-gradient(1.3px 1.3px at 77% 13%,#fff9d9,transparent) 0 0/59px 89px;
+}
+.felt[data-score-sky="3"] .sky::after {--starlight:#ff8e91}
+.felt[data-score-sky="4"] .sky::after {--starlight:#ffcf65}
+.high-contrast .felt[data-score-sky] .sky::after {opacity:.3}
+.high-contrast .cw-score-insignia {color:#fff;background:#180c1b}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.still) #familiars:not([data-score-still]) .score-constellation > path:first-child {
+    stroke-dasharray:1;animation:thread-light var(--score-beat) ease-out both;
+  }
+  body:not(.still) .progress.score-crossing:not([data-score-still])::after {
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(105deg,transparent 30%,#fff 48%,transparent 65%);
+    animation:score-sweep var(--score-beat) ease-out both;
+  }
+  body:not(.still) .felt[data-score-sky]:not([data-score-still]) .sky::after {
+    animation:score-ascend var(--score-beat) ease-out both;
+  }
+}
+@keyframes thread-light {from {stroke-dashoffset:1} to {stroke-dashoffset:0}}
+@keyframes score-sweep {from {transform:translateX(-70%)} to {transform:translateX(70%)}}
+@keyframes score-ascend {from {opacity:0;transform:scale(.86)}}
 @media(max-width:680px), (max-height:620px) {
   .finishing-hand > summary {padding:6px 0;gap:2px}
   .finishing-hand .cw-ledger-running {font-size:11px}

@@ -308,11 +308,42 @@
     };
   }
 
+  // The inlaid medallion stays behind the hand. Reuse the unique engraving on
+  // the boss token so the forecast, table and postgame trophy always match.
+  function inlay(id) {
+    const sand = id === 'sandglass' ?
+      '<path d="M25 19h14l-7 10Z" fill="#ffda83"/>' +
+      '<path class="boss-trickle" d="M32 27v15" stroke="#ffe6a3" stroke-width="1.7" stroke-dasharray="2 2"/>' : '';
+    return '<div class="boss-inlay" aria-hidden="true">' +
+      '<svg viewBox="-8 -8 80 95" fill="none">' +
+        '<g stroke="currentColor" stroke-width=".75">' +
+          '<path d="M-6 0h11l8 8m57-8H59l-8 8M-3 -7v17l8 8m62-25v17l-8 8"/>' +
+          '<path d="M4 28Q4 48 32 74Q60 48 60 28M13 51v15m38-15v15M32 58v22"/>' +
+          '<circle cx="32" cy="32" r="29"/><circle cx="32" cy="32" r="26" stroke-dasharray="2 4"/>' +
+          '<path d="M32 0v8m0 48v6M0 32h8m48 0h8"/>' +
+        '</g><path d="M32 72l3 7-3 7-3-7zM13 61l2 5-2 5-2-5zM51 61l2 5-2 5-2-5z" fill="currentColor"/>' +
+        rawTheme(id).motif + sand +
+      '</svg><i></i><i></i></div>';
+  }
+
+  function setInlay(felt, theme) {
+    const sky = felt.querySelector?.('.sky');
+    if (!sky) return;
+    const previous = sky.querySelector('.boss-inlay');
+    if (theme && previous?.dataset.engraving === theme.id) return;
+    previous?.remove();
+    if (theme) {
+      sky.insertAdjacentHTML('beforeend', inlay(theme.id));
+      sky.lastElementChild.dataset.engraving = theme.id;
+    }
+  }
+
   function applyTableTheme(feltEl, blindBoxEl, run) {
     const activeBoss = Boolean(run && run.blind === 2 && run.bossId && !run.bossDisabled);
     const theme = activeBoss ? themeFor(run.bossId) : null;
 
     if (feltEl) {
+      setInlay(feltEl, theme);
       if (feltEl.dataset) {
         const danger = activeBoss && run.phase === 'play' &&
           (run.hands === 1 ? 'last' : run.score >= run.target * .75 ? 'close' : '');

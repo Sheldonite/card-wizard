@@ -9,7 +9,7 @@
   const IDLE_FRAME_DELAY = 50;
   const TRICK_DURATION = 1150;
   const motionPreference = root.matchMedia("(prefers-reduced-motion:reduce)");
-  const paintedCover = root.matchMedia("(max-width:600px) and (orientation:portrait)");
+  const paintedCover = root.matchMedia("(max-width:600px) and (orientation:portrait), (max-width:1050px) and (max-height:500px) and (orientation:landscape)");
 
   // Sprite atlas rectangles in assets/parlor-cat.png (512x420)
   const SPRITES = {
