@@ -10,26 +10,24 @@ This local release follows the [retention audit and comparisons with five games]
 4. In the parlor, click the cat to see the best hand of the saved run. Open **Journal** to see bonds, mastery, trophies and the Weekly trial. The hearth shows the next unlock.
 5. In **Weekly trial**, copy a code or preview one from a friend. Both players get the same rules and starting content. The archive keeps the past 12 weeks plus earlier weeks played on that profile.
 
-## Review record
+## Feature checks
 
-Each row had an implementation agent and a different reviewing agent. Scores reflect the reviewer's assessment of that feature. They do not measure player enjoyment or a change in retention.
+| Feature | What was checked |
+|---|---|
+| Guided start | The Two Kings, useful discard and ordering hints, an affordable Familiar or Egg and a clean return to the campaign |
+| Scoring | Four milestones from 1,000 to one million, record and rescue cues, the finishing Ledger and a 200-step score with fewer than 25 animation beats |
+| Familiar bonds | All 26 named combinations in the engine, improvised duos, MVP, visual evolution after three shared scoring hands and saved discoveries |
+| Market | 500 next-blind forecasts, three specialty markets, trade cancellation and touch and keyboard inspection. The revised $6 Familiar Egg tooltip shows $4 left from $10. Interest appears at cash-out |
+| Optional encounters | Seven visitors and 24 choices through the next blind, including costs, rejection of duplicate claims and preview agreement |
+| Verdict | Unlocked content, best combination, Ledger, exact retry after a losing play or final discard, unchanged saves and instant replay |
+| Evolving parlor | Five hearth stages, trophy ranks, spell books, seasonal decorations and profile-specific visitors. Fixed focus after pinning a visitor |
+| Mastery | 15 engraved backs, 12 hand seals, gilded portraits, titles and the Endless sky. Fixed the section collapsing after equipping a back |
+| Scheduled play | Fixed manual seeds being treated as Dailies. Checked 730 Daily setups and 260 archived weeks across fresh and unrestricted profiles |
+| Boss fights | All 28 practice solutions, full 52-card accounting, distinct musical phrases, pressure cues and one-hand wins. Fixed a mid-fight legacy record and boss music playing over the parlor |
+| Odds and explanations | 53,600 probability comparisons and 1,260 boss decisions, including blocked hands, suppressed effects, previews and Ledger entries |
+| Playtest notes | Local consent, erasure, event counts, retry windows and return days. Across 100 simulated markets, all 568 offers and 228 acquisitions matched the independent count |
 
-| Change | Review | What the reviewer checked |
-|---|---:|---|
-| 1 · Guided start | 10/10 | The Two Kings, useful discard and ordering hints, an affordable Familiar or Egg and a clean return to the campaign |
-| 2 · Scoring | 10/10 | Four milestones from 1,000 to one million, record and rescue cues, the finishing Ledger and a 200-step score with fewer than 25 animation beats |
-| 3 · Familiar bonds | 10/10 | All 26 named combinations in the engine, improvised duos, MVP, visual evolution after three shared scoring hands and saved discoveries |
-| 4 · Market | 10/10 | 500 next-blind forecasts, three specialty markets, trade cancellation and touch and keyboard inspection. The revised $6 Familiar Egg tooltip shows $4 left from $10. Interest appears at cash-out |
-| 5 · Optional encounters | 10/10 | Seven visitors and 24 choices through the next blind, including costs, rejection of duplicate claims and preview agreement |
-| 6 · Verdict | 10/10 | Unlocked content, best combination, Ledger, exact retry after a losing play or final discard, unchanged saves and instant replay |
-| 7 · Evolving parlor | 9 → 10/10 | Five hearth stages, trophy ranks, spell books, seasonal decorations and profile-specific visitors. Fixed focus after pinning a visitor |
-| 8 · Mastery | 9 → 10/10 | 15 engraved backs, 12 hand seals, gilded portraits, titles and the Endless sky. Fixed the section collapsing after equipping a back |
-| 9 · Scheduled play | 9 → 10/10 Daily · 10/10 Weekly | Fixed manual seeds being treated as Dailies. Checked 730 Daily setups and 260 archived weeks across fresh and unrestricted profiles |
-| 10 · Boss fights | 9 → 10/10 | All 28 practice solutions, full 52-card accounting, distinct musical phrases, pressure cues and one-hand wins. Fixed a mid-fight legacy record and boss music playing over the parlor |
-| 11 · Odds and explanations | 10/10 | 53,600 probability comparisons and 1,260 boss decisions, including blocked hands, suppressed effects, previews and Ledger entries |
-| 12 · Playtest notes | 10/10 | Local consent, erasure, event counts, retry windows and return days. Across 100 simulated markets, all 568 offers and 228 acquisitions matched the independent count |
-
-**Integrated review received 10/10.** A separate reviewer ran four additional phone and desktop workflows with two profiles, four run modes and boss practice. After switching profiles, rehearsing losses and replaying, each save retained its expected hand and random state until it was explicitly replaced.
+Four additional phone and desktop checks covered two profiles, four run modes and boss practice. After switching profiles, rehearsing losses and replaying, each save retained its expected hand and random state until it was explicitly replaced.
 
 ## Decisions worth playtesting
 

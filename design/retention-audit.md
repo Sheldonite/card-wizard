@@ -1,6 +1,6 @@
 # Card Wizard · Why play another hand?
 
-**Retention and feedback audit** · 13 December 2026 · Local build at `e8f31e1`
+**Retention and feedback audit** · 13 December 2026 · Local build at `a810fda`
 
 This audit describes the original build. The [release review](release-review.md) covers the implemented changes and follow-up checks. The reproduction script runs against the current working tree.
 

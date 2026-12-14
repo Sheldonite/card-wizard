@@ -202,10 +202,7 @@ body.still #hand.is-touch-reordering .reorder-preview { transition:none }
   #hand .reorder-preview,#familiars .reorder-preview,.companion-slots .reorder-preview,.pack-inventory-fan .reorder-preview {transition:none}
 }
 .cw-dialog[data-page="pack"] .companion-rail {position:sticky;top:0;z-index:3}
-.pack-odds {display:inline-flex;align-items:center;gap:.3em;flex-wrap:wrap}
-.pack-odds i {color:#e9bd78}
 .trial-target {font:700 1.3rem var(--sans);color:#f1ceaa}
-.reward-coin {display:inline-grid;place-content:center;border-radius:50%;width:1.25em;height:1.25em;border:2px solid #f0c05b;background:#976424;color:#fff0b6;font-size:.75em;vertical-align:middle}
 /* Enhancements supply the paper and engraving beneath the edition finish. */
 .playing-card[data-enhanced=false][data-edition=""] {
   border-color:#c1a886;
@@ -393,7 +390,7 @@ body span.stat-money {color:#ffd66d;font-weight:700;white-space:nowrap}
 .stat-money::before {content:"";display:inline-block;width:1.15em;height:.9em;vertical-align:-.08em;margin-right:.14em;background:url("assets/coin-pile.svg") center/contain no-repeat}
 
 /* Keep the boss mark legible on light cards and dark familiar portraits. */
-:where(.item-card,.cw-owned-emblem,.cw-item-image,.cw-target,#deck-suits > span):has(> .boss-cross) { position:relative }
+:where(.item-card,.cw-owned-emblem,.cw-item-image,#deck-suits > span):has(> .boss-cross) { position:relative }
 .boss-cross {
   pointer-events:none; position:absolute; z-index:8; left:50%; top:48%;
   transform:translate(-50%,-50%) rotate(-8deg); display:grid; place-items:center;

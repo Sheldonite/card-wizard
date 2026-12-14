@@ -48,7 +48,7 @@ body.still .cw-table-shake { animation: none !important; }
   @keyframes cw-ff-in { from { opacity: 0; translate: -50% 6px; } }
 }
 
-/* ---- Parlor ambience: flickering window candles and drifting dust motes ---- */
+/* ---- Flickering parlor candles ---- */
 .parlor-candle-glow {
   position: absolute;
   left: var(--x, 68.5%); top: var(--y, 49%);
@@ -75,53 +75,8 @@ body.still .cw-table-shake { animation: none !important; }
   55% { opacity: .66; scale: .96; }
   76% { opacity: .88; scale: 1.03; }
 }
-.parlor-motes {
-  position: absolute;
-  left: 46%; top: 6%;
-  width: 24%; height: 34%;
-  overflow: hidden;
-  pointer-events: none;
-  mask-image: radial-gradient(ellipse closest-side, #000 55%, transparent);
-}
-.parlor-mote,
-.parlor-motes > i {
-  --drift: 12px;
-  position: absolute;
-  display: block;
-  left: calc(8% + var(--x, 50) * .84%);
-  bottom: -4%;
-  width: 3px; height: 3px;
-  border-radius: 50%;
-  background: #ffe3a0;
-  box-shadow: 0 0 4px 1px #ffc86a99;
-  opacity: 0;
-  pointer-events: none;
-  animation: cw-mote-drift var(--dur, 9s) linear var(--delay, 0s) infinite;
-}
-:is(.parlor-mote, .parlor-motes > i):nth-child(3n) { --drift: -14px; width: 2px; height: 2px; }
-:is(.parlor-mote, .parlor-motes > i):nth-child(4n) { --drift: 20px; }
-:is(.parlor-mote, .parlor-motes > i):nth-child(1) { --x: 12; --dur: 9s; --delay: -1s; }
-:is(.parlor-mote, .parlor-motes > i):nth-child(2) { --x: 34; --dur: 11s; --delay: -4s; }
-:is(.parlor-mote, .parlor-motes > i):nth-child(3) { --x: 55; --dur: 8s; --delay: -6s; }
-:is(.parlor-mote, .parlor-motes > i):nth-child(4) { --x: 76; --dur: 12s; --delay: -2s; }
-:is(.parlor-mote, .parlor-motes > i):nth-child(5) { --x: 22; --dur: 10s; --delay: -8s; }
-:is(.parlor-mote, .parlor-motes > i):nth-child(6) { --x: 64; --dur: 9.5s; --delay: -5s; }
-:is(.parlor-mote, .parlor-motes > i):nth-child(7) { --x: 45; --dur: 13s; --delay: -10s; }
-:is(.parlor-mote, .parlor-motes > i):nth-child(8) { --x: 88; --dur: 10.5s; --delay: -3s; }
-@keyframes cw-mote-drift {
-  0% { opacity: 0; transform: translate(0, 0); }
-  15% { opacity: .85; }
-  60% { opacity: .55; }
-  100% { opacity: 0; transform: translate(var(--drift), -140px); }
-}
 body.still .parlor-candle-glow,
 .still .parlor-candle-glow { animation: none; opacity: .7; }
-body.still .parlor-motes,
-.still .parlor-motes { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .parlor-candle-glow { animation: none; opacity: .7; }
-  .parlor-motes { display: none; }
-}
-@media (max-width: 700px) and (min-height: 480px), (max-aspect-ratio: 4/5) {
-  .parlor-motes { left: 44%; width: 28%; }
 }

@@ -829,7 +829,7 @@
     changed(action==='tradeFamiliar'?'buy':sounds[action],sourceRect);
     if (marketFx) global.CWMarketMotion.play(marketFx,run,options.getSettings?.());
     if(origin && amount>0){
-      const purse=layer.querySelector('.cw-purse strong, .victory-stat-wallet strong') || document.getElementById('money');
+      const purse=layer.querySelector('.cw-purse strong') || document.getElementById('money');
       const end=purse.getBoundingClientRect();
       const dx=end.left+end.width/2-origin.left-origin.width/2;
       const dy=end.top+end.height/2-origin.top-origin.height/2;

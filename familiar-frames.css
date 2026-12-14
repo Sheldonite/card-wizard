@@ -14,8 +14,6 @@
   z-index:1;
 }
 [data-familiar-frame] > :is(b,.type-badge,.familiar-stack,.item-mark) {z-index:3;}
-.frame-ink-mark {fill:#634347;}
-.frame-ink-mark.charged {fill:#ff927f;stroke:#ffc18e;stroke-width:.5;}
 
 @media (prefers-reduced-motion:no-preference) {
   body:not(.still) [data-proc-active] .frame-waterline {animation:frame-tide .42s ease-out;}

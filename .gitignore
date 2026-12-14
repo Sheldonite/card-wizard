@@ -1,7 +1,7 @@
-/dist/art/
-/dist/assets/
-/dist/game-*.css
-/dist/game-*.js
-/dist/manifest.webmanifest
-/dist/service-worker.js
-/dist/standalone.html
+# Local hosting and browser test data
+/.openai/
+
+# Generated game builds and temporary assets
+/dist/
+/_site/
+/cw-scenes-temp.b64

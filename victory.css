@@ -93,8 +93,8 @@
 }
 .victory-label { display:flex; align-items:center; gap:14px; margin:0; }
 .victory-label::after { content:""; flex:1; height:1px; background:linear-gradient(90deg,#aa875e,transparent); }
-.spoils-total, .victory-achievement { margin:7px 0 21px; color:var(--victory-gold); }
-.spoils-total strong,.victory-achievement {
+.spoils-total { margin:7px 0 21px; color:var(--victory-gold); }
+.spoils-total strong {
   display:inline-block;
   font:500 clamp(62px,7.6vw,114px)/1.12 Georgia,serif;
   letter-spacing:-.065em;
@@ -102,14 +102,14 @@
 }
 .spoils-total strong.stat-money::before { font-size:.48em; vertical-align:middle; }
 .spoils-lines { list-style:none; padding:0; margin:0; }
-.spoils-line,.victory-stats .cw-stat,.victory-purse {
+.spoils-line,.victory-purse {
   display:flex; align-items:center; justify-content:space-between; gap:12px;
 }
-.spoils-line,.victory-stats .cw-stat {
+.spoils-line {
   border:0; border-top:1px solid #ba9cc13f; padding:12px 0;
   font-size:clamp(14px,1.15vw,18px); background:none; border-radius:0; color:#e6dcec;
 }
-.spoils-line b,.victory-purse b,.victory-stats strong { color:var(--victory-gold); font-variant-numeric:tabular-nums; }
+.spoils-line b,.victory-purse b { color:var(--victory-gold); font-variant-numeric:tabular-nums; }
 .cw-dialog[data-page="payout"] .cw-footer {
   grid-area:action;
   padding:14px 0 0; margin-top:4px;
@@ -117,7 +117,6 @@
   justify-content:flex-start;
 }
 .victory-purse { width:100%; margin-bottom:9px; color:var(--victory-muted); }
-.victory-achievement { font-size:clamp(34px,4.3vw,66px); }
 .cw-dialog[data-page="payout"] .cw-primary {
   min-height:48px; padding:11px 14px; border:1px solid #ffec90; border-radius:18px;
   font:700 17px/1.2 Georgia,serif;
@@ -147,9 +146,9 @@
   }
   .cw-dialog[data-page="payout"] .cw-body>* {flex:none}
   .cw-dialog[data-page="payout"] .cw-footer {gap:8px;padding-top:10px}
-  .spoils-total,.victory-achievement {margin:2px 0 10px}
+  .spoils-total {margin:2px 0 10px}
   .spoils-total strong {font-size:54px}
-  .spoils-line,.victory-stats .cw-stat {padding:7px 0}
+  .spoils-line {padding:7px 0}
   .victory-purse {margin-bottom:2px}
 }
 @media(orientation:landscape) and (max-height:600px) {
@@ -159,7 +158,7 @@
   .cw-dialog[data-page="payout"] .cw-footer {gap:5px;padding-top:6px}
   .cw-dialog[data-page="payout"] .cw-primary {padding-inline:7px;font-size:16px}
   .victory-purse {margin-bottom:0}
-  .spoils-line,.victory-stats .cw-stat {padding:4px 0}
+  .spoils-line {padding:4px 0}
   .spoils-total strong {font-size:clamp(30px,11dvh,52px)}
   .spoils-total {margin:0 0 4px}
 }

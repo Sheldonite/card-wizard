@@ -4,7 +4,6 @@
   background: radial-gradient(ellipse at 18% 17%, #332b4b 0, transparent 56%), radial-gradient(ellipse at 91% 75%, #48283a, transparent 57%), #140f20;
 }
 .cw-backdrop .cw-dialog[data-page="shop"] {
-  --moon-gold: #edc988;
   width: min(100%, 1320px);
   max-height: 95dvh;
   border: 1px solid #977a60;
