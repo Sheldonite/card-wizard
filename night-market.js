@@ -33,7 +33,9 @@
     }
     const rng = api.hash(run.seed+':moon:stock:'+run.shopsVisited+':'+night.rolls);
     const local = {...run,rng};
-    const ref = pool==='familiar' ? api.randomFamiliar(local) : api.choose(local,api.spellPool(local,pool))?.id;
+    const seen = run.shopSeen || [];
+    const ref = pool==='familiar' ? api.randomFamiliar(local,seen) :
+      api.choose(local,api.spellPool(local,pool).filter(def=>!seen.includes(def.id)))?.id;
     if (!ref) { delete run.marketNight; return; }
     run.offers[0] = api.variant(local,ref,pool==='familiar'?'familiar':'spell',api);
   }

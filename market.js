@@ -201,7 +201,15 @@
     return withVariant(data.id, data.edition, data.sticker, data.instance);
   }
 
-  function cardRef(s, api, excluded = []) {
+  // A new finish, sticker or enhancement doesn't make a counter offer new.
+  function stockKey(ref) {
+    const {id} = splitVariant(ref);
+    if (!id.startsWith("card_")) return id;
+    const [, suit, rank, enhancement] = id.split("_");
+    return enhancement === "stone" ? "card_stone" : `card_${suit}_${rank}`;
+  }
+
+  function cardRef(s, api, excluded = [], counter = false) {
     const suits = Array.isArray(api.suits) ? api.suits : Object.keys(api.suits || {S:1, H:1, C:1, D:1});
     const modifiers = ["plain", "plain", "plain", ...Object.keys(enhancements)];
     const editionBonus = power(s, "editionChance", api);
@@ -211,7 +219,14 @@
         ["foil", 0.07 + editionBonus / 3], ["", 0.872 - editionBonus]], api.random);
       const seal = weighted(s, [["red", 0.03], ["gold", 0.035], ["blue", 0.029], ["purple", 0.026], ["", 0.88]], api.random);
       const ref = ["card", api.choose(s, suits), 2 + Math.floor(api.random(s) * 13), enhancement, edition, seal].filter(Boolean).join("_");
-      if (!excluded.includes(ref)) return ref;
+      if (!excluded.includes(counter ? stockKey(ref) : ref)) return ref;
+    }
+    // Near sellout, a run of misses shouldn't hide the last available cards.
+    if (counter) {
+      const faces = suits.flatMap(suit => Array.from({length:13}, (_, i) => `card_${suit}_${i+2}`));
+      const available = faces.filter(face => !excluded.includes(face));
+      if (available.length) return api.choose(s, available) + "_plain";
+      if (!excluded.includes("card_stone")) return api.choose(s, faces) + "_stone";
     }
     return null;
   }
@@ -230,21 +245,22 @@
     }
     weights.push(["standard", Math.max(0, Number(rules.cardStock) || 0) + power(s, "cardStock", api)]);
     const offers = [];
+    const blocked = [...(s.shopSeen || [])];
     for (let i = 0; i < count; i++) {
       const types = weights.filter(row => row[1] > 0);
-      const blocked = api.hasJoker?.(s,"Showman") ? [] : offers.filter(Boolean).map(ref => splitVariant(ref).id);
       let ref = null;
       while (types.length && !ref) {
         const pool = weighted(s, types, api.random);
         types.splice(types.findIndex(row => row[0] === pool), 1);
         if (pool === "familiar") ref = variant(s, api.randomFamiliar(s, blocked), "familiar", api);
-        else if (pool === "standard") ref = cardRef(s, api, blocked);
+        else if (pool === "standard") ref = cardRef(s, api, blocked, true);
         else {
           const options = spellChoices(s, pool, api).filter(id => !blocked.includes(id));
           if (options.length) ref = variant(s, api.choose(s, options), "spell", api);
         }
       }
       offers.push(ref);
+      if (ref) blocked.push(stockKey(ref));
     }
     return offers;
   }
@@ -278,8 +294,9 @@
     const choices = [...previous];
     const count = def.choices + power(s, "packOptions", api);
     if (def.pool === "familiar") {
+      const duplicates = api.hasJoker?.(s,"Showman");
       for (let i = previous.length; i < count; i++) {
-        const next = api.randomFamiliar(s, choices.map(ref => splitVariant(ref).id));
+        const next = api.randomFamiliar(s, duplicates ? [] : choices.map(ref => splitVariant(ref).id));
         if (next) choices.push(variant(s, next, "familiar", api));
       }
     } else if (def.pool === "standard") {
@@ -313,7 +330,7 @@
 
   const canDirectUse = def => def?.kind === "spell" && def.minTargets === 0;
   const api = {spells:cards, retiredSpells, vouchers:upgrades, packs:boosters, enhancements, seals, editions, stickers, voucherPower,
-    splitVariant, withVariant, variant, stock, packsForShop, voucherOffer, packChoices, openPack, canDirectUse};
+    splitVariant, withVariant, variant, stockKey, stock, packsForShop, voucherOffer, packChoices, openPack, canDirectUse};
   root.CWMarket = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : window);

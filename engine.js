@@ -306,6 +306,7 @@
   }
   function startBlind(s) {
     if (s.phase !== "select") return false;
+    delete s.shopSeen;
     s.phase = "play";
     if (s.blind === 2 && !s.rules.noFamiliarEffects && s.familiars.some(ref=>
       jokerOf(ref) === "Chicot" && (market.splitVariant(ref).sticker !== "perishable" || (s.jokerMemory[memoryKey(ref)]?.age || 0)<5))) s.bossDisabled = true;
@@ -1890,7 +1891,8 @@
     const pool = Object.values(content.familiars).filter(def=>(def.rarity === "Legendary") === legendary &&
       (!common || def.rarity === "Common") && (!needs[def.joker] || s.deck.some(c=>c.enhancement === needs[def.joker])) &&
       (def.joker !== "Cavendish" || s.bananaExtinct) && (def.joker !== "Gros Michel" || !s.bananaExtinct) &&
-      (legendary || familiarAvailable(s,def)) && (duplicates || (!owned.includes(def.id) && !excluded.includes(def.id) && !displayed.includes(def.id))));
+      (legendary || familiarAvailable(s,def)) && !excluded.includes(def.id) &&
+      (duplicates || (!owned.includes(def.id) && !displayed.includes(def.id))));
     if (!pool.length) return null;
     if (legendary || common) return choose(s,pool).id;
     const roll = random(s);
@@ -2004,9 +2006,28 @@
     s.phase = "select";
     return true;
   }
-  function reroll(s) {
+  // Visible stock is already saved in offers. Remember each item as it leaves
+  // the counter, including purchases and trades made before the first reroll.
+  function removeOffer(s,index) {
+    if (index < s.shopOfferCount) (s.shopSeen ??= []).push(market.stockKey(s.offers[index]));
+    s.offers[index] = null;
+  }
+  function previewReroll(s) {
+    if (s.phase !== "shop" || s.pack || s.rules.noReroll) return null;
     const cost = rerollPrice(s);
-    if (s.phase !== "shop" || s.pack || !affordable(s,cost) || s.rules.noReroll) return false;
+    if (!affordable(s,cost)) return null;
+    const visible = s.offers.slice(0,s.shopOfferCount).filter(Boolean);
+    const shopSeen = [...(s.shopSeen || []),...visible.map(market.stockKey)];
+    // Preview on a private RNG so an exhausted counter costs nothing.
+    const roll = {...s,shopSeen,offers:s.offers.slice(s.shopOfferCount)};
+    const offers = stock(roll);
+    return offers.some(Boolean) ? {cost,offers,shopSeen,rng:roll.rng} : null;
+  }
+  const canReroll = s => Boolean(previewReroll(s));
+  function reroll(s) {
+    const next = previewReroll(s);
+    if (!next) return false;
+    const {cost} = next;
     const before = s.money;
     s.money -= cost;
     const free = !s.freeReroll && chaosReroll(s);
@@ -2018,8 +2039,9 @@
     }
     else s.rerolls++;
     if (cost > 0 && s.money < 0 && s.money < before) emitCreditDebt(s,"reroll",before,s.money);
-    s.offers.fill(null,0,s.shopOfferCount);
-    s.offers.splice(0,s.shopOfferCount,...stock(s));
+    s.shopSeen = next.shopSeen;
+    s.rng = next.rng;
+    s.offers.splice(0,s.shopOfferCount,...next.offers);
     s.stockRevision=(s.stockRevision||0)+1;
     nightMarket.restock(s,nightApi);
     const firstShopReroll = !s.shopRerolled;
@@ -2070,7 +2092,7 @@
     // rules for editions, discovery and the receiving Familiar's instance.
     removeFamiliar(s,ref);
     acquire(s,wanted);
-    s.offers[0] = null;
+    removeOffer(s,0);
     s.marketNight.traded = true;
     return true;
   }
@@ -2171,7 +2193,7 @@
     const before = s.money;
     s.money -= cost;
     if (cost > 0 && s.money < 0 && s.money < before) emitCreditDebt(s,"buy",before,s.money,def.id);
-    s.offers[index] = null;
+    removeOffer(s,index);
     s.stats.purchases++;
   }
   function lanternPack(s,index) {
@@ -2443,7 +2465,7 @@
     buyFerryman,borrowChoices,borrowTomorrow,IOU,redeemObol,declineObol,
     encounterChoices,resolveEncounter,shopForecast,shopQuote,tradeChoices,tradeFamiliar,
     callGem,snuffWick,wickChoices,reflectCard,reflectionChoices,
-    resolvedOwner,evaluate,preview,matchingFamiliars,selectionWarning,play,discard,cashOut,endless,leaveShop,item,ownedItem,price,sellPrice,rerollPrice,reroll,drainFamiliarEvents,
+    resolvedOwner,evaluate,preview,matchingFamiliars,selectionWarning,play,discard,cashOut,endless,leaveShop,item,ownedItem,price,sellPrice,rerollPrice,canReroll,reroll,drainFamiliarEvents,
     capacity,funds,affordable,canBuy,buy,lanternPack,canBuyLanternCard,buyLanternCard,canBuyAndUse,buyAndUse,canPick,pick,closePack,claimRewardPack,canSell,sell,sellConsumable,reorder,
     canTarget,canUse,use,canRerollBoss,rerollBoss,bossRerollPrice,canDisableBoss,disableBoss};
   root.CW = api;

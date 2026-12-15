@@ -1636,11 +1636,11 @@
   }
 
   function hasFreeReward(s) {
-    return Boolean(s.rewardPacks?.length || (s.freeReroll && !s.rules.noReroll));
+    return Boolean(s.rewardPacks?.length || (s.freeReroll && api().canReroll(s)));
   }
   function rewardTicket(s,atExit=false) {
     const packs=s.rewardPacks || [];
-    const reroll=s.freeReroll && !s.rules.noReroll;
+    const reroll=s.freeReroll && api().canReroll(s);
     const sale=!atExit && s.shopDiscount<1;
     if (!packs.length && !reroll && !sale) return '';
     const pack=packs.length ? item(packs[0]) : null;
@@ -1654,7 +1654,7 @@
   function leaveRewardsView(s) {
     const packs=s.rewardPacks?.length || 0;
     const detail=[];
-    if (s.freeReroll && !s.rules.noReroll) detail.push('Your free reroll expires when you leave.');
+    if (s.freeReroll && api().canReroll(s)) detail.push('Your free reroll expires when you leave.');
     if (packs) detail.push(packs===1 ? 'Your unopened pack carries over to the next shop.' : 'Your unopened packs carry over to the next shop.');
     const body=rewardTicket(s,true)+'<p class="cw-explain">'+esc(detail.join(' '))+'</p>';
     return result('Moonlit Market','Leave with unused rewards?',body,
@@ -1833,7 +1833,7 @@
       return '<section class="moon-shelf '+cls+'"><header><h3>'+name+'</h3>'+control+'</header>'+subtitle+'<div class="moon-goods">'+goods+'</div></section>';
     };
     const reroll=api().rerollPrice(s);
-    const rerollControl=!s.rules?.noReroll?button('reroll',(thumbControls?'Reroll':'↻  Reroll')+' '+(reroll?cash(reroll):'FREE'),'moon-reroll'+(reroll?'':' moon-free-roll'),'',!api().affordable(s,reroll)):'';
+    const rerollControl=!s.rules?.noReroll?button('reroll',(thumbControls?'Reroll':'↻  Reroll')+' '+(reroll?cash(reroll):'FREE'),'moon-reroll'+(reroll?'':' moon-free-roll'),'',!api().canReroll(s)):'';
     const night=global.CWNightMarket.special(s);
     const trade=api().tradeChoices(s).length ? button('night-trade','Swap for '+item(s.offers[0]).name,'moon-swap') : '';
     const specialty=night ? '<div class="moon-specialty"><span>✦ '+esc(night.stock)+'</span>'+trade+'</div>' : '';
